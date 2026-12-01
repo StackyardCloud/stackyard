@@ -167,6 +167,7 @@
         <a href="#cloudhsm">CloudHSM</a>
         <a href="#cognitosync">Cognito Sync</a>
         <a href="#detective">Detective</a>
+        <a href="#devopsagent">DevOps Agent</a>
         <a href="#devops-guru">DevOps Guru</a>
         <a href="#health">Health</a>
         <a href="#healthimaging">HealthImaging</a>
@@ -9257,6 +9258,100 @@
                 <li><code>secretsmanager</code>: <code>docker compose -f examples/aws/secretsmanager/docker-compose.yml up --build</code></li>
                 <li><code>secretsmanager</code>: <code>docker compose -f examples/aws/secretsmanager/docker-compose.yml up --build</code></li>
                 </ul>
+        </details>
+        </section>
+
+        <section id="devopsagent" class="service">
+
+        <div class="service-header">
+        <h2>AWS DevOps Agent</h2>
+        <p>SigV4 signed with service <code>aidevops</code>. REST JSON API; the SDKs send control-plane calls (agent spaces, services, associations, operator app, private connections, tags) to a <code>cp.</code> host and data-plane calls (assets, backlog, journal, chats, triggers, usage) to a <code>dp.</code> host, and only requests signed for aidevops are claimed, so DevOps Guru, CodeGuru and other routers keep their paths. RegisterService keeps names, endpoints and the auth method but never client secrets, API keys, tokens or header values; OAuth 3LO registrations return an authorization step. AssociateService checks the configuration against the registered service (or the built-in <code>aws</code>, <code>github</code>, <code>slack</code>... IDs) and the agent space; event-channel, GitLab, PagerDuty, Dynatrace and ServiceNow associations get a webhook whose random secret is returned only by the call that creates it. AWS account associations stay <code>pending-confirmation</code> until ValidateAwsAssociations checks their roles in Stackyard IAM (valid/invalid). The operator app supports the iam, idc and idp flows and never returns the IdP client secret. Private connections parse their PEM certificate for its expiry and go CREATE_IN_PROGRESS -&gt; ACTIVE and DELETE_IN_PROGRESS -&gt; gone; one in use can't be deleted. Assets are versioned file sets (file, zip bundle or recorded source URL); files are up to 1 MiB, versions 100 files and 4 MiB, the newest 10 versions are kept, and GetAssetContent returns a zip with a constant JSON content type and <code>nosniff</code>. Backlog tasks go PENDING_START -&gt; IN_PROGRESS (an execution with journal records) -&gt; COMPLETED, and investigations and evaluations then propose a recommendation; tasks about the same reference are LINKED. Recommendations move through review or go back to the agent with additional context (UPDATE_IN_PROGRESS -&gt; PROPOSED) and keep their last 10 versions. Each space has an on-call report goal whose schedule queues an evaluation. SendMessage streams a deterministic reply that summarizes the space and the account's EKS clusters, Lambda functions and CloudWatch alarms; requests to change something wait for UpdateApprovalAction. Chats (20 per space), chat messages (100 per chat, 128 KiB) and journals (200 records, 128 KiB per execution) drop their oldest entries first. GetAccountUsage reports this month's agent hours. All 65 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: aidevops</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: <a href="https://docs.aws.amazon.com/devopsagent/latest/APIReference/API_Operations.html">AWS DevOps Agent API actions</a>. See <code>internal/server/devopsagent_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AssociateService</code></td></tr>
+        <tr><td><code>CreateAgentSpace</code></td></tr>
+        <tr><td><code>CreateAsset</code></td></tr>
+        <tr><td><code>CreateAssetFile</code></td></tr>
+        <tr><td><code>CreateBacklogTask</code></td></tr>
+        <tr><td><code>CreateChat</code></td></tr>
+        <tr><td><code>CreatePrivateConnection</code></td></tr>
+        <tr><td><code>CreateTrigger</code></td></tr>
+        <tr><td><code>DeleteAgentSpace</code></td></tr>
+        <tr><td><code>DeleteAsset</code></td></tr>
+        <tr><td><code>DeleteAssetFile</code></td></tr>
+        <tr><td><code>DeletePrivateConnection</code></td></tr>
+        <tr><td><code>DeleteTrigger</code></td></tr>
+        <tr><td><code>DeregisterService</code></td></tr>
+        <tr><td><code>DescribePrivateConnection</code></td></tr>
+        <tr><td><code>DisableOperatorApp</code></td></tr>
+        <tr><td><code>DisassociateService</code></td></tr>
+        <tr><td><code>EnableOperatorApp</code></td></tr>
+        <tr><td><code>GetAccountUsage</code></td></tr>
+        <tr><td><code>GetAgentSpace</code></td></tr>
+        <tr><td><code>GetAsset</code></td></tr>
+        <tr><td><code>GetAssetContent</code></td></tr>
+        <tr><td><code>GetAssetFile</code></td></tr>
+        <tr><td><code>GetAssociation</code></td></tr>
+        <tr><td><code>GetBacklogTask</code></td></tr>
+        <tr><td><code>GetChat</code></td></tr>
+        <tr><td><code>GetOperatorApp</code></td></tr>
+        <tr><td><code>GetRecommendation</code></td></tr>
+        <tr><td><code>GetService</code></td></tr>
+        <tr><td><code>GetTrigger</code></td></tr>
+        <tr><td><code>ListAgentSpaces</code></td></tr>
+        <tr><td><code>ListAssetFiles</code></td></tr>
+        <tr><td><code>ListAssetTypes</code></td></tr>
+        <tr><td><code>ListAssetVersions</code></td></tr>
+        <tr><td><code>ListAssets</code></td></tr>
+        <tr><td><code>ListAssociations</code></td></tr>
+        <tr><td><code>ListBacklogTasks</code></td></tr>
+        <tr><td><code>ListChats</code></td></tr>
+        <tr><td><code>ListExecutions</code></td></tr>
+        <tr><td><code>ListGoals</code></td></tr>
+        <tr><td><code>ListJournalRecords</code></td></tr>
+        <tr><td><code>ListPendingMessages</code></td></tr>
+        <tr><td><code>ListPrivateConnections</code></td></tr>
+        <tr><td><code>ListRecommendations</code></td></tr>
+        <tr><td><code>ListServices</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>ListTriggers</code></td></tr>
+        <tr><td><code>ListWebhooks</code></td></tr>
+        <tr><td><code>RegisterService</code></td></tr>
+        <tr><td><code>SendMessage</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateAgentSpace</code></td></tr>
+        <tr><td><code>UpdateApprovalAction</code></td></tr>
+        <tr><td><code>UpdateAsset</code></td></tr>
+        <tr><td><code>UpdateAssetFile</code></td></tr>
+        <tr><td><code>UpdateAssociation</code></td></tr>
+        <tr><td><code>UpdateBacklogTask</code></td></tr>
+        <tr><td><code>UpdateChat</code></td></tr>
+        <tr><td><code>UpdateGoal</code></td></tr>
+        <tr><td><code>UpdateOperatorAppIdpConfig</code></td></tr>
+        <tr><td><code>UpdatePrivateConnectionCertificate</code></td></tr>
+        <tr><td><code>UpdateRecommendation</code></td></tr>
+        <tr><td><code>UpdateTrigger</code></td></tr>
+        <tr><td><code>ValidateAwsAssociations</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>devopsagent</code>: <code>docker compose -f examples/aws/devops-agent/docker-compose.yml up --build</code></li>
+        </ul>
         </details>
         </section>
 

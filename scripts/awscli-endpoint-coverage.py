@@ -591,6 +591,7 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "backupgateway": {"cli": "backup-gateway", "ops_file": REPO_ROOT / "internal/server/backupgateway_ops.go"},
     "pi": {"cli": "pi", "ops_file": REPO_ROOT / "internal/server/pi_ops.go"},
     "codegurusecurity": {"cli": "codeguru-security", "ops_file": REPO_ROOT / "internal/server/codegurusecurity_ops.go"},
+    "devopsagent": {"cli": "devops-agent", "ops_file": REPO_ROOT / "internal/server/devopsagent_ops.go"},
     "lambdacore": {"cli": "lambda-core", "ops_file": REPO_ROOT / "internal/server/lambdacore_ops.go"},
     "lambdaweb": {"cli": "lambda-web", "ops_file": REPO_ROOT / "internal/server/lambdaweb_ops.go"},
     "lambdamicrovms": {"cli": "lambda-microvms", "ops_file": REPO_ROOT / "internal/server/lambdamicrovms_ops.go"},
@@ -2442,6 +2443,8 @@ SERVICE_ALIASES = {
     "budgets": "budgets",
     "codegurusecurity": "codegurusecurity",
     "codeguru-security": "codegurusecurity",
+    "devopsagent": "devopsagent",
+    "devops-agent": "devopsagent",
     "lambdacore": "lambdacore",
     "lambda-core": "lambdacore",
     "lambdaweb": "lambdaweb",
@@ -3480,6 +3483,7 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "connectcontactlens": {},
     "budgets": {},
     "codegurusecurity": {},
+    "devopsagent": {},
     "lambdacore": {},
     "lambdaweb": {},
     "lambdamicrovms": {},
@@ -4924,6 +4928,9 @@ def raw_fallback_route(endpoint: Endpoint) -> tuple[str, str] | None:
         return BEDROCKRUNTIME_RAW_FALLBACK_ROUTES.get(endpoint.operation)
     if endpoint.service == "polly":
         return POLLY_RAW_FALLBACK_ROUTES.get(endpoint.operation)
+    if endpoint.service == "devopsagent" and endpoint.operation == "SendMessage":
+        # The AWS CLI has no send-message (its reply is an event stream).
+        return ("POST", "/agents/agent-space/{agentSpaceId}/chat/sendMessage")
     if endpoint.service == "bedrockagentruntime":
         return BEDROCKAGENTRUNTIME_RAW_FALLBACK_ROUTES.get(endpoint.operation)
     if endpoint.service == "bedrock":
@@ -7909,6 +7916,8 @@ def invoke_raw_endpoint(
         signing_service = "ivs-realtime"
     elif endpoint.service == "stepfunctions":
         signing_service = "states"
+    elif endpoint.service == "devopsagent":
+        signing_service = "aidevops"
     headers = sigv4_sign(
         method=method,
         url=url,
@@ -7935,6 +7944,8 @@ def invoke_raw_endpoint(
 def build_raw_fallback_payload(endpoint: Endpoint) -> dict[str, object] | None:
     if endpoint.service == "polly":
         return {}  # polly_hydrate_payload builds each raw request
+    if endpoint.service == "devopsagent":
+        return {}  # devopsagent_hydrate_payload builds SendMessage
     if endpoint.service == "lexruntimev2":
         # Path members only; hydration points them at the seeded bot.
         return {"botId": "", "botAliasId": "", "localeId": "", "sessionId": ""}
@@ -43303,6 +43314,257 @@ def lambdamicrovms_hydrate_payload(
     return payload
 
 
+DVOA_CERT = (
+    "-----BEGIN CERTIFICATE-----\n"
+    "MIIBdTCCARqgAwIBAgIUMicOxoplNvaiDn4LRkSG1jefMbMwCgYIKoZIzj0EAwIw\n"
+    "HzEdMBsGA1UEAwwUaW50ZXJuYWwuZXhhbXBsZS5jb20wIBcNMjYxMjAxMjE1NTUz\n"
+    "WhgPMjEyNjExMDcyMTU1NTNaMB8xHTAbBgNVBAMMFGludGVybmFsLmV4YW1wbGUu\n"
+    "Y29tMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAJ4da8bS7FrLeNnYxkVGKPJs\n"
+    "4930B458WS6fKopLifdQGFn1j8roq68X/cIcTKDLx3YJ1dXpXdDLV/XcwGSU/KMy\n"
+    "MDAwHQYDVR0OBBYEFKsq6kAXxhcG1qRHcCP7tbRep9B/MA8GA1UdEwEB/wQFMAMB\n"
+    "Af8wCgYIKoZIzj0EAwIDSQAwRgIhALtpqwzO3WYCj4tAtL1PpH6GfMB4AV3U5WA/\n"
+    "9hudlPg3AiEA+MTNyhjukde30JHX5znkngKDO2r/84S9xciSJb0oNkI=\n"
+    "-----END CERTIFICATE-----\n"
+)
+DVOA_ROLE = "arn:aws:iam::123456789012:role/stackyard-devops-agent"
+
+
+def dvoa_cli(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, body: dict) -> dict:
+    """Call devops-agent through Stackyard as an HTTP proxy: its model prefixes cp./dp. to the endpoint host."""
+    proxied = cloudfrontkeyvaluestore_cli_env(env, endpoint_url)
+    data = run_aws_json(aws_bin, endpoint_url, region, "devops-agent", op, proxied, ["--cli-input-json", json.dumps(body)])
+    return data if isinstance(data, dict) else {}
+
+
+def dvoa_unique() -> str:
+    return f"{time.time_ns() % 10**12}"
+
+
+def dvoa_new_space(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    data = dvoa_cli(aws_bin, endpoint_url, region, env, "create-agent-space", {"name": f"stackyard-{dvoa_unique()}"})
+    return str((data.get("agentSpace") or {}).get("agentSpaceId") or "")
+
+
+def dvoa_new_task(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], space: str) -> str:
+    data = dvoa_cli(aws_bin, endpoint_url, region, env, "create-backlog-task", {
+        "agentSpaceId": space, "taskType": "INVESTIGATION", "title": f"5xx spike {dvoa_unique()}", "priority": "HIGH"})
+    return str((data.get("task") or {}).get("taskId") or "")
+
+
+def dvoa_send(endpoint_url: str, region: str, env: dict[str, str], space: str, chat: str, content: str) -> int:
+    """SendMessage as a signed raw call: the AWS CLI has no send-message."""
+    url = f"{endpoint_url.rstrip('/')}/agents/agent-space/{space}/chat/sendMessage"
+    body = json.dumps({"executionId": chat, "content": content}).encode("utf-8")
+    headers = sigv4_sign(method="POST", url=url, body=body, service="aidevops", region=region,
+                         access_key=env.get("AWS_ACCESS_KEY_ID", ""), secret_key=env.get("AWS_SECRET_ACCESS_KEY", ""),
+                         session_token=env.get("AWS_SESSION_TOKEN", ""), extra_headers={"Content-Type": "application/json"})
+    req = urlrequest.Request(url=url, method="POST", data=body, headers=headers)
+    try:
+        with urlrequest.urlopen(req, timeout=20.0) as resp:
+            resp.read()
+            return int(resp.status)
+    except (urlerror.URLError, OSError) as exc:
+        print(f"devops-agent send-message failed: {exc}", file=sys.stderr)
+        return 0
+
+
+def dvoa_new_approval(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], space: str, chat: str) -> str:
+    """Ask the agent for a change, which it holds for approval; return the approval ID."""
+    dvoa_send(endpoint_url, region, env, space, chat, "Please restart the checkout service")
+    data = dvoa_cli(aws_bin, endpoint_url, region, env, "list-pending-messages", {"agentSpaceId": space, "executionId": chat})
+    found = re.findall(r'"approvalId": "([0-9a-f-]{36})"', json.dumps(data.get("messages") or []))
+    return found[-1] if found else "00000000-0000-7000-8000-000000000000"
+
+
+def dvoa_setup(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    """A shared agent space with a finished investigation, chat, asset, trigger, associations and connection."""
+    space = dvoa_new_space(aws_bin, endpoint_url, region, env)
+    state = {"space": space}
+    task = dvoa_new_task(aws_bin, endpoint_url, region, env, space)
+    state["task"] = task
+    chat = dvoa_cli(aws_bin, endpoint_url, region, env, "create-chat", {"agentSpaceId": space, "userId": "coverage"})
+    state["chat"] = str(chat.get("executionId") or "")
+    asset = dvoa_cli(aws_bin, endpoint_url, region, env, "create-asset", {
+        "agentSpaceId": space, "assetType": "runbook", "metadata": {"owner": "sre"},
+        "content": {"file": {"path": "steps/restart.md", "body": {"text": "1. drain\n2. restart\n"}}}})
+    state["asset"] = str((asset.get("asset") or {}).get("assetId") or "")
+    trigger = dvoa_cli(aws_bin, endpoint_url, region, env, "create-trigger", {
+        "agentSpaceId": space, "type": "SCHEDULED", "condition": {"schedule": {"expression": "rate(1 day)"}}, "action": {}})
+    state["trigger"] = str((trigger.get("trigger") or {}).get("triggerId") or "")
+    channel = dvoa_cli(aws_bin, endpoint_url, region, env, "register-service", {
+        "service": "eventChannel", "serviceDetails": {"eventChannel": {"type": "webhook"}}})
+    state["service"] = str(channel.get("serviceId") or "")
+    assoc = dvoa_cli(aws_bin, endpoint_url, region, env, "associate-service", {
+        "agentSpaceId": space, "serviceId": state["service"], "configuration": {"eventChannel": {}}})
+    state["assoc"] = str((assoc.get("association") or {}).get("associationId") or "")
+    dvoa_cli(aws_bin, endpoint_url, region, env, "associate-service", {"agentSpaceId": space, "serviceId": "aws", "configuration": {
+        "aws": {"accountId": "123456789012", "accountType": "monitor", "assumableRoleArn": DVOA_ROLE}}})
+    dvoa_cli(aws_bin, endpoint_url, region, env, "enable-operator-app", {
+        "agentSpaceId": space, "authFlow": "idp", "operatorAppRoleArn": DVOA_ROLE, "issuerUrl": "https://login.example.com",
+        "idpClientId": "stackyard-operator", "idpClientSecret": "coverage-only", "provider": "okta"})
+    state["conn"] = f"sy-{dvoa_unique()}"
+    dvoa_cli(aws_bin, endpoint_url, region, env, "create-private-connection", {
+        "name": state["conn"], "mode": {"selfManaged": {"resourceConfigurationId": "rcfg-0123456789abcdef0", "certificate": DVOA_CERT}}})
+    goals = dvoa_cli(aws_bin, endpoint_url, region, env, "list-goals", {"agentSpaceId": space})
+    state["goal"] = str(((goals.get("goals") or [{}])[0]).get("goalId") or "")
+    for _ in range(40):  # the investigation runs for a few seconds
+        got = dvoa_cli(aws_bin, endpoint_url, region, env, "get-backlog-task", {"agentSpaceId": space, "taskId": task})
+        if (got.get("task") or {}).get("status") == "COMPLETED":
+            state["execution"] = str(got["task"].get("executionId") or "")
+            break
+        time.sleep(0.25)
+    recs = dvoa_cli(aws_bin, endpoint_url, region, env, "list-recommendations", {"agentSpaceId": space, "taskId": task})
+    state["rec"] = str(((recs.get("recommendations") or [{}])[0]).get("recommendationId") or "")
+    return state
+
+
+def devopsagent_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared agent space with finished work; destructive operations get resources of their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("devopsagent", {})
+    if not state.get("space"):
+        state.update(dvoa_setup(aws_bin, endpoint_url, region, env))
+    sp = str(state["space"])
+    asset = {"agentSpaceId": sp, "assetId": str(state.get("asset") or "")}
+    if op == "CreateAgentSpace":
+        return {"name": f"stackyard-{dvoa_unique()}", "description": "Stackyard coverage", "locale": "en-US",
+                "tags": {"team": "sre"}, "preferences": {"elevatedActionsEnabled": True}}
+    if op == "GetAgentSpace":
+        return {"agentSpaceId": sp, "includedData": "ALL_DATA"}
+    if op == "UpdateAgentSpace":
+        return {"agentSpaceId": sp, "description": f"updated {dvoa_unique()}", "preferences": {"elevatedActionsEnabled": False}}
+    if op == "DeleteAgentSpace":
+        return {"agentSpaceId": dvoa_new_space(aws_bin, endpoint_url, region, env)}
+    if op == "ListAgentSpaces":
+        return {"maxResults": 10, "includedData": "METADATA_ONLY"}
+    if op == "RegisterService":
+        return {"service": "mcpserver", "name": "ops-mcp", "tags": {"team": "sre"}, "serviceDetails": {"mcpserver": {
+            "name": "ops-mcp", "endpoint": "https://mcp.example.com",
+            "authorizationConfig": {"apiKey": {"apiKeyName": "key", "apiKeyValue": "coverage-only", "apiKeyHeader": "X-Api-Key"}}}}}
+    if op in {"GetService"}:
+        return {"serviceId": str(state["service"])}
+    if op == "DeregisterService":
+        data = dvoa_cli(aws_bin, endpoint_url, region, env, "register-service", {
+            "service": "eventChannel", "serviceDetails": {"eventChannel": {}}})
+        return {"serviceId": str(data.get("serviceId") or "")}
+    if op == "ListServices":
+        return {"maxResults": 20}
+    if op == "AssociateService":
+        return {"agentSpaceId": sp, "serviceId": "github", "configuration": {"github": {
+            "repoName": "checkout", "repoId": dvoa_unique(), "owner": "stackyard", "ownerType": "organization"}}}
+    if op in {"GetAssociation", "ListWebhooks"}:
+        return {"agentSpaceId": sp, "associationId": str(state["assoc"])}
+    if op == "UpdateAssociation":
+        return {"agentSpaceId": sp, "associationId": str(state["assoc"]), "configuration": {"eventChannel": {}}}
+    if op == "DisassociateService":
+        data = dvoa_cli(aws_bin, endpoint_url, region, env, "associate-service", {"agentSpaceId": sp, "serviceId": "slack", "configuration": {
+            "slack": {"workspaceId": "T0123", "workspaceName": f"ws-{dvoa_unique()}", "transmissionTarget": {"opsOncallTarget": {"channelId": "C01234567"}}}}})
+        return {"agentSpaceId": sp, "associationId": str((data.get("association") or {}).get("associationId") or "")}
+    if op in {"ListAssociations", "ValidateAwsAssociations", "GetOperatorApp", "ListAssets", "ListChats", "ListTriggers"}:
+        return {"agentSpaceId": sp}
+    if op == "EnableOperatorApp":
+        return {"agentSpaceId": dvoa_new_space(aws_bin, endpoint_url, region, env), "authFlow": "iam", "operatorAppRoleArn": DVOA_ROLE}
+    if op == "DisableOperatorApp":
+        other = dvoa_new_space(aws_bin, endpoint_url, region, env)
+        dvoa_cli(aws_bin, endpoint_url, region, env, "enable-operator-app", {"agentSpaceId": other, "authFlow": "iam", "operatorAppRoleArn": DVOA_ROLE})
+        return {"agentSpaceId": other}
+    if op == "UpdateOperatorAppIdpConfig":
+        return {"agentSpaceId": sp, "idpClientSecret": "rotated-coverage-only"}
+    if op == "CreatePrivateConnection":
+        return {"name": f"sy-{dvoa_unique()}", "tags": {"team": "net"}, "mode": {"serviceManaged": {
+            "hostAddress": "10.0.0.5", "vpcId": "vpc-0123456789abcdef0", "subnetIds": ["subnet-0123456789abcdef0"], "certificate": DVOA_CERT}}}
+    if op == "DescribePrivateConnection":
+        return {"name": str(state["conn"])}
+    if op == "UpdatePrivateConnectionCertificate":
+        return {"name": str(state["conn"]), "certificate": DVOA_CERT}
+    if op == "DeletePrivateConnection":
+        name = f"sy-{dvoa_unique()}"
+        dvoa_cli(aws_bin, endpoint_url, region, env, "create-private-connection", {
+            "name": name, "mode": {"selfManaged": {"resourceConfigurationId": "rcfg-0123456789abcdef0"}}})
+        return {"name": name}
+    if op == "ListPrivateConnections":
+        return {}
+    if op == "CreateAsset":
+        return {"agentSpaceId": sp, "assetType": "skill", "metadata": {"owner": "sre"},
+                "content": {"file": {"path": "SKILL.md", "body": {"text": "# Restart safely\n"}}}}
+    if op in {"GetAsset", "GetAssetContent", "ListAssetFiles", "ListAssetVersions"}:
+        return asset
+    if op == "UpdateAsset":
+        return {**asset, "metadata": {"owner": "platform"}}
+    if op == "DeleteAsset":
+        data = dvoa_cli(aws_bin, endpoint_url, region, env, "create-asset", {"agentSpaceId": sp, "assetType": "runbook",
+                        "content": {"file": {"path": "a.md", "body": {"text": "x"}}}})
+        return {"agentSpaceId": sp, "assetId": str((data.get("asset") or {}).get("assetId") or "")}
+    if op == "CreateAssetFile":
+        return {**asset, "path": f"notes/{dvoa_unique()}.md", "content": {"text": "notes\n"}}
+    if op in {"GetAssetFile", "UpdateAssetFile"}:
+        out = {**asset, "path": "steps/restart.md"}
+        if op == "UpdateAssetFile":
+            out["content"] = {"text": "1. drain\n2. restart\n3. verify\n"}
+        return out
+    if op == "DeleteAssetFile":
+        path = f"tmp/{dvoa_unique()}.md"
+        dvoa_cli(aws_bin, endpoint_url, region, env, "create-asset-file", {**asset, "path": path, "content": {"text": "x"}})
+        return {**asset, "path": path}
+    if op == "ListAssetTypes":
+        return {"maxResults": 10}
+    if op == "CreateBacklogTask":
+        return {"agentSpaceId": sp, "taskType": "EVALUATION", "title": f"Evaluate {dvoa_unique()}", "priority": "MEDIUM",
+                "description": "Stackyard coverage"}
+    if op in {"GetBacklogTask", "ListExecutions"}:
+        return {"agentSpaceId": sp, "taskId": str(state["task"])}
+    if op == "UpdateBacklogTask":
+        return {"agentSpaceId": sp, "taskId": dvoa_new_task(aws_bin, endpoint_url, region, env, sp), "taskStatus": "CANCELED"}
+    if op == "ListBacklogTasks":
+        return {"agentSpaceId": sp, "sortField": "PRIORITY", "order": "DESC", "limit": 20}
+    if op == "ListJournalRecords":
+        return {"agentSpaceId": sp, "executionId": str(state.get("execution") or "missing"), "order": "ASC"}
+    if op == "ListGoals":
+        return {"agentSpaceId": sp, "goalType": "ONCALL_REPORT"}
+    if op == "UpdateGoal":
+        return {"agentSpaceId": sp, "goalId": str(state["goal"]), "evaluationSchedule": {"state": "ENABLED"}}
+    if op == "GetRecommendation":
+        return {"agentSpaceId": sp, "recommendationId": str(state["rec"])}
+    if op == "UpdateRecommendation":
+        return {"agentSpaceId": sp, "recommendationId": str(state["rec"]), "status": "ACCEPTED"}
+    if op == "ListRecommendations":
+        return {"agentSpaceId": sp, "taskId": str(state["task"])}
+    if op == "CreateChat":
+        return {"agentSpaceId": sp, "userId": "coverage", "userType": "IAM"}
+    if op in {"GetChat", "ListPendingMessages"}:
+        return {"agentSpaceId": sp, "executionId": str(state["chat"])}
+    if op == "UpdateChat":
+        return {"agentSpaceId": sp, "executionId": str(state["chat"]), "summary": "Checkout latency"}
+    if op == "SendMessage":
+        return {"agentSpaceId": sp, "executionId": str(state["chat"]), "content": "Why is checkout slow?"}
+    if op == "UpdateApprovalAction":
+        approval = dvoa_new_approval(aws_bin, endpoint_url, region, env, sp, str(state["chat"]))
+        return {"agentSpaceId": sp, "approvalId": approval, "action": "APPROVED", "ttlSeconds": 600, "reason": "coverage"}
+    if op == "CreateTrigger":
+        return {"agentSpaceId": sp, "type": "SCHEDULED", "action": {"taskType": "EVALUATION"},
+                "condition": {"schedule": {"spec": {"cron": {"expression": "cron(0 9 * * ? *)"}}}}}
+    if op in {"GetTrigger"}:
+        return {"agentSpaceId": sp, "triggerId": str(state["trigger"])}
+    if op == "UpdateTrigger":
+        return {"agentSpaceId": sp, "triggerId": str(state["trigger"]), "status": "DISABLED"}
+    if op == "DeleteTrigger":
+        data = dvoa_cli(aws_bin, endpoint_url, region, env, "create-trigger", {
+            "agentSpaceId": sp, "type": "SCHEDULED", "condition": {"schedule": {"expression": "rate(1 hour)"}}, "action": {}})
+        return {"agentSpaceId": sp, "triggerId": str((data.get("trigger") or {}).get("triggerId") or "")}
+    if op == "GetAccountUsage":
+        return {}
+    arn = f"arn:aws:aidevops:us-east-1:123456789012:agentspace/{sp}"
+    if op == "TagResource":
+        return {"resourceArn": arn, "tags": {"env": "coverage"}}
+    if op == "UntagResource":
+        return {"resourceArn": arn, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": arn}
+    return payload
+
+
 def hydrate_payload_with_service_state(
     aws_bin: str,
     endpoint: Endpoint,
@@ -43403,6 +43665,8 @@ def hydrate_payload_with_service_state(
         return taxsettings_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "codegurusecurity":
         return codegurusecurity_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "devopsagent":
+        return devopsagent_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "lambdacore":
         return lambdacore_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "lambdaweb":
@@ -64621,6 +64885,9 @@ def run_endpoint(
             command="raw:kinesisvideomedia.PutMedia",
         )
     if endpoint.service == "cloudfrontkeyvaluestore":
+        env = cloudfrontkeyvaluestore_cli_env(env, endpoint_url)
+    if endpoint.service == "devopsagent":
+        # The model prefixes cp./dp. to the endpoint host; go through Stackyard as a proxy.
         env = cloudfrontkeyvaluestore_cli_env(env, endpoint_url)
     if endpoint.service == "lambda" and endpoint.operation == "Invoke":
         lambda_ensure_function(aws_bin, endpoint_url, region, env)

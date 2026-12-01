@@ -958,6 +958,14 @@ const SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/comprehend-medical/docker-compose.yml"
   },
   {
+    id: "devopsagent",
+    name: "DevOps Agent",
+    category: "integration",
+    summary: "Emulate DevOps Agent spaces with service registrations, associations checked against Stackyard IAM, one-time webhook secrets, versioned assets, investigations that run and leave recommendations, chats with approvals, triggers, private connections and usage.",
+    docsHref: "../../../index.html#devopsagent",
+    exampleHref: "../../../../examples/aws/devops-agent/docker-compose.yml"
+  },
+  {
     id: "devops-guru",
     name: "DevOps Guru",
     category: "integration",
