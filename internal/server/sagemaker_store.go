@@ -32,6 +32,12 @@ type sagemakerStore struct {
 	// counts stored SageMaker Metrics points across trial components.
 	smfsBytes int
 	smmPoints int
+
+	// Jobs and training sessions (sagemaker_jobs.go), created on first use;
+	// smjrDocBytes counts stored job config document bytes.
+	smjrJobs      map[string]*smjrJob
+	smtsrSessions map[string]*smtsrSession
+	smjrDocBytes  int
 }
 
 type sagemakerTrainingJob struct {

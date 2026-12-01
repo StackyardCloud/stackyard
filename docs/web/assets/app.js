@@ -277,6 +277,39 @@ const SERVICE_CATALOG = [
   },
 
   {
+    id: "bedrockdataautomation",
+    name: "Bedrock Data Automation",
+    category: "integration",
+    summary: "Emulate Bedrock Data Automation blueprints with stages and versions, projects, vocabulary libraries with S3 ingestion jobs, blueprint optimization from S3 samples, and tags.",
+    docsHref: "../../../index.html#bedrockdataautomation",
+    exampleHref: "../../../../examples/aws/bedrock-data-automation/docker-compose.yml"
+  },
+  {
+    id: "bedrockdataautomationruntime",
+    name: "Bedrock Data Automation Runtime",
+    category: "integration",
+    summary: "Emulate Bedrock Data Automation Runtime invocations that read input from S3 and write deterministic standard and blueprint output back to S3, with status transitions and tags.",
+    docsHref: "../../../index.html#bedrockdataautomationruntime",
+    exampleHref: "../../../../examples/aws/bedrock-data-automation-runtime/docker-compose.yml"
+  },
+  {
+    id: "sagemakerjobruntime",
+    name: "SageMaker Job Runtime",
+    category: "integration",
+    summary: "Emulate SageMaker Job Runtime rollouts of AgentRFT jobs: deterministic sampled completions (also streamed), rewards and rollout completion.",
+    docsHref: "../../../index.html#sagemakerjobruntime",
+    exampleHref: "../../../../examples/aws/sagemaker-job-runtime/docker-compose.yml"
+  },
+  {
+    id: "sagemakertrainingsessionruntime",
+    name: "SageMaker Training Session Runtime",
+    category: "integration",
+    summary: "Emulate SageMaker Training Session Runtime training and sampling operations on training sessions, with sequence numbers, saved weights and token usage.",
+    docsHref: "../../../index.html#sagemakertrainingsessionruntime",
+    exampleHref: "../../../../examples/aws/sagemaker-training-session-runtime/docker-compose.yml"
+  },
+
+  {
     id: "wafregional",
     name: "WAF Classic Regional",
     category: "security",
