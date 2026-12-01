@@ -161,6 +161,54 @@ window.AWS_SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/bedrock-agent-runtime/docker-compose.yml"
   },
   {
+    id: "accountaccess",
+    name: "Account Access",
+    category: "security",
+    summary: "Emulate account access manager applications on the Stackyard Identity Center instance and entitlements that grant Identity Center users and groups IAM roles checked against IAM and Organizations.",
+    docsHref: "../../../index.html#accountaccess",
+    exampleHref: "../../../../examples/aws/account-access/docker-compose.yml"
+  },
+  {
+    id: "accountaccessruntime",
+    name: "Account Access Runtime",
+    category: "security",
+    summary: "Emulate the account access runtime: bearer-token sign-in for Identity Center users, entitled role listing and short-lived role credentials.",
+    docsHref: "../../../index.html#accountaccessruntime",
+    exampleHref: "../../../../examples/aws/account-access-runtime/docker-compose.yml"
+  },
+  {
+    id: "iamtoolbox",
+    name: "IAM Toolbox",
+    category: "security",
+    summary: "Emulate IAM Toolbox authorization details for requests Stackyard denies on policy grounds, with the request context, evaluations and the policies as evaluated.",
+    docsHref: "../../../index.html#iamtoolbox",
+    exampleHref: "../../../../examples/aws/iam-toolbox/docker-compose.yml"
+  },
+  {
+    id: "signin",
+    name: "Sign-In",
+    category: "security",
+    summary: "Emulate AWS Sign-In: PKCE sign-in sessions with rotating refresh tokens, bearer and exchanged OAuth tokens with introspection and revocation, and the Sign-In resource-based policy.",
+    docsHref: "../../../index.html#signin",
+    exampleHref: "../../../../examples/aws/signin/docker-compose.yml"
+  },
+  {
+    id: "supportauthz",
+    name: "SupportAuthZ",
+    category: "security",
+    summary: "Emulate AWS Support authorization: KMS-signed support permits with time windows, operator permit requests and the support action catalog.",
+    docsHref: "../../../index.html#supportauthz",
+    exampleHref: "../../../../examples/aws/supportauthz/docker-compose.yml"
+  },
+  {
+    id: "signerdata",
+    name: "Signer Data",
+    category: "security",
+    summary: "Emulate the Signer data plane's revocation checks against Stackyard Signer profiles and jobs.",
+    docsHref: "../../../index.html#signerdata",
+    exampleHref: "../../../../examples/aws/signer-data/docker-compose.yml"
+  },
+  {
     id: "cloud9",
     name: "Cloud9",
     category: "integration",

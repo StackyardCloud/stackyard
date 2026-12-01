@@ -145,6 +145,12 @@
         <a href="#qdeveloper">AWS Q Developer</a>
         <a href="#qbusiness">Amazon Q Business</a>
         <a href="#organizations">Organizations</a>
+        <a href="#accountaccess">Account Access</a>
+        <a href="#accountaccessruntime">Account Access Runtime</a>
+        <a href="#iamtoolbox">IAM Toolbox</a>
+        <a href="#signin">Sign-In</a>
+        <a href="#supportauthz">SupportAuthZ</a>
+        <a href="#signerdata">Signer Data</a>
         <a href="#cloud9">Cloud9</a>
         <a href="#cloudcontrolapi">Cloud Control API</a>
         <a href="#controlcatalog">Control Catalog</a>
@@ -7820,6 +7826,223 @@
         <ul>
         <li><code>organizations</code>: <code>docker compose -f examples/aws/organizations/docker-compose.yml up --build</code></li>
         <li><code>organizations</code>: <code>docker compose -f examples/aws/organizations/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="accountaccess" class="service">
+
+        <div class="service-header">
+        <h2>AWS Account Access</h2>
+        <p>SigV4 signed with service <code>account-access</code>. REST JSON API (<code>/applications</code>, <code>/entitlements</code>, <code>/tags/{resourceArn}</code>). One application per account, created against the Stackyard IAM Identity Center instance: CREATE_IN_PROGRESS, then ACTIVE with a tenant ID, or CREATE_FAILED with RESOURCE_NOT_FOUND_ERROR when the instance doesn't exist (a failed application is replaced by the next create). CreateApplication is idempotent for the same instance and an AlreadyCreatedException for another. Entitlements grant an Identity Center user or group (checked in the Identity Store) an IAM role: roles in the Stackyard account must exist in IAM, roles in other accounts must belong to an Organizations account, whose name is reported. Entitlements are idempotent, capped at 500 per application and filterable by principal, role and account; deletes are idempotent. Up to 50 tags (no <code>aws:</code> keys). All 11 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: account-access</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Account Access API action catalog. See <code>internal/server/accountaccess_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateApplication</code></td></tr>
+        <tr><td><code>CreateEntitlement</code></td></tr>
+        <tr><td><code>DeleteApplication</code></td></tr>
+        <tr><td><code>DeleteEntitlement</code></td></tr>
+        <tr><td><code>GetApplication</code></td></tr>
+        <tr><td><code>GetEntitlement</code></td></tr>
+        <tr><td><code>ListApplications</code></td></tr>
+        <tr><td><code>ListEntitlements</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>account-access</code>: <code>docker compose -f examples/aws/account-access/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="accountaccessruntime" class="service">
+
+        <div class="service-header">
+        <h2>AWS Account Access Runtime</h2>
+        <p>Bearer-token REST JSON API (<code>GET /access</code>, <code>GET /access/credentials</code>), routed by path ahead of the Account Access control plane, which shares the <code>account-access</code> signing name. Tokens come from the Stackyard sign-in helper <code>POST /_stackyard/account-access/tenants/{tenantId}/tokens</code> with <code>{"userId": ...}</code> (an Identity Store user of an ACTIVE tenant): random, valid for one hour, bound to the tenant and user and checked on every call; deleting the application ends them. ListRoles returns the roles the user is entitled to directly or through Identity Store group membership; GetRoleCredentials returns random credentials for an entitled role (AccessDeniedException otherwise) lasting 900 seconds up to the role's IAM maximum session duration. The AWS CLI only sends bearer tokens over HTTPS. All 2 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">Auth: account-access (bearer token)</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Account Access Runtime API action catalog. See <code>internal/server/accountaccessruntime_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetRoleCredentials</code></td></tr>
+        <tr><td><code>ListRoles</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>account-access-runtime</code>: <code>docker compose -f examples/aws/account-access-runtime/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="iamtoolbox" class="service">
+
+        <div class="service-header">
+        <h2>IAM Toolbox</h2>
+        <p>SigV4 signed with service <code>iam</code>. REST JSON API (<code>GET /authorization-details/{authorizationId}</code> and <code>.../policy</code>); only these paths are claimed, so the IAM query API keeps the rest of the <code>iam</code> traffic. Authorization details are recorded when a Stackyard service denies a request on policy grounds (a sign-in denied by the AWS Sign-In resource-based policy) and the denial message carries the authorization ID. Each record keeps the request context, the evaluations with their matched statements and a copy of every evaluated policy as it was; up to 500 records for 24 hours. All 2 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: iam</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: IAM Toolbox API action catalog. See <code>internal/server/iamtoolbox_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetRequestAuthorizationDetails</code></td></tr>
+        <tr><td><code>GetRequestAuthorizationPolicy</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>iam-toolbox</code>: <code>docker compose -f examples/aws/iam-toolbox/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="signin" class="service">
+
+        <div class="service-header">
+        <h2>AWS Sign-In</h2>
+        <p>SigV4 signed with service <code>signin</code>; CreateOAuth2Token and CreateOAuth2TokenWithTokenExchange are unauthenticated. Sign-in sessions start at the Stackyard helper <code>POST /_stackyard/signin/authorize</code> (an IAM user or role ARN, a devtools client, a redirect URI and an S256 PKCE challenge), which stands in for the browser login and enforces the account's Sign-In resource-based policy. Authorization codes are single use and expire in five minutes; CreateOAuth2Token returns random 15-minute credentials, a refresh token that rotates on use and an ID token. Sessions (GetSession, ListSessions, BatchRevokeSessions) belong to their principal; revoking one, or RevokeOAuth2TokenWithIAM, ends its tokens. CreateBearerToken, CreateOAuth2TokenWithIAM and token exchange issue random bearer tokens checked by IntrospectOAuth2TokenWithIAM; only token hashes are stored and no Get or List call returns a token. Permission statements are data-perimeter Denies (source IP or VPC, VPC endpoint, Region, excluded principal; up to 20, idempotent by client token); a denied sign-in is recorded with IAM Toolbox. Console authorization configuration targets accounts checked against Organizations. The CLI sends control-plane operations to the fixed AWS endpoint whatever <code>--endpoint-url</code> says. All 16 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: signin</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Sign-In API action catalog. See <code>internal/server/signin_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>BatchRevokeSessions</code></td></tr>
+        <tr><td><code>CreateBearerToken</code></td></tr>
+        <tr><td><code>CreateOAuth2Token</code></td></tr>
+        <tr><td><code>CreateOAuth2TokenWithIAM</code></td></tr>
+        <tr><td><code>CreateOAuth2TokenWithTokenExchange</code></td></tr>
+        <tr><td><code>DeleteConsoleAuthorizationConfiguration</code></td></tr>
+        <tr><td><code>DeleteResourcePermissionStatement</code></td></tr>
+        <tr><td><code>GetConsoleAuthorizationConfiguration</code></td></tr>
+        <tr><td><code>GetResourcePolicy</code></td></tr>
+        <tr><td><code>GetSession</code></td></tr>
+        <tr><td><code>IntrospectOAuth2TokenWithIAM</code></td></tr>
+        <tr><td><code>ListResourcePermissionStatements</code></td></tr>
+        <tr><td><code>ListSessions</code></td></tr>
+        <tr><td><code>PutConsoleAuthorizationConfiguration</code></td></tr>
+        <tr><td><code>PutResourcePermissionStatement</code></td></tr>
+        <tr><td><code>RevokeOAuth2TokenWithIAM</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>signin</code>: <code>docker compose -f examples/aws/signin/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="supportauthz" class="service">
+
+        <div class="service-header">
+        <h2>AWS SupportAuthZ</h2>
+        <p>SigV4 signed with service <code>supportauthz</code>. REST JSON API (<code>/support-permits</code>, <code>/support-permit-requests</code>, <code>/actions</code>, <code>/tags/{resourceArn}</code>). Support permits name catalogued support actions (or all) on resources (or all in the Region) and must be signed with an enabled ECC_NIST_P384 SIGN_VERIFY key from Stackyard KMS. A permit is ACTIVE inside its allowAfter/allowBefore window and INACTIVE outside it; names are unique (ConflictException) and <code>clientToken</code> is idempotent; deletes report DELETING, then the permit is gone. Operator permit requests arrive through the Stackyard helper <code>POST /_stackyard/supportauthz/permit-requests</code>, are ACCEPTED when a permit is created for their support case and can be REJECTED while PENDING. Up to 200 permits and 50 tags each. All 11 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: supportauthz</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS SupportAuthZ API action catalog. See <code>internal/server/supportauthz_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateSupportPermit</code></td></tr>
+        <tr><td><code>DeleteSupportPermit</code></td></tr>
+        <tr><td><code>GetAction</code></td></tr>
+        <tr><td><code>GetSupportPermit</code></td></tr>
+        <tr><td><code>ListActions</code></td></tr>
+        <tr><td><code>ListSupportPermitRequests</code></td></tr>
+        <tr><td><code>ListSupportPermits</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>RejectSupportPermitRequest</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>supportauthz</code>: <code>docker compose -f examples/aws/supportauthz/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="signerdata" class="service">
+
+        <div class="service-header">
+        <h2>AWS Signer Data Plane</h2>
+        <p>SigV4 signed with service <code>signer</code> and served at <code>data-signer.*</code>: GetRevocationStatus is the same request as Signer's own, so only requests sent to the data-signer host are claimed and Signer keeps the rest. Revocation is read from the Signer store: a signing profile revocation covers signatures made at or after its effective time, a signing job revocation every signature of the job; the response lists the supplied ARNs that are revoked. The platform must exist and match the job's. All 1 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: signer</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Signer Data Plane API action catalog. See <code>internal/server/signerdata_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetRevocationStatus</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>signer-data</code>: <code>docker compose -f examples/aws/signer-data/docker-compose.yml up --build</code></li>
         </ul>
         </details>
         </section>

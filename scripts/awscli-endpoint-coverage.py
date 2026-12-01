@@ -596,6 +596,12 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "lambdamicrovms": {"cli": "lambda-microvms", "ops_file": REPO_ROOT / "internal/server/lambdamicrovms_ops.go"},
     "cloud9": {"cli": "cloud9", "ops_file": REPO_ROOT / "internal/server/cloud9_ops.go"},
     "invoicing": {"cli": "invoicing", "ops_file": REPO_ROOT / "internal/server/invoicing_ops.go"},
+    "accountaccess": {"cli": "account-access", "ops_file": REPO_ROOT / "internal/server/accountaccess_ops.go"},
+    "accountaccessruntime": {"cli": "account-access-runtime", "ops_file": REPO_ROOT / "internal/server/accountaccessruntime_ops.go"},
+    "iamtoolbox": {"cli": "iam-toolbox", "ops_file": REPO_ROOT / "internal/server/iamtoolbox_ops.go"},
+    "signin": {"cli": "signin", "ops_file": REPO_ROOT / "internal/server/signin_ops.go"},
+    "supportauthz": {"cli": "supportauthz", "ops_file": REPO_ROOT / "internal/server/supportauthz_ops.go"},
+    "signerdata": {"cli": "signer-data", "ops_file": REPO_ROOT / "internal/server/signerdata_ops.go"},
     "billing": {"cli": "billing", "ops_file": REPO_ROOT / "internal/server/billing_ops.go"},
     "pricing": {"cli": "pricing", "ops_file": REPO_ROOT / "internal/server/pricing_ops.go"},
     "pricingplanmanager": {"cli": "pricing-plan-manager", "ops_file": REPO_ROOT / "internal/server/pricingplanmanager_ops.go"},
@@ -2452,6 +2458,17 @@ SERVICE_ALIASES = {
     "awscloud9": "cloud9",
     "invoicing": "invoicing",
     "awsinvoicing": "invoicing",
+    "accountaccess": "accountaccess",
+    "account-access": "accountaccess",
+    "accountaccessruntime": "accountaccessruntime",
+    "account-access-runtime": "accountaccessruntime",
+    "iamtoolbox": "iamtoolbox",
+    "iam-toolbox": "iamtoolbox",
+    "signin": "signin",
+    "awssignin": "signin",
+    "supportauthz": "supportauthz",
+    "signerdata": "signerdata",
+    "signer-data": "signerdata",
     "billing": "billing",
     "awsbilling": "billing",
     "pricing": "pricing",
@@ -3485,6 +3502,12 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "lambdamicrovms": {},
     "cloud9": {},
     "invoicing": {},
+    "accountaccess": {},
+    "accountaccessruntime": {},
+    "iamtoolbox": {},
+    "signin": {},
+    "supportauthz": {},
+    "signerdata": {},
     "billing": {},
     "costandusagereportservice": {},
     "costoptimizationhub": {},
@@ -4463,6 +4486,8 @@ POLLY_RAW_FALLBACK_ROUTES: dict[str, tuple[str, str]] = {
 
 
 def raw_fallback_route(endpoint: Endpoint) -> tuple[str, str] | None:
+    if endpoint.service == "signin":
+        return identity_batch_raw_routes("signin").get(endpoint.operation)
     if endpoint.service == "acm":
         return ("POST", "/")
     if endpoint.service == "appconfig":
@@ -7933,6 +7958,8 @@ def invoke_raw_endpoint(
 
 
 def build_raw_fallback_payload(endpoint: Endpoint) -> dict[str, object] | None:
+    if endpoint.service == "signin":
+        return {}
     if endpoint.service == "polly":
         return {}  # polly_hydrate_payload builds each raw request
     if endpoint.service == "lexruntimev2":
@@ -42698,6 +42725,363 @@ def codegurusecurity_hydrate_payload(
     return payload
 
 
+# ---- Identity batch: Account Access (+ Runtime), IAM Toolbox, Sign-In,
+# SupportAuthZ and Signer Data ----
+
+AACC_INSTANCE = "arn:aws:sso:::instance/ssoins-0000000000000000"
+AACC_SEED_USER = "0000000011-00000000-0000-0000-0000-000000000011"
+AACC_SEED_GROUP = "0000000012-00000000-0000-0000-0000-000000000012"
+AACC_ROLE = "arn:aws:iam::123456789012:role/stackyard-role"
+SGIN_CLIENT = "arn:aws:signin:::devtools/same-device"
+SGIN_REDIRECT = "http://127.0.0.1:8400/oauth/callback"
+SGIN_CALLER = "arn:aws:iam::123456789012:user/stackyard"
+SGIN_POLICY_URI = "arn:aws:signin:us-east-1:123456789012:resource-policy"
+SGND_PLATFORM = "AWSLambda-SHA384-ECDSA"
+
+_IDENTITY_BATCH_RAW_ROUTES: dict[str, dict[str, tuple[str, str]]] = {}
+
+# Sign-In's control-plane operations resolve to the fixed signin.{Region}.api.aws
+# endpoint whatever --endpoint-url says (IsControlPlane in the endpoint rules),
+# so the CLI can't reach Stackyard with them; they are sent signed and direct.
+SIGNIN_CONTROL_PLANE_OPERATIONS = {
+    "BatchRevokeSessions", "DeleteConsoleAuthorizationConfiguration", "DeleteResourcePermissionStatement",
+    "GetConsoleAuthorizationConfiguration", "GetResourcePolicy", "GetSession", "ListResourcePermissionStatements",
+    "ListSessions", "PutConsoleAuthorizationConfiguration", "PutResourcePermissionStatement",
+}
+
+
+def identity_batch_raw_routes(service: str) -> dict[str, tuple[str, str]]:
+    """Method and path per operation, read from the service's route catalog."""
+    if service not in _IDENTITY_BATCH_RAW_ROUTES:
+        routes: dict[str, tuple[str, str]] = {}
+        ops_path = REPO_ROOT / f"internal/server/{service}_ops.go"
+        if ops_path.exists():
+            pattern = re.compile(r'\{Name:\s*"([^"]+)",\s*Method:\s*"([^"]+)",\s*URI:\s*"([^"]+)"')
+            for name, method, uri in pattern.findall(ops_path.read_text(encoding="utf-8")):
+                routes[name] = (method, uri)
+        _IDENTITY_BATCH_RAW_ROUTES[service] = routes
+    return _IDENTITY_BATCH_RAW_ROUTES[service]
+
+
+def identity_batch_http(
+    method: str, url: str, body: dict | None, headers: dict[str, str]
+) -> tuple[int, dict]:
+    """Send a JSON request and decode the JSON reply ({} when it has none)."""
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urlrequest.Request(url, data=data, method=method, headers={"Content-Type": "application/json", **headers})
+    try:
+        with urlrequest.urlopen(req, timeout=10) as resp:
+            status, text = int(resp.status), resp.read().decode("utf-8", errors="replace")
+    except urlerror.HTTPError as err:
+        status, text = int(err.code), err.read().decode("utf-8", errors="replace")
+    except (urlerror.URLError, OSError) as exc:
+        print(f"identity batch request {url} failed: {exc}", file=sys.stderr)
+        return 0, {}
+    try:
+        parsed = json.loads(text) if text.strip() else {}
+    except json.JSONDecodeError:
+        parsed = {}
+    return status, parsed if isinstance(parsed, dict) else {}
+
+
+def sgin_raw(endpoint_url: str, region: str, env: dict[str, str], path: str, body: dict) -> dict:
+    """A signed Sign-In control-plane call (the CLI can't send these to Stackyard)."""
+    url = endpoint_url.rstrip("/") + path
+    raw = json.dumps(body).encode("utf-8")
+    headers = sigv4_sign(
+        method="POST", url=url, body=raw, service="signin", region=region,
+        access_key=env.get("AWS_ACCESS_KEY_ID", ""), secret_key=env.get("AWS_SECRET_ACCESS_KEY", ""),
+        session_token=env.get("AWS_SESSION_TOKEN", ""), extra_headers={"Content-Type": "application/json"},
+    )
+    return identity_batch_http("POST", url, body, headers)[1]
+
+
+def aacc_app(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    """The account's application (created if needed), waited on until ACTIVE."""
+    created = run_aws_json(aws_bin, endpoint_url, region, "account-access", "create-application", env, [
+        "--identity-source", json.dumps({"identityCenter": {"instanceArn": AACC_INSTANCE}}),
+    ])
+    arn = str((created or {}).get("applicationArn") or "") if isinstance(created, dict) else ""
+    for _ in range(40):
+        data = run_aws_json(aws_bin, endpoint_url, region, "account-access", "get-application", env, ["--application-arn", arn])
+        if isinstance(data, dict) and data.get("status") == "ACTIVE":
+            return {"arn": arn, "tenant": str(data.get("tenantId") or "")}
+        time.sleep(0.1)
+    return {"arn": arn, "tenant": ""}
+
+
+def aacc_entitle(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], app: str, principal: dict) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "account-access", "create-entitlement", env, [
+        "--application-arn", app, "--entitlement",
+        json.dumps({"principalRole": {"principal": {"identityCenter": principal}, "roleArn": AACC_ROLE}}),
+    ])
+    return str((data or {}).get("entitlementId") or "") if isinstance(data, dict) else ""
+
+
+def accountaccess_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """The account's one application (recreated after DeleteApplication) and its entitlements."""
+    op = endpoint.operation
+    app = aacc_app(aws_bin, endpoint_url, region, env)["arn"]
+    if op == "CreateApplication":
+        return {"identitySource": {"identityCenter": {"instanceArn": AACC_INSTANCE}}, "tags": {"team": "identity"}}
+    if op in {"GetApplication", "DeleteApplication"}:
+        return {"applicationArn": app}
+    if op == "ListApplications":
+        return {"maxResults": 10}
+    if op == "CreateEntitlement":
+        return {"applicationArn": app, "entitlement": {"principalRole": {
+            "principal": {"identityCenter": {"userId": AACC_SEED_USER}}, "roleArn": AACC_ROLE}}}
+    if op == "GetEntitlement":
+        return {"applicationArn": app, "entitlementId": aacc_entitle(aws_bin, endpoint_url, region, env, app, {"userId": AACC_SEED_USER})}
+    if op == "DeleteEntitlement":
+        return {"applicationArn": app, "entitlementId": aacc_entitle(aws_bin, endpoint_url, region, env, app, {"groupId": AACC_SEED_GROUP})}
+    if op == "ListEntitlements":
+        return {"applicationArn": app, "filter": {"principalRole": {"account": "123456789012"}}, "maxResults": 10}
+    if op == "TagResource":
+        return {"resourceArn": app, "tags": {"env": "coverage"}}
+    if op == "UntagResource":
+        return {"resourceArn": app, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": app}
+    return payload
+
+
+def run_accountaccessruntime_endpoint(
+    aws_bin: str, endpoint: Endpoint, endpoint_url: str, region: str, env: dict[str, str]
+) -> tuple[bool, str]:
+    """The runtime authenticates with bearer tokens, which the CLI sends only
+    over HTTPS; sign in through the Stackyard helper and call it directly."""
+    app = aacc_app(aws_bin, endpoint_url, region, env)
+    aacc_entitle(aws_bin, endpoint_url, region, env, app["arn"], {"userId": AACC_SEED_USER})
+    base = endpoint_url.rstrip("/")
+    status, signin = identity_batch_http("POST", f"{base}/_stackyard/account-access/tenants/{app['tenant']}/tokens",
+                                         {"userId": AACC_SEED_USER}, {})
+    token = str(signin.get("accessToken") or "")
+    if status != 200 or not token:
+        return False, f"sign-in helper: http {status}"
+    if endpoint.operation == "ListRoles":
+        path, query, key = "/access", {"tenantId": app["tenant"], "maxResults": "10"}, "roles"
+    else:
+        path, key = "/access/credentials", "credentialsDetails"
+        query = {"tenantId": app["tenant"], "roleArn": AACC_ROLE, "accessType": "PROGRAMMATIC_ACCESS",
+                 "sessionName": "coverage", "sessionDuration": "900"}
+    status, body = identity_batch_http("GET", f"{base}{path}?{urlparse.urlencode(query)}", None, {"Authorization": f"Bearer {token}"})
+    if status != 200 or key not in body:
+        return False, f"http {status}: {json.dumps(body)[:300]}"
+    return True, "ok(raw_bearer)"
+
+
+def sgin_login(endpoint_url: str) -> dict:
+    """Authorize through the Stackyard helper; returns the code and verifier."""
+    verifier = uuid.uuid4().hex + uuid.uuid4().hex
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    _, auth = identity_batch_http("POST", endpoint_url.rstrip("/") + "/_stackyard/signin/authorize", {
+        "clientId": SGIN_CLIENT, "redirectUri": SGIN_REDIRECT, "codeChallenge": challenge, "codeChallengeMethod": "S256",
+    }, {})
+    return {"code": str(auth.get("code") or ""), "verifier": verifier}
+
+
+def sgin_refresh_token(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """A fresh sign-in session's refresh token."""
+    login = sgin_login(endpoint_url)
+    data = run_aws_json(aws_bin, endpoint_url, region, "signin", "create-o-auth2-token", env, ["--token-input", json.dumps({
+        "clientId": SGIN_CLIENT, "grantType": "authorization_code", "code": login["code"],
+        "redirectUri": SGIN_REDIRECT, "codeVerifier": login["verifier"],
+    })])
+    out = (data or {}).get("tokenOutput") if isinstance(data, dict) else None
+    return str((out or {}).get("refreshToken") or "")
+
+
+def sgin_session(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    refresh = sgin_refresh_token(aws_bin, endpoint_url, region, env)
+    data = run_aws_json(aws_bin, endpoint_url, region, "signin", "introspect-oauth2-token-with-iam", env, ["--token", refresh])
+    return str((data or {}).get("signinSession") or "") if isinstance(data, dict) else ""
+
+
+def sgin_statement(endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """A permission statement that never denies the caller (who is excluded)."""
+    listed = sgin_raw(endpoint_url, region, env, "/list-resource-permission-statements", {})
+    statements = listed.get("permissionStatements") or []
+    if len(statements) >= 10:
+        for stmt in statements:
+            sgin_raw(endpoint_url, region, env, "/delete-resource-permission-statement", {"statementId": stmt.get("sid")})
+    n = time.time_ns()
+    out = sgin_raw(endpoint_url, region, env, "/put-resource-permission-statement", {
+        "sourceIp": f"10.{(n >> 16) % 256}.{(n >> 8) % 256}.0/24", "excludedPrincipal": SGIN_CALLER,
+    })
+    return str(out.get("statementId") or "")
+
+
+def signin_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Sign-in sessions start at the Stackyard authorize helper; each call that
+    consumes or revokes a token gets a session of its own."""
+    op = endpoint.operation
+    if op == "CreateOAuth2Token":
+        login = sgin_login(endpoint_url)
+        return {"tokenInput": {"clientId": SGIN_CLIENT, "grantType": "authorization_code", "code": login["code"],
+                               "redirectUri": SGIN_REDIRECT, "codeVerifier": login["verifier"]}}
+    if op == "CreateOAuth2TokenWithIAM":
+        return {"grantType": "client_credentials", "resource": "https://api.example.com"}
+    if op == "CreateBearerToken":
+        return {"grantType": "client_credentials", "resource": "https://api.example.com", "durationSeconds": 900}
+    if op == "CreateOAuth2TokenWithTokenExchange":
+        data = run_aws_json(aws_bin, endpoint_url, region, "signin", "create-oauth2-token-with-iam", env,
+                            ["--grant-type", "client_credentials", "--resource", "https://api.example.com"])
+        subject = str((data or {}).get("accessToken") or "") if isinstance(data, dict) else ""
+        return {"grantType": "urn:ietf:params:oauth:grant-type:token-exchange", "subjectToken": subject,
+                "subjectTokenType": "urn:ietf:params:oauth:token-type:access_token", "resource": "https://other.example.com"}
+    if op == "IntrospectOAuth2TokenWithIAM":
+        return {"token": sgin_refresh_token(aws_bin, endpoint_url, region, env), "tokenTypeHint": "refresh_token"}
+    if op == "RevokeOAuth2TokenWithIAM":
+        return {"token": sgin_refresh_token(aws_bin, endpoint_url, region, env)}
+    if op == "GetSession":
+        return {"sessionArn": sgin_session(aws_bin, endpoint_url, region, env)}
+    if op == "BatchRevokeSessions":
+        return {"sessionArns": [sgin_session(aws_bin, endpoint_url, region, env)], "reason": "coverage"}
+    if op == "ListSessions":
+        return {"maxResults": 10, "status": "ACTIVE"}
+    if op == "PutResourcePermissionStatement":
+        sgin_statement(endpoint_url, region, env)  # keeps the policy under its quota
+        n = time.time_ns()
+        return {"sourceIp": f"172.16.{(n >> 8) % 256}.0/24", "excludedPrincipal": SGIN_CALLER}
+    if op == "DeleteResourcePermissionStatement":
+        return {"statementId": sgin_statement(endpoint_url, region, env)}
+    if op == "GetResourcePolicy":
+        sgin_statement(endpoint_url, region, env)
+        return {}
+    if op == "ListResourcePermissionStatements":
+        return {"maxResults": 10}
+    if op in {"GetConsoleAuthorizationConfiguration", "PutConsoleAuthorizationConfiguration", "DeleteConsoleAuthorizationConfiguration"}:
+        return {"targetId": "123456789012"}
+    return payload
+
+
+def iamtoolbox_authorization_id(endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """Deny a sign-in with a Sign-In perimeter statement and return the authorization ID."""
+    state = RUNTIME_STATE.setdefault("iamtoolbox", {})
+    if state.get("id"):
+        return str(state["id"])
+    stmt = sgin_raw(endpoint_url, region, env, "/put-resource-permission-statement", {"sourceIp": "203.0.113.0/24"})
+    login = sgin_login(endpoint_url)
+    verifier = login["verifier"]
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    _, denied = identity_batch_http("POST", endpoint_url.rstrip("/") + "/_stackyard/signin/authorize", {
+        "clientId": SGIN_CLIENT, "redirectUri": SGIN_REDIRECT, "codeChallenge": challenge, "codeChallengeMethod": "S256",
+    }, {})
+    if stmt.get("statementId"):
+        sgin_raw(endpoint_url, region, env, "/delete-resource-permission-statement", {"statementId": stmt["statementId"]})
+    state["id"] = str(denied.get("authorizationId") or "")
+    return str(state["id"])
+
+
+def iamtoolbox_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Authorization details recorded for a sign-in the Sign-In policy denied."""
+    auth_id = iamtoolbox_authorization_id(endpoint_url, region, env)
+    if endpoint.operation == "GetRequestAuthorizationPolicy":
+        return {"authorizationId": auth_id, "policyUri": SGIN_POLICY_URI}
+    if endpoint.operation == "GetRequestAuthorizationDetails":
+        return {"authorizationId": auth_id}
+    return payload
+
+
+def sauthz_permit_body(name: str, key: str) -> dict:
+    return {"name": name, "description": "Stackyard coverage", "supportCaseDisplayId": "case-coverage",
+            "permit": {"actions": {"actions": ["ec2:DescribeInstances"]}, "resources": {"allResourcesInRegion": {}}},
+            "signingKeyInfo": {"kmsKey": key}, "tags": {"team": "support"}}
+
+
+def sauthz_new_permit(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], key: str) -> str:
+    body = sauthz_permit_body(f"coverage{time.time_ns()}", key)
+    data = run_aws_json(aws_bin, endpoint_url, region, "supportauthz", "create-support-permit", env, ["--cli-input-json", json.dumps(body)])
+    return str((data or {}).get("arn") or "") if isinstance(data, dict) else ""
+
+
+def supportauthz_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared permit signed with an ECC_NIST_P384 KMS key; deletes get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("supportauthz", {})
+    if not state.get("key"):
+        key = run_aws_json(aws_bin, endpoint_url, region, "kms", "create-key", env,
+                           ["--key-spec", "ECC_NIST_P384", "--key-usage", "SIGN_VERIFY", "--description", "supportauthz coverage"])
+        state["key"] = str(((key or {}).get("KeyMetadata") or {}).get("Arn") or "") if isinstance(key, dict) else ""
+        state["permit"] = sauthz_new_permit(aws_bin, endpoint_url, region, env, str(state["key"]))
+    key, permit = str(state["key"]), str(state["permit"])
+    if op == "CreateSupportPermit":
+        return {**sauthz_permit_body(f"coverage{time.time_ns()}", key), "clientToken": uuid.uuid4().hex}
+    if op == "GetSupportPermit":
+        return {"supportPermitIdentifier": permit}
+    if op == "DeleteSupportPermit":
+        return {"supportPermitIdentifier": sauthz_new_permit(aws_bin, endpoint_url, region, env, key)}
+    if op == "ListSupportPermits":
+        return {"supportPermitStatuses": ["ACTIVE"], "maxResults": 50}
+    if op == "ListActions":
+        return {"service": "ec2"}
+    if op == "GetAction":
+        return {"action": "ec2:DescribeInstances"}
+    if op == "ListSupportPermitRequests":
+        return {"maxResults": 50}
+    if op == "RejectSupportPermitRequest":
+        _, req = identity_batch_http("POST", endpoint_url.rstrip("/") + "/_stackyard/supportauthz/permit-requests", {
+            "supportCaseDisplayId": f"case-{time.time_ns()}",
+            "permit": {"actions": {"allActions": {}}, "resources": {"resources": ["arn:aws:ec2:us-east-1:123456789012:instance/i-0abc"]}},
+        }, {})
+        return {"requestArn": str(req.get("requestArn") or "")}
+    if op == "TagResource":
+        return {"resourceArn": permit, "tags": {"env": "coverage"}}
+    if op == "UntagResource":
+        return {"resourceArn": permit, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": permit}
+    return payload
+
+
+def signerdata_cli_endpoint(endpoint_url: str) -> str:
+    """Signer Data shares Signer's paths and signing name and is told apart by
+    its data-signer host; the CLI reaches it through Stackyard as an HTTP proxy
+    (see cloudfrontkeyvaluestore_cli_env), so the host needs no DNS."""
+    parsed = urlparse.urlparse(endpoint_url)
+    return f"http://data-signer.localhost:{parsed.port or 80}"
+
+
+def signerdata_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A revoked signing profile version and a revoked signing job from the Signer API."""
+    state = RUNTIME_STATE.setdefault("signerdata", {})
+    if not state.get("profile"):
+        name = f"coverage{time.time_ns() % 10**12}"
+        profile = run_aws_json(aws_bin, endpoint_url, region, "signer", "put-signing-profile", env,
+                               ["--profile-name", name, "--platform-id", SGND_PLATFORM])
+        version_arn = str((profile or {}).get("profileVersionArn") or "") if isinstance(profile, dict) else ""
+        run_aws_json(aws_bin, endpoint_url, region, "signer", "revoke-signing-profile", env, [
+            "--profile-name", name, "--profile-version", version_arn.rsplit("/", 1)[-1], "--reason", "coverage",
+            "--effective-time", "2026-01-01T00:00:00Z",
+        ])
+        state["profile"] = version_arn
+        name2 = f"{name}j"
+        run_aws_json(aws_bin, endpoint_url, region, "signer", "put-signing-profile", env, ["--profile-name", name2, "--platform-id", SGND_PLATFORM])
+        job = run_aws_json(aws_bin, endpoint_url, region, "signer", "start-signing-job", env, [
+            "--source", json.dumps({"s3": {"bucketName": "coverage-src", "key": "app.zip", "version": "1"}}),
+            "--destination", json.dumps({"s3": {"bucketName": "coverage-dst"}}), "--profile-name", name2,
+        ])
+        job_id = str((job or {}).get("jobId") or "") if isinstance(job, dict) else ""
+        run_aws_json(aws_bin, endpoint_url, region, "signer", "revoke-signature", env, ["--job-id", job_id, "--reason", "coverage"])
+        state["job"] = f"arn:aws:signer:{region}:123456789012:/signing-jobs/{job_id}"
+    if endpoint.operation == "GetRevocationStatus":
+        return {"signatureTimestamp": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "platformId": SGND_PLATFORM, "profileVersionArn": state["profile"], "jobArn": state["job"],
+                "certificateHashes": ["a1b2c3d4"]}
+    return payload
+
+
 BILL_PRIMARY_VIEW = "arn:aws:billing::123456789012:billingview/primary"
 BILL_CONTRACT = "arn:aws:billing::123456789012:contract/ppa-0001"
 
@@ -43411,6 +43795,16 @@ def hydrate_payload_with_service_state(
         return lambdamicrovms_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "cloud9":
         return cloud9_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "accountaccess":
+        return accountaccess_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "iamtoolbox":
+        return iamtoolbox_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "signin":
+        return signin_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "supportauthz":
+        return supportauthz_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "signerdata":
+        return signerdata_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "billing":
         return bill_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "pricing":
@@ -64620,6 +65014,16 @@ def run_endpoint(
             detail="ok(raw_put_media)" if ok else (response_text[:300] or f"http {status_code}"),
             command="raw:kinesisvideomedia.PutMedia",
         )
+    if endpoint.service == "accountaccessruntime":
+        ok, detail = run_accountaccessruntime_endpoint(aws_bin, endpoint, endpoint_url, region, env)
+        return Result(
+            endpoint=endpoint,
+            status="success" if ok else "service_error",
+            returncode=0 if ok else 1,
+            duration_ms=int((time.time() - started) * 1000),
+            detail=detail,
+            command=f"raw:accountaccessruntime.{endpoint.operation}",
+        )
     if endpoint.service == "cloudfrontkeyvaluestore":
         env = cloudfrontkeyvaluestore_cli_env(env, endpoint_url)
     if endpoint.service == "lambda" and endpoint.operation == "Invoke":
@@ -65489,6 +65893,9 @@ def run_endpoint(
         # direct REST path so coverage exercises Stackyard state, not client-side
         # URI-label translation.
         input_err = "unavailable_in_cli"
+    if endpoint.service == "signin" and endpoint.operation in SIGNIN_CONTROL_PLANE_OPERATIONS:
+        # The CLI resolves these to the fixed AWS control-plane endpoint.
+        input_err = "unavailable_in_cli"
     if input_err == "unavailable_in_cli":
         if endpoint.service == "ec2" and endpoint.operation in EC2_FORCE_RAW_FALLBACK_OPERATIONS:
             # Keep the EC2 raw Query path independent from awscli skeletons so
@@ -65739,6 +66146,9 @@ def run_endpoint(
     if endpoint.service == "mediastoredata":
         # Data plane calls go to the container's own endpoint.
         cli_endpoint_url = mediastoredata_fixture(aws_bin, endpoint_url, region, env)["endpoint"]
+    if endpoint.service == "signerdata":
+        cli_endpoint_url = signerdata_cli_endpoint(endpoint_url)
+        env = cloudfrontkeyvaluestore_cli_env(env, endpoint_url)
     base_cmd = [
         *aws_cli_base_cmd(aws_bin, env),
         "--output",
