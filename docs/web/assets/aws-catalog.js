@@ -655,6 +655,22 @@ window.AWS_SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/connect-cases/docker-compose.yml"
   },
   {
+    id: "wisdom",
+    name: "Connect Wisdom",
+    category: "integration",
+    summary: "Emulate Connect Wisdom assistants and knowledge bases with uploaded content, keyword-derived query results and session recommendations, quick responses with CSV import jobs, and tags.",
+    docsHref: "../../../index.html#wisdom",
+    exampleHref: "../../../../examples/aws/wisdom/docker-compose.yml"
+  },
+  {
+    id: "qapps",
+    name: "Q Apps",
+    category: "integration",
+    summary: "Emulate Amazon Q Apps on Q Business applications: versioned card definitions, library items with categories and ratings, sessions with deterministic card outputs, data collection, file uploads and CSV exports.",
+    docsHref: "../../../index.html#qapps",
+    exampleHref: "../../../../examples/aws/qapps/docker-compose.yml"
+  },
+  {
     id: "connectparticipant",
     name: "Connect Participant",
     category: "integration",

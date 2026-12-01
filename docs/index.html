@@ -68,6 +68,8 @@
         <a href="#connect">Connect</a>
         <a href="#connectcases">Connect Cases</a>
         <a href="#connectparticipant">Connect Participant</a>
+        <a href="#wisdom">Amazon Connect Wisdom</a>
+        <a href="#qapps">Amazon Q Apps</a>
         <a href="#connectcontactlens">Connect Contact Lens</a>
         <a href="#cleanrooms">Clean Rooms</a>
         <a href="#cleanrooms-ml">Clean Rooms ML</a>
@@ -2670,6 +2672,138 @@
         <tr><td><code>StartAttachmentUpload</code></td></tr>
         </tbody>
         </table>
+        </details>
+        </section>
+        <section id="wisdom" class="service">
+
+        <div class="service-header">
+        <h2>Amazon Connect Wisdom</h2>
+        <p>SigV4 signed with service <code>wisdom</code>. REST JSON API. Amazon Q in Connect signs as wisdom too, so this router claims a request only when its method and path match one of Wisdom's own 41 operations; other wisdom-signed paths fall through. StartContentUpload returns a URL on Stackyard that takes one <code>PUT</code> (up to 512 KiB) of the declared content type; CreateContent and UpdateContent (a new revision, checked against <code>revisionId</code>) take the upload, and contents go CREATE_IN_PROGRESS then ACTIVE. GetContent returns a download URL served as text/plain, text/csv, application/pdf or application/octet-stream (HTML and Wisdom JSON) with <code>nosniff</code>. QueryAssistant, SearchContent and GetRecommendations are derived deterministically from the ACTIVE contents of associated knowledge bases by bounded keyword matching over titles, names, metadata and extracted text, with highlights; recommendations come from the session's name and description, and NotifyRecommendationsReceived removes them. Quick responses (QUICK_RESPONSES knowledge bases) support filters, CONTAINS/prefix queries, ordering and <code>{{$.Attribute}}</code> interpolation; StartImportJob imports a CSV upload (name, content, contentType, description, shortcutKey, language, channels, isActive), START_IN_PROGRESS then COMPLETE or FAILED, and an Amazon Connect instance it names must exist in Stackyard Connect. KMS keys are checked against Stackyard KMS; EXTERNAL knowledge bases need an AppIntegrations data integration ARN. All 41 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: wisdom</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon Connect Wisdom operations in the AWS CLI 2.42.1 model. See <code>internal/server/wisdom_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateAssistant</code></td></tr>
+        <tr><td><code>CreateAssistantAssociation</code></td></tr>
+        <tr><td><code>CreateContent</code></td></tr>
+        <tr><td><code>CreateKnowledgeBase</code></td></tr>
+        <tr><td><code>CreateQuickResponse</code></td></tr>
+        <tr><td><code>CreateSession</code></td></tr>
+        <tr><td><code>DeleteAssistant</code></td></tr>
+        <tr><td><code>DeleteAssistantAssociation</code></td></tr>
+        <tr><td><code>DeleteContent</code></td></tr>
+        <tr><td><code>DeleteImportJob</code></td></tr>
+        <tr><td><code>DeleteKnowledgeBase</code></td></tr>
+        <tr><td><code>DeleteQuickResponse</code></td></tr>
+        <tr><td><code>GetAssistant</code></td></tr>
+        <tr><td><code>GetAssistantAssociation</code></td></tr>
+        <tr><td><code>GetContent</code></td></tr>
+        <tr><td><code>GetContentSummary</code></td></tr>
+        <tr><td><code>GetImportJob</code></td></tr>
+        <tr><td><code>GetKnowledgeBase</code></td></tr>
+        <tr><td><code>GetQuickResponse</code></td></tr>
+        <tr><td><code>GetRecommendations</code></td></tr>
+        <tr><td><code>GetSession</code></td></tr>
+        <tr><td><code>ListAssistantAssociations</code></td></tr>
+        <tr><td><code>ListAssistants</code></td></tr>
+        <tr><td><code>ListContents</code></td></tr>
+        <tr><td><code>ListImportJobs</code></td></tr>
+        <tr><td><code>ListKnowledgeBases</code></td></tr>
+        <tr><td><code>ListQuickResponses</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>NotifyRecommendationsReceived</code></td></tr>
+        <tr><td><code>QueryAssistant</code></td></tr>
+        <tr><td><code>RemoveKnowledgeBaseTemplateUri</code></td></tr>
+        <tr><td><code>SearchContent</code></td></tr>
+        <tr><td><code>SearchQuickResponses</code></td></tr>
+        <tr><td><code>SearchSessions</code></td></tr>
+        <tr><td><code>StartContentUpload</code></td></tr>
+        <tr><td><code>StartImportJob</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateContent</code></td></tr>
+        <tr><td><code>UpdateKnowledgeBaseTemplateUri</code></td></tr>
+        <tr><td><code>UpdateQuickResponse</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>wisdom</code>: <code>docker compose -f examples/aws/wisdom/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="qapps" class="service">
+
+        <div class="service-header">
+        <h2>Amazon Q Apps</h2>
+        <p>SigV4 signed with service <code>qapps</code>. REST JSON API (<code>/apps.*</code>, <code>/catalog.*</code>, <code>/runtime.*</code>, <code>/tags/{resourceARN}</code>); only qapps-signed requests are claimed, so Amazon Q Business keeps its traffic. The <code>instance-id</code> header must name an application in Stackyard Q Business; all state is kept per instance. Apps keep numbered versions of their card definitions; query and plugin cards depend on the cards their prompt names as <code>@Title</code>, and required capabilities follow the card types. Library items publish an app version with up to three of the instance's ten categories, ratings and verification. Sessions take card values (form cards collect submissions, with add/edit/delete mutations), and query and plugin cards answer deterministically from their resolved prompt once their dependencies are complete (IN_PROGRESS briefly after each change). ImportDocument and presigned multipart POSTs (SHA-256 checked) attach files; ExportQAppSessionData returns a CSV link served from Stackyard. PredictQApp builds a deterministic two-card app from the problem statement. All 35 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: qapps</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon Q Apps operations in the AWS CLI 2.42.1 model. See <code>internal/server/qapps_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AssociateLibraryItemReview</code></td></tr>
+        <tr><td><code>AssociateQAppWithUser</code></td></tr>
+        <tr><td><code>BatchCreateCategory</code></td></tr>
+        <tr><td><code>BatchDeleteCategory</code></td></tr>
+        <tr><td><code>BatchUpdateCategory</code></td></tr>
+        <tr><td><code>CreateLibraryItem</code></td></tr>
+        <tr><td><code>CreatePresignedUrl</code></td></tr>
+        <tr><td><code>CreateQApp</code></td></tr>
+        <tr><td><code>DeleteLibraryItem</code></td></tr>
+        <tr><td><code>DeleteQApp</code></td></tr>
+        <tr><td><code>DescribeQAppPermissions</code></td></tr>
+        <tr><td><code>DisassociateLibraryItemReview</code></td></tr>
+        <tr><td><code>DisassociateQAppFromUser</code></td></tr>
+        <tr><td><code>ExportQAppSessionData</code></td></tr>
+        <tr><td><code>GetLibraryItem</code></td></tr>
+        <tr><td><code>GetQApp</code></td></tr>
+        <tr><td><code>GetQAppSession</code></td></tr>
+        <tr><td><code>GetQAppSessionMetadata</code></td></tr>
+        <tr><td><code>ImportDocument</code></td></tr>
+        <tr><td><code>ListCategories</code></td></tr>
+        <tr><td><code>ListLibraryItems</code></td></tr>
+        <tr><td><code>ListQAppSessionData</code></td></tr>
+        <tr><td><code>ListQApps</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>PredictQApp</code></td></tr>
+        <tr><td><code>StartQAppSession</code></td></tr>
+        <tr><td><code>StopQAppSession</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateLibraryItem</code></td></tr>
+        <tr><td><code>UpdateLibraryItemMetadata</code></td></tr>
+        <tr><td><code>UpdateQApp</code></td></tr>
+        <tr><td><code>UpdateQAppPermissions</code></td></tr>
+        <tr><td><code>UpdateQAppSession</code></td></tr>
+        <tr><td><code>UpdateQAppSessionMetadata</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>qapps</code>: <code>docker compose -f examples/aws/qapps/docker-compose.yml up --build</code></li>
+        </ul>
         </details>
         </section>
 

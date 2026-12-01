@@ -596,6 +596,8 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "lambdamicrovms": {"cli": "lambda-microvms", "ops_file": REPO_ROOT / "internal/server/lambdamicrovms_ops.go"},
     "cloud9": {"cli": "cloud9", "ops_file": REPO_ROOT / "internal/server/cloud9_ops.go"},
     "invoicing": {"cli": "invoicing", "ops_file": REPO_ROOT / "internal/server/invoicing_ops.go"},
+    "wisdom": {"cli": "wisdom", "ops_file": REPO_ROOT / "internal/server/wisdom_ops.go"},
+    "qapps": {"cli": "qapps", "ops_file": REPO_ROOT / "internal/server/qapps_ops.go"},
     "cloudsearch": {"cli": "cloudsearch", "ops_file": REPO_ROOT / "internal/server/cloudsearch_ops.go"},
     "cloudsearchdomain": {"cli": "cloudsearchdomain", "ops_file": REPO_ROOT / "internal/server/cloudsearchdomain_ops.go"},
     "kendraranking": {"cli": "kendra-ranking", "ops_file": REPO_ROOT / "internal/server/kendraranking_ops.go"},
@@ -2438,6 +2440,8 @@ SERVICE_ALIASES = {
     "codegurusecurity": "codegurusecurity",
     "codeguru-security": "codegurusecurity",
     "lambdacore": "lambdacore",
+    "wisdom": "wisdom",
+    "qapps": "qapps",
     "lambda-core": "lambdacore",
     "lambdaweb": "lambdaweb",
     "lambda-web": "lambdaweb",
@@ -3465,6 +3469,8 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "budgets": {},
     "codegurusecurity": {},
     "lambdacore": {},
+    "wisdom": {},
+    "qapps": {},
     "lambdaweb": {},
     "lambdamicrovms": {},
     "cloud9": {},
@@ -43023,6 +43029,316 @@ def lambdamicrovms_hydrate_payload(
     return payload
 
 
+WSDM_DOC = "Refund policy: customers may request a refund within 30 days of purchase. Contact support for refunds."
+WSDM_CSV = "Name,Content,Shortcut Key\nGreeting,Hello and thanks for contacting us,hi\nRefund,Refunds take 5 days,refund\n"
+
+
+def wsdm_put(url: str, content_type: str, body: bytes) -> None:
+    req = urlrequest.Request(url, data=body, method="PUT", headers={"Content-Type": content_type})
+    try:
+        with urlrequest.urlopen(req, timeout=10) as resp:
+            resp.read()
+    except (urlerror.URLError, OSError) as exc:
+        print(f"wisdom upload failed: {exc}", file=sys.stderr)
+
+
+def wsdm_upload(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], kb: str, content_type: str, body: str) -> str:
+    """Start a content upload on kb and PUT body to its URL."""
+    data = run_aws_json(aws_bin, endpoint_url, region, "wisdom", "start-content-upload", env,
+                        ["--knowledge-base-id", kb, "--content-type", content_type])
+    if not isinstance(data, dict) or not data.get("url"):
+        return ""
+    wsdm_put(str(data["url"]), content_type, body.encode())
+    return str(data.get("uploadId") or "")
+
+
+def wsdm_create(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, args: list[str], *path: str) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "wisdom", op, env, args)
+    for key in path:
+        data = data.get(key) if isinstance(data, dict) else None
+    return str(data or "")
+
+
+def wsdm_kb(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], kind: str = "CUSTOM") -> str:
+    return wsdm_create(aws_bin, endpoint_url, region, env, "create-knowledge-base", [
+        "--name", f"kb-{time.time_ns()}", "--knowledge-base-type", kind], "knowledgeBase", "knowledgeBaseId")
+
+
+def wsdm_assistant(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    return wsdm_create(aws_bin, endpoint_url, region, env, "create-assistant", [
+        "--name", f"assistant-{time.time_ns()}", "--type", "AGENT"], "assistant", "assistantId")
+
+
+def wsdm_content(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], kb: str) -> tuple[str, str]:
+    name = f"refunds-{time.time_ns()}"
+    upload = wsdm_upload(aws_bin, endpoint_url, region, env, kb, "text/plain", WSDM_DOC)
+    return wsdm_create(aws_bin, endpoint_url, region, env, "create-content", [
+        "--knowledge-base-id", kb, "--name", name, "--upload-id", upload, "--title", "Refund policy"], "content", "contentId"), name
+
+
+def wsdm_quick(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], kb: str) -> str:
+    return wsdm_create(aws_bin, endpoint_url, region, env, "create-quick-response", [
+        "--knowledge-base-id", kb, "--name", f"qr-{time.time_ns()}"[:40],
+        "--content", json.dumps({"content": "Hi {{$.Customer.FirstName}}, refunds take 5 days."})], "quickResponse", "quickResponseId")
+
+
+def wsdm_job(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> tuple[str, str]:
+    """An import job on a fresh quick-responses knowledge base, waited on until it finishes."""
+    kb = wsdm_kb(aws_bin, endpoint_url, region, env, "QUICK_RESPONSES")
+    upload = wsdm_upload(aws_bin, endpoint_url, region, env, kb, "text/csv", WSDM_CSV)
+    job = wsdm_create(aws_bin, endpoint_url, region, env, "start-import-job", [
+        "--knowledge-base-id", kb, "--upload-id", upload, "--import-job-type", "QUICK_RESPONSES"], "importJob", "importJobId")
+    lx_wait(aws_bin, endpoint_url, region, env, "wisdom", "get-import-job", ["--knowledge-base-id", kb, "--import-job-id", job],
+            lambda d: (d.get("importJob") or {}).get("status") != "START_IN_PROGRESS")
+    return kb, job
+
+
+def wsdm_state(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    state = RUNTIME_STATE.setdefault("wisdom", {})
+    if not state.get("assistant"):
+        assistant = wsdm_assistant(aws_bin, endpoint_url, region, env)
+        kb = wsdm_kb(aws_bin, endpoint_url, region, env)
+        content, name = wsdm_content(aws_bin, endpoint_url, region, env, kb)
+        association = wsdm_create(aws_bin, endpoint_url, region, env, "create-assistant-association", [
+            "--assistant-id", assistant, "--association-type", "KNOWLEDGE_BASE",
+            "--association", json.dumps({"knowledgeBaseId": kb})], "assistantAssociation", "assistantAssociationId")
+        session_name = f"refund question {time.time_ns()}"
+        session = wsdm_create(aws_bin, endpoint_url, region, env, "create-session", [
+            "--assistant-id", assistant, "--name", session_name], "session", "sessionId")
+        quick_kb, job = wsdm_job(aws_bin, endpoint_url, region, env)
+        state.update(assistant=assistant, kb=kb, content=content, content_name=name, association=association,
+                     session=session, session_name=session_name, quick_kb=quick_kb, job=job,
+                     quick=wsdm_quick(aws_bin, endpoint_url, region, env, quick_kb))
+    return state
+
+
+def wsdm_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Shared assistant, knowledge bases, content, session and import job; creates and deletes get their own."""
+    op = endpoint.operation
+    st = wsdm_state(aws_bin, endpoint_url, region, env)
+    a, kb, qkb = st["assistant"], st["kb"], st["quick_kb"]
+    unique = f"{time.time_ns()}"
+    if op in {"ListAssistants", "ListKnowledgeBases"}:
+        return {"maxResults": 10}
+    if op == "CreateAssistant":
+        return {"name": f"assistant-{unique}", "type": "AGENT", "tags": {"team": "support"}}
+    if op == "CreateKnowledgeBase":
+        return {"name": f"kb-{unique}", "knowledgeBaseType": "CUSTOM"}
+    if op == "CreateAssistantAssociation":
+        return {"assistantId": a, "associationType": "KNOWLEDGE_BASE",
+                "association": {"knowledgeBaseId": wsdm_kb(aws_bin, endpoint_url, region, env)}}
+    if op == "CreateContent":
+        return {"knowledgeBaseId": kb, "name": f"doc-{unique}",
+                "uploadId": wsdm_upload(aws_bin, endpoint_url, region, env, kb, "text/plain", WSDM_DOC)}
+    if op == "CreateQuickResponse":
+        return {"knowledgeBaseId": qkb, "name": f"qr-{unique}"[:40], "content": {"content": "Thanks for waiting."}}
+    if op == "CreateSession":
+        return {"assistantId": a, "name": f"session-{unique}"}
+    if op == "StartContentUpload":
+        return {"knowledgeBaseId": kb, "contentType": "text/plain"}
+    if op == "StartImportJob":
+        own = wsdm_kb(aws_bin, endpoint_url, region, env, "QUICK_RESPONSES")
+        return {"knowledgeBaseId": own, "importJobType": "QUICK_RESPONSES",
+                "uploadId": wsdm_upload(aws_bin, endpoint_url, region, env, own, "text/csv", WSDM_CSV)}
+    if op == "DeleteAssistant":
+        return {"assistantId": wsdm_assistant(aws_bin, endpoint_url, region, env)}
+    if op == "DeleteKnowledgeBase":
+        return {"knowledgeBaseId": wsdm_kb(aws_bin, endpoint_url, region, env)}
+    if op == "DeleteAssistantAssociation":
+        own = wsdm_create(aws_bin, endpoint_url, region, env, "create-assistant-association", [
+            "--assistant-id", a, "--association-type", "KNOWLEDGE_BASE",
+            "--association", json.dumps({"knowledgeBaseId": wsdm_kb(aws_bin, endpoint_url, region, env)})],
+            "assistantAssociation", "assistantAssociationId")
+        return {"assistantId": a, "assistantAssociationId": own}
+    if op == "DeleteContent":
+        return {"knowledgeBaseId": kb, "contentId": wsdm_content(aws_bin, endpoint_url, region, env, kb)[0]}
+    if op == "DeleteQuickResponse":
+        return {"knowledgeBaseId": qkb, "quickResponseId": wsdm_quick(aws_bin, endpoint_url, region, env, qkb)}
+    if op == "DeleteImportJob":
+        own_kb, own_job = wsdm_job(aws_bin, endpoint_url, region, env)
+        return {"knowledgeBaseId": own_kb, "importJobId": own_job}
+    if op in {"GetAssistant", "ListAssistantAssociations"}:
+        return {"assistantId": a}
+    if op == "GetAssistantAssociation":
+        return {"assistantId": a, "assistantAssociationId": st["association"]}
+    if op in {"GetContent", "GetContentSummary"}:
+        return {"knowledgeBaseId": kb, "contentId": st["content"]}
+    if op == "UpdateContent":
+        return {"knowledgeBaseId": kb, "contentId": st["content"], "title": "Refund policy (updated)"}
+    if op in {"GetKnowledgeBase", "ListContents", "RemoveKnowledgeBaseTemplateUri"}:
+        return {"knowledgeBaseId": kb}
+    if op == "UpdateKnowledgeBaseTemplateUri":
+        return {"knowledgeBaseId": kb, "templateUri": "https://example.com/kb/{{Id}}"}
+    if op in {"ListImportJobs", "ListQuickResponses"}:
+        return {"knowledgeBaseId": qkb}
+    if op == "GetImportJob":
+        return {"knowledgeBaseId": qkb, "importJobId": st["job"]}
+    if op == "GetQuickResponse":
+        return {"knowledgeBaseId": qkb, "quickResponseId": st["quick"]}
+    if op == "UpdateQuickResponse":
+        return {"knowledgeBaseId": qkb, "quickResponseId": st["quick"], "description": "updated"}
+    if op in {"GetSession", "GetRecommendations"}:
+        return {"assistantId": a, "sessionId": st["session"]}
+    if op == "NotifyRecommendationsReceived":
+        data = run_aws_json(aws_bin, endpoint_url, region, "wisdom", "get-recommendations", env,
+                            ["--assistant-id", a, "--session-id", st["session"]])
+        ids = [r.get("recommendationId") for r in ((data or {}).get("recommendations") or [])][:1]
+        return {"assistantId": a, "sessionId": st["session"], "recommendationIds": ids or [str(uuid.uuid4())]}
+    if op == "QueryAssistant":
+        return {"assistantId": a, "queryText": "refund policy"}
+    if op == "SearchContent":
+        return {"knowledgeBaseId": kb, "searchExpression": {"filters": [{"field": "NAME", "operator": "EQUALS", "value": st["content_name"]}]}}
+    if op == "SearchSessions":
+        return {"assistantId": a, "searchExpression": {"filters": [{"field": "NAME", "operator": "EQUALS", "value": st["session_name"]}]}}
+    if op == "SearchQuickResponses":
+        return {"knowledgeBaseId": qkb, "attributes": {"Customer.FirstName": "Jane"},
+                "searchExpression": {"queries": [{"name": "content", "operator": "CONTAINS", "values": ["refund"]}]}}
+    arn = f"arn:aws:wisdom:us-east-1:123456789012:assistant/{a}"
+    if op == "TagResource":
+        return {"resourceArn": arn, "tags": {"env": "coverage"}}
+    if op == "UntagResource":
+        return {"resourceArn": arn, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": arn}
+    return payload
+
+
+def qapp_instance(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """A Q Business application to host Q Apps."""
+    data = run_aws_json(aws_bin, endpoint_url, region, "qbusiness", "create-application", env,
+                        ["--display-name", f"qapps-{time.time_ns()}"])
+    return str((data or {}).get("applicationId") or "")
+
+
+def qapp_cards() -> tuple[list[dict], dict[str, str]]:
+    ids = {"topic": str(uuid.uuid4()), "summary": str(uuid.uuid4()), "doc": str(uuid.uuid4())}
+    cards = [
+        {"textInput": {"id": ids["topic"], "title": "Topic", "type": "text-input"}},
+        {"qQuery": {"id": ids["summary"], "title": "Summary", "type": "q-query", "prompt": "Summarize @Topic"}},
+        {"fileUpload": {"id": ids["doc"], "title": "Doc", "type": "file-upload"}},
+    ]
+    return cards, ids
+
+
+def qapp_call(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, body: dict) -> dict:
+    return run_aws_json(aws_bin, endpoint_url, region, "qapps", op, env, ["--cli-input-json", json.dumps(body)]) or {}
+
+
+def qapp_app(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], inst: str) -> tuple[str, dict[str, str]]:
+    cards, ids = qapp_cards()
+    data = qapp_call(aws_bin, endpoint_url, region, env, "create-q-app", {
+        "instanceId": inst, "title": f"Summarizer {time.time_ns()}", "appDefinition": {"cards": cards}})
+    return str(data.get("appId") or ""), ids
+
+
+def qapp_item(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], inst: str) -> str:
+    app, _ = qapp_app(aws_bin, endpoint_url, region, env, inst)
+    data = qapp_call(aws_bin, endpoint_url, region, env, "create-library-item",
+                     {"instanceId": inst, "appId": app, "appVersion": 1, "categories": []})
+    return str(data.get("libraryItemId") or "")
+
+
+def qapp_session(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], inst: str, app: str, ids: dict[str, str]) -> str:
+    data = qapp_call(aws_bin, endpoint_url, region, env, "start-q-app-session", {
+        "instanceId": inst, "appId": app, "appVersion": 1, "initialValues": [{"cardId": ids["topic"], "value": "refunds"}]})
+    return str(data.get("sessionId") or "")
+
+
+def qapp_state(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    state = RUNTIME_STATE.setdefault("qapps", {})
+    if not state.get("instance"):
+        inst = qapp_instance(aws_bin, endpoint_url, region, env)
+        app, ids = qapp_app(aws_bin, endpoint_url, region, env, inst)
+        qapp_call(aws_bin, endpoint_url, region, env, "batch-create-category",
+                  {"instanceId": inst, "categories": [{"title": "Support"}]})
+        cats = qapp_call(aws_bin, endpoint_url, region, env, "list-categories", {"instanceId": inst}).get("categories") or [{}]
+        item = qapp_call(aws_bin, endpoint_url, region, env, "create-library-item",
+                         {"instanceId": inst, "appId": app, "appVersion": 1, "categories": []}).get("libraryItemId")
+        state.update(instance=inst, app=app, ids=ids, item=str(item or ""), category=str(cats[0].get("id") or ""),
+                     session=qapp_session(aws_bin, endpoint_url, region, env, inst, app, ids))
+    return state
+
+
+def qapp_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A Q Business application hosting a shared app, library item, category and session; destructive ops get their own."""
+    op = endpoint.operation
+    st = qapp_state(aws_bin, endpoint_url, region, env)
+    inst, app, ids = st["instance"], st["app"], st["ids"]
+    base = {"instanceId": inst}
+    if op == "CreateQApp":
+        cards, _ = qapp_cards()
+        return base | {"title": f"Planner {time.time_ns()}", "appDefinition": {"cards": cards}, "tags": {"team": "ops"}}
+    if op in {"GetQApp", "DescribeQAppPermissions", "AssociateQAppWithUser"}:
+        return base | {"appId": app}
+    if op == "UpdateQApp":
+        return base | {"appId": app, "description": "updated"}
+    if op == "UpdateQAppPermissions":
+        return base | {"appId": app, "grantPermissions": [{"action": "read", "principal": "user-1"}]}
+    if op == "DeleteQApp":
+        return base | {"appId": qapp_app(aws_bin, endpoint_url, region, env, inst)[0]}
+    if op == "DisassociateQAppFromUser":
+        own = qapp_app(aws_bin, endpoint_url, region, env, inst)[0]
+        qapp_call(aws_bin, endpoint_url, region, env, "associate-q-app-with-user", base | {"appId": own})
+        return base | {"appId": own}
+    if op == "CreateLibraryItem":
+        return base | {"appId": qapp_app(aws_bin, endpoint_url, region, env, inst)[0], "appVersion": 1, "categories": [st["category"]]}
+    if op in {"GetLibraryItem", "UpdateLibraryItemMetadata"}:
+        extra = {"isVerified": True} if op == "UpdateLibraryItemMetadata" else {}
+        return base | {"libraryItemId": st["item"]} | extra
+    if op == "UpdateLibraryItem":
+        return base | {"libraryItemId": st["item"], "status": "PUBLISHED", "categories": [st["category"]]}
+    if op in {"DeleteLibraryItem", "AssociateLibraryItemReview"}:
+        return base | {"libraryItemId": qapp_item(aws_bin, endpoint_url, region, env, inst)}
+    if op == "DisassociateLibraryItemReview":
+        own = qapp_item(aws_bin, endpoint_url, region, env, inst)
+        qapp_call(aws_bin, endpoint_url, region, env, "associate-library-item-review", base | {"libraryItemId": own})
+        return base | {"libraryItemId": own}
+    if op == "ListLibraryItems":
+        return base | {"limit": 10}
+    if op in {"ListQApps", "ListCategories"}:
+        return base
+    if op == "BatchCreateCategory":
+        return {"instanceId": qapp_instance(aws_bin, endpoint_url, region, env), "categories": [{"title": "Finance", "color": "#336699"}]}
+    if op == "BatchUpdateCategory":
+        return base | {"categories": [{"id": st["category"], "title": "Support", "color": "#AA0000"}]}
+    if op == "BatchDeleteCategory":
+        qapp_call(aws_bin, endpoint_url, region, env, "batch-create-category", base | {"categories": [{"title": f"Temp {time.time_ns()}"}]})
+        cats = qapp_call(aws_bin, endpoint_url, region, env, "list-categories", base).get("categories") or []
+        temp = [c.get("id") for c in cats if str(c.get("title", "")).startswith("Temp ")][:1]
+        return base | {"categories": temp or [str(uuid.uuid4())]}
+    if op == "CreatePresignedUrl":
+        digest = base64.b64encode(hashlib.sha256(b"hello").digest()).decode()
+        return base | {"appId": app, "cardId": ids["doc"], "fileContentsSha256": digest, "fileName": "notes.txt", "scope": "APPLICATION"}
+    if op == "ImportDocument":
+        return base | {"appId": app, "cardId": ids["doc"], "fileContentsBase64": base64.b64encode(b"meeting notes").decode(),
+                       "fileName": "notes.txt", "scope": "SESSION", "sessionId": st["session"]}
+    if op == "PredictQApp":
+        return base | {"options": {"problemStatement": "Summarize customer feedback into themes"}}
+    if op == "StartQAppSession":
+        return base | {"appId": app, "appVersion": 1, "initialValues": [{"cardId": ids["topic"], "value": "pricing"}]}
+    if op == "StopQAppSession":
+        return base | {"sessionId": qapp_session(aws_bin, endpoint_url, region, env, inst, app, ids)}
+    if op in {"GetQAppSession", "GetQAppSessionMetadata", "ListQAppSessionData", "ExportQAppSessionData"}:
+        return base | {"sessionId": st["session"]}
+    if op == "UpdateQAppSession":
+        return base | {"sessionId": st["session"], "values": [{"cardId": ids["topic"], "value": "shipping"}]}
+    if op == "UpdateQAppSessionMetadata":
+        return base | {"sessionId": st["session"], "sessionName": "Team run",
+                       "sharingConfiguration": {"enabled": True, "acceptResponses": True, "revealCards": False}}
+    arn = f"arn:aws:qapps:us-east-1:123456789012:application/{inst}/qapp/{app}"
+    if op == "TagResource":
+        return {"resourceARN": arn, "tags": {"env": "coverage"}}
+    if op == "UntagResource":
+        return {"resourceARN": arn, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceARN": arn}
+    return payload
+
+
 def hydrate_payload_with_service_state(
     aws_bin: str,
     endpoint: Endpoint,
@@ -43133,6 +43449,10 @@ def hydrate_payload_with_service_state(
         return cloud9_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "invoicing":
         return invoicing_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "wisdom":
+        return wsdm_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "qapps":
+        return qapp_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "budgets":
         return budgets_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "costoptimizationhub":
