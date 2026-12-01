@@ -94,6 +94,8 @@ SHARED_SERVERS = (
     (re.compile(r"&cxnAPI\{"), "codeconnections.go"),
     (re.compile(r"\*tsmStore\)"), "timestreamwrite.go"),
     (re.compile(r"&cborAPI\{"), "cbor_rpc.go"),
+    (re.compile(r"&aaccAPI\{"), "accountaccess_rest.go"),
+    (re.compile(r"\bc9Serve\("), "cloud9.go"),
 )
 
 

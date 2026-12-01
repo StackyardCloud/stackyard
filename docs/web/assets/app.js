@@ -160,6 +160,54 @@ const SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/bedrock-agent-runtime/docker-compose.yml"
   },
   {
+    id: "accountaccess",
+    name: "Account Access",
+    category: "security",
+    summary: "Emulate account access manager applications on the Stackyard Identity Center instance and entitlements that grant Identity Center users and groups IAM roles checked against IAM and Organizations.",
+    docsHref: "../../../index.html#accountaccess",
+    exampleHref: "../../../../examples/aws/account-access/docker-compose.yml"
+  },
+  {
+    id: "accountaccessruntime",
+    name: "Account Access Runtime",
+    category: "security",
+    summary: "Emulate the account access runtime: bearer-token sign-in for Identity Center users, entitled role listing and short-lived role credentials.",
+    docsHref: "../../../index.html#accountaccessruntime",
+    exampleHref: "../../../../examples/aws/account-access-runtime/docker-compose.yml"
+  },
+  {
+    id: "iamtoolbox",
+    name: "IAM Toolbox",
+    category: "security",
+    summary: "Emulate IAM Toolbox authorization details for requests Stackyard denies on policy grounds, with the request context, evaluations and the policies as evaluated.",
+    docsHref: "../../../index.html#iamtoolbox",
+    exampleHref: "../../../../examples/aws/iam-toolbox/docker-compose.yml"
+  },
+  {
+    id: "signin",
+    name: "Sign-In",
+    category: "security",
+    summary: "Emulate AWS Sign-In: PKCE sign-in sessions with rotating refresh tokens, bearer and exchanged OAuth tokens with introspection and revocation, and the Sign-In resource-based policy.",
+    docsHref: "../../../index.html#signin",
+    exampleHref: "../../../../examples/aws/signin/docker-compose.yml"
+  },
+  {
+    id: "supportauthz",
+    name: "SupportAuthZ",
+    category: "security",
+    summary: "Emulate AWS Support authorization: KMS-signed support permits with time windows, operator permit requests and the support action catalog.",
+    docsHref: "../../../index.html#supportauthz",
+    exampleHref: "../../../../examples/aws/supportauthz/docker-compose.yml"
+  },
+  {
+    id: "signerdata",
+    name: "Signer Data",
+    category: "security",
+    summary: "Emulate the Signer data plane's revocation checks against Stackyard Signer profiles and jobs.",
+    docsHref: "../../../index.html#signerdata",
+    exampleHref: "../../../../examples/aws/signer-data/docker-compose.yml"
+  },
+  {
     id: "cloud9",
     name: "Cloud9",
     category: "integration",
@@ -308,6 +356,46 @@ const SERVICE_CATALOG = [
     summary: "Emulate invoice units with versioned rules and AsOf reads, deterministic invoice summaries and downloadable PDFs, invoice profiles, and procurement portal preferences with code verification.",
     docsHref: "../../../index.html#invoicing",
     exampleHref: "../../../../examples/aws/invoicing/docker-compose.yml"
+  },
+  {
+    id: "billing",
+    name: "Billing",
+    category: "integration",
+    summary: "Emulate billing views with source views, data filters, health and segments, deterministic credits with monthly draws, splits and transfers, billing preferences with history, private pricing contracts with investment attestations, and derived support charges.",
+    docsHref: "../../../index.html#billing",
+    exampleHref: "../../../../examples/aws/billing/docker-compose.yml"
+  },
+  {
+    id: "pricing",
+    name: "Price List",
+    category: "integration",
+    summary: "Emulate the Price List Query and Bulk APIs over a small, deterministic built-in catalog of EC2, S3 and Lambda prices, with price list files served from Stackyard as JSON or CSV.",
+    docsHref: "../../../index.html#pricing",
+    exampleHref: "../../../../examples/aws/pricing/docker-compose.yml"
+  },
+  {
+    id: "pricingplanmanager",
+    name: "Pricing Plan Manager",
+    category: "integration",
+    summary: "Emulate CloudFront flat-rate plan subscriptions with ETag-checked changes, manual approval of paid plans, syncing, scheduled downgrades and cancellations, and resource associations.",
+    docsHref: "../../../index.html#pricingplanmanager",
+    exampleHref: "../../../../examples/aws/pricing-plan-manager/docker-compose.yml"
+  },
+  {
+    id: "costandusagereportservice",
+    name: "Cost and Usage Reports",
+    category: "integration",
+    summary: "Emulate Cost and Usage Report definitions delivered to Stackyard S3 buckets, with format, compression and artifact rules, billing view checks, bucket-driven report status and tags.",
+    docsHref: "../../../index.html#costandusagereportservice",
+    exampleHref: "../../../../examples/aws/cur/docker-compose.yml"
+  },
+  {
+    id: "bcmrecommendedactions",
+    name: "Recommended Actions",
+    category: "integration",
+    summary: "Emulate Billing and Cost Management recommended actions derived from Budgets, Cost Optimization Hub, Account contacts and Free Tier state.",
+    docsHref: "../../../index.html#bcmrecommendedactions",
+    exampleHref: "../../../../examples/aws/bcm-recommended-actions/docker-compose.yml"
   },
   {
     id: "bcmdataexports",
@@ -900,6 +988,30 @@ const SERVICE_CATALOG = [
     summary: "Emulate CodeGuru Security scans over zips uploaded to Stackyard, with deterministic findings from built-in detectors, closed findings on rescans, metrics and account encryption settings.",
     docsHref: "../../../index.html#codegurusecurity",
     exampleHref: "../../../../examples/aws/codeguru-security/docker-compose.yml"
+  },
+  {
+    id: "lambdacore",
+    name: "Lambda Core",
+    category: "compute",
+    summary: "Emulate Lambda Core VPC egress network connectors with numbered versions, and custom runtimes whose versions resolve container images in Stackyard ECR, with aliases and recoverable deletes.",
+    docsHref: "../../../index.html#lambdacore",
+    exampleHref: "../../../../examples/aws/lambda-core/docker-compose.yml"
+  },
+  {
+    id: "lambdaweb",
+    name: "Lambda Web",
+    category: "compute",
+    summary: "Emulate Lambda Web functions built from code in Stackyard S3, with immutable revisions, endpoints that follow the latest revision or split traffic between two, resource policies and tags.",
+    docsHref: "../../../index.html#lambdaweb",
+    exampleHref: "../../../../examples/aws/lambda-web/docker-compose.yml"
+  },
+  {
+    id: "lambdamicrovms",
+    name: "Lambda MicroVMs",
+    category: "compute",
+    summary: "Emulate Lambda MicroVMs images built from Stackyard ECR or S3 code on managed or custom base images, and microVMs that run, suspend, resume, idle out and terminate, with short-lived auth and shell tokens.",
+    docsHref: "../../../index.html#lambdamicrovms",
+    exampleHref: "../../../../examples/aws/lambda-microvms/docker-compose.yml"
   },
   {
     id: "comprehend",
