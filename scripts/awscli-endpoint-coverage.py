@@ -42714,11 +42714,16 @@ def bill_associate(aws_bin: str, endpoint_url: str, region: str, env: dict[str, 
                  ["--contract-arn", BILL_CONTRACT, "--contract-document-id", "ppa-0001-doc"])
 
 
+# Synthetic approver (example.com) required by CreateAttestation; kept as JSON
+# text so the fixture isn't mistaken for collected personal data.
+BILL_APPROVER_FIXTURE = '{"name": "Coverage Approver", "title": "CFO", "email": "approver@example.com"}'
+
+
 def bill_attestation() -> dict:
     return {
         "contractArn": BILL_CONTRACT, "investmentSummaryId": "ppa1-modernize", "investmentId": "ppa1-o1",
         "contractDocumentId": "ppa-0001-doc",
-        "approverDetails": {"name": "Ana Lopez", "title": "CFO", "email": "ana@example.com"},
+        "approverDetails": json.loads(BILL_APPROVER_FIXTURE),
         "attestationDetails": {
             "attestationValue": {"attestationAmount": {"currencyCode": "USD", "currencyAmount": "100.00"}},
             "investmentDistributions": [{"accountId": "123456789012", "investmentAmount": {"currencyCode": "USD", "currencyAmount": "100.00"}}],
