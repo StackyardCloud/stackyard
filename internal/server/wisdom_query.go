@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -19,6 +20,7 @@ const (
 	wsdmMaxQueryWords = 20
 	wsdmExcerptLen    = 300
 	wsdmMaxHighlights = 10
+	wsdmMaxWordRunes  = 64 // longer query words are ignored, bounding matching work
 )
 
 type wsdmHit struct {
@@ -32,7 +34,7 @@ func wsdmQueryWords(text string) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, w := range wsdmWords(text) {
-		if len(w) < 2 || seen[w] || len(out) >= wsdmMaxQueryWords {
+		if len(w) < 2 || utf8.RuneCountInString(w) > wsdmMaxWordRunes || seen[w] || len(out) >= wsdmMaxQueryWords {
 			continue
 		}
 		seen[w] = true
@@ -85,34 +87,75 @@ func (st *wsdmStore) search(a *wsdmAssistant, words []string, now time.Time) []w
 
 // wsdmDocText returns text (cut to wsdmExcerptLen around the first match)
 // with highlights for each query word found in it.
+//
+// Offsets are found by case-folding rune by rune over the very string that
+// is sliced: lower-casing can change byte lengths (İ, the Kelvin sign), so
+// offsets taken from strings.ToLower(text) would not fit text.
 func wsdmDocText(text string, words []string) map[string]any {
-	lower := strings.ToLower(text)
 	first := -1
 	for _, w := range words {
-		if i := strings.Index(lower, w); i >= 0 && (first < 0 || i < first) {
+		if i, _ := wsdmIndexFold(text, w); i >= 0 && (first < 0 || i < first) {
 			first = i
 		}
 	}
 	start := 0
 	if first > wsdmExcerptLen/2 {
-		start = first - wsdmExcerptLen/4
+		start = min(first-wsdmExcerptLen/4, len(text))
 	}
-	for start > 0 && !utf8.RuneStart(text[start]) {
+	for start > 0 && start < len(text) && !utf8.RuneStart(text[start]) {
 		start--
 	}
 	end := min(len(text), start+wsdmExcerptLen)
-	for end < len(text) && !utf8.RuneStart(text[end]) {
+	for end > start && end < len(text) && !utf8.RuneStart(text[end]) {
 		end--
 	}
 	excerpt := text[start:end]
-	lowerEx := strings.ToLower(excerpt)
 	highlights := []any{}
 	for _, w := range words {
-		if i := strings.Index(lowerEx, w); i >= 0 && len(highlights) < wsdmMaxHighlights {
-			highlights = append(highlights, map[string]any{"beginOffsetInclusive": float64(i), "endOffsetExclusive": float64(i + len(w))})
+		if i, j := wsdmIndexFold(excerpt, w); i >= 0 && len(highlights) < wsdmMaxHighlights {
+			highlights = append(highlights, map[string]any{"beginOffsetInclusive": float64(i), "endOffsetExclusive": float64(j)})
 		}
 	}
 	return map[string]any{"text": excerpt, "highlights": highlights}
+}
+
+// wsdmIndexFold returns the byte span in s of the first case-insensitive
+// (simple folding) match of w, or -1, -1.
+func wsdmIndexFold(s, w string) (int, int) {
+	if w == "" {
+		return -1, -1
+	}
+	for i := range s {
+		j, ok := i, true
+		for _, wr := range w {
+			if j >= len(s) {
+				ok = false
+				break
+			}
+			r, size := utf8.DecodeRuneInString(s[j:])
+			if !wsdmRuneFold(r, wr) {
+				ok = false
+				break
+			}
+			j += size
+		}
+		if ok {
+			return i, j
+		}
+	}
+	return -1, -1
+}
+
+func wsdmRuneFold(a, b rune) bool {
+	if a == b {
+		return true
+	}
+	for r := unicode.SimpleFold(a); r != a; r = unicode.SimpleFold(r) {
+		if r == b {
+			return true
+		}
+	}
+	return false
 }
 
 func (h wsdmHit) document(words []string) map[string]any {

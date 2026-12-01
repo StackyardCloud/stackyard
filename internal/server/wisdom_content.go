@@ -31,6 +31,9 @@ const (
 	wsdmMaxIndexed   = 64 << 10 // text bytes kept per content for search
 	wsdmMaxWords     = 5000
 	wsdmURLLifetime  = time.Hour
+	// The model gives no lifetime for content download URLs; they last
+	// a few minutes and each GetContent issues a fresh one.
+	wsdmDownloadLifetime = 10 * time.Minute
 )
 
 type wsdmUpload struct {
@@ -47,7 +50,7 @@ type wsdmContent struct {
 	body                                               []byte // shared with its upload, never mutated
 	text                                               string // indexed text, bounded
 	words                                              map[string]bool
-	readyAt                                            time.Time
+	readyAt, downloadExpiry                            time.Time
 }
 
 func wsdmToken() string {
@@ -183,13 +186,14 @@ func (s *Server) handleWisdomDownload(w http.ResponseWriter, r *http.Request) {
 	var ct string
 	ok := false
 	if kb := st.kbs[kbID]; kb != nil {
-		if c := kb.contents[id]; c != nil && c.downloadKey != "" && subtle.ConstantTimeCompare([]byte(c.downloadKey), []byte(key)) == 1 {
+		if c := kb.contents[id]; c != nil && c.downloadKey != "" && time.Now().Before(c.downloadExpiry) &&
+			subtle.ConstantTimeCompare([]byte(c.downloadKey), []byte(key)) == 1 {
 			body, ct, ok = c.body, c.contentType, true
 		}
 	}
 	st.mu.Unlock()
 	if !ok {
-		wsdmPlainError(w, http.StatusForbidden, "the download URL is not valid")
+		wsdmPlainError(w, http.StatusForbidden, "the download URL is not valid or has expired")
 		return
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -312,14 +316,13 @@ func (c *wsdmContent) summary(kb *wsdmKB, now time.Time) map[string]any {
 	}
 }
 
-// data is the full record with a fresh download URL.
+// data is the full record with a fresh download URL (a new key and expiry
+// on every call; callers hold st.mu).
 func (c *wsdmContent) data(kb *wsdmKB, base string, now time.Time) map[string]any {
 	out := c.summary(kb, now)
-	if c.downloadKey == "" {
-		c.downloadKey = wsdmToken()
-	}
+	c.downloadKey, c.downloadExpiry = wsdmToken(), now.Add(wsdmDownloadLifetime)
 	out["url"] = base + wsdmDownloadPath + kb.id + "/" + c.id + "?key=" + url.QueryEscape(c.downloadKey)
-	out["urlExpiry"] = wsdmEpoch(now.Add(wsdmURLLifetime))
+	out["urlExpiry"] = wsdmEpoch(c.downloadExpiry)
 	if link := c.linkOutURI(kb); link != "" {
 		out["linkOutUri"] = link
 	}
@@ -327,7 +330,8 @@ func (c *wsdmContent) data(kb *wsdmKB, base string, now time.Time) map[string]an
 }
 
 // linkOutURI is the override, else the knowledge base's template with
-// {{Id}} and metadata keys filled in.
+// {{Id}} and metadata keys filled in; a result that isn't an http(s) URL
+// with a host is dropped.
 func (c *wsdmContent) linkOutURI(kb *wsdmKB) string {
 	if c.linkOut != "" || kb.templateURI == "" {
 		return c.linkOut
@@ -336,7 +340,10 @@ func (c *wsdmContent) linkOutURI(kb *wsdmKB) string {
 	for _, k := range lcoreSortedKeys(c.metadata) {
 		pairs = append(pairs, "{{"+k+"}}", url.PathEscape(c.metadata[k]))
 	}
-	return strings.NewReplacer(pairs...).Replace(kb.templateURI)
+	if link := strings.NewReplacer(pairs...).Replace(kb.templateURI); wsdmHTTPURL(link) {
+		return link
+	}
+	return ""
 }
 
 func (st *wsdmStore) content(in map[string]any) (*wsdmKB, *wsdmContent, *wsdmErr) {
@@ -382,6 +389,9 @@ func (s *Server) wsdmCreateContent(req wsdmReq) (map[string]any, *wsdmErr) {
 	}
 	u, e := st.upload(kb, lcoreStr(req.in, "uploadId"))
 	if e != nil {
+		return nil, e
+	}
+	if e := wsdmLinkOut(lcoreStr(req.in, "overrideLinkOutUri")); e != nil {
 		return nil, e
 	}
 	title := lcoreStr(req.in, "title")
@@ -444,6 +454,9 @@ func (s *Server) wsdmUpdateContent(req wsdmReq) (map[string]any, *wsdmErr) {
 		next.metadata = wsdmStrMap(req.in["metadata"])
 	}
 	if v := lcoreStr(req.in, "overrideLinkOutUri"); v != "" {
+		if e := wsdmLinkOut(v); e != nil {
+			return nil, e
+		}
 		next.linkOut = v
 	}
 	if b, _ := req.in["removeOverrideLinkOutUri"].(bool); b {

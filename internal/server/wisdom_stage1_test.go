@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
+	"unicode/utf8"
 )
 
 func wsdmPut(t *testing.T, rawURL, contentType, body string) int {
@@ -170,5 +172,101 @@ func TestWisdomStage1QuickResponsesAndImport(t *testing.T) {
 	text := r["contents"].(map[string]any)["plainText"].(map[string]any)["content"].(string)
 	if !strings.HasPrefix(text, "Hi Jane,") || r["attributesNotInterpolated"].([]any)[0] != "Agent.Name" {
 		t.Fatalf("interpolation: %v", r)
+	}
+}
+
+// Lower-casing İ and the Kelvin sign changes their byte length; excerpts and
+// highlights must still be cut from the original text without panicking.
+func TestWisdomStage1ExcerptFoldsWithoutPanic(t *testing.T) {
+	for _, text := range []string{
+		strings.Repeat("İ", 200) + " Refund policy " + strings.Repeat("K", 200),
+		strings.Repeat("K", 300) + " REFUND",
+		"İ",
+		"",
+	} {
+		out := wsdmDocText(text, []string{"refund", "k"})
+		excerpt := out["text"].(string)
+		if !strings.Contains(text, excerpt) || !utf8.ValidString(excerpt) {
+			t.Fatalf("excerpt %q is not a valid slice of the text", excerpt)
+		}
+		for _, h := range out["highlights"].([]any) {
+			hm := h.(map[string]any)
+			b, e := int(hm["beginOffsetInclusive"].(float64)), int(hm["endOffsetExclusive"].(float64))
+			if b < 0 || e > len(excerpt) || b > e {
+				t.Fatalf("highlight %v outside %q", hm, excerpt)
+			}
+		}
+	}
+	out := wsdmDocText(strings.Repeat("İ", 200)+" Refund", []string{"refund"})
+	h := out["highlights"].([]any)[0].(map[string]any)
+	ex := out["text"].(string)
+	if got := ex[int(h["beginOffsetInclusive"].(float64)):int(h["endOffsetExclusive"].(float64))]; got != "Refund" {
+		t.Fatalf("highlight covers %q", got)
+	}
+	if i, j := wsdmIndexFold("Kelvin", "kelvin"); i != 0 || j != len("Kelvin") {
+		t.Fatalf("Kelvin sign fold: %d %d", i, j)
+	}
+}
+
+func TestWisdomStage1LinkOutAndTemplateChecks(t *testing.T) {
+	for tmpl, ok := range map[string]bool{
+		"https://help.example.com/{{Id}}":     true,
+		"https://help.example.com/a?x={{Id}}": true,
+		"https://help.example.com":            true,
+		"https://{{Id}}.example.com/x":        false,
+		"{{Id}}":                              false,
+		"https://help.example.com{{Id}}":      false,
+		"javascript:alert(1)//{{Id}}":         false,
+		"ftp://help.example.com/{{Id}}":       false,
+	} {
+		if got := wsdmTemplateURI(tmpl) == nil; got != ok {
+			t.Errorf("wsdmTemplateURI(%q) ok=%v, want %v", tmpl, got, ok)
+		}
+	}
+	_, ts := newWsdmTestServer(t)
+	kb := wsdmOK(t, ts, http.MethodPost, "/knowledgeBases", `{"name":"links","knowledgeBaseType":"CUSTOM"}`, 200)["knowledgeBase"].(map[string]any)["knowledgeBaseId"].(string)
+	wsdmFail(t, ts, http.MethodPost, "/knowledgeBases/"+kb+"/templateUri", `{"templateUri":"https://{{Id}}/x"}`, http.StatusBadRequest)
+	up := wsdmUploadFor(t, ts, kb, "text/plain", "hello")
+	wsdmFail(t, ts, http.MethodPost, "/knowledgeBases/"+kb+"/contents", `{"name":"bad","uploadId":"`+up+`","overrideLinkOutUri":"javascript:alert(1)"}`, http.StatusBadRequest)
+	c := wsdmOK(t, ts, http.MethodPost, "/knowledgeBases/"+kb+"/contents", `{"name":"good","uploadId":"`+up+`","overrideLinkOutUri":"https://docs.example.com/good"}`, 200)["content"].(map[string]any)
+	cid := c["contentId"].(string)
+	wsdmFail(t, ts, http.MethodPost, "/knowledgeBases/"+kb+"/contents/"+cid, `{"overrideLinkOutUri":"data:text/html,hi"}`, http.StatusBadRequest)
+
+	// A substituted template that stops being an http(s) URL is dropped.
+	kbRec := &wsdmKB{templateURI: "https://help.example.com/{{Id}}"}
+	if got := (&wsdmContent{id: "x y"}).linkOutURI(kbRec); got != "https://help.example.com/x y" && got != "" {
+		t.Fatalf("linkOutURI: %q", got)
+	}
+	if got := (&wsdmContent{id: "1"}).linkOutURI(&wsdmKB{templateURI: "{{Id}}"}); got != "" {
+		t.Fatalf("linkOutURI kept a non-http result: %q", got)
+	}
+}
+
+func TestWisdomStage1DownloadURLsExpire(t *testing.T) {
+	srv, ts := newWsdmTestServer(t)
+	kb := wsdmOK(t, ts, http.MethodPost, "/knowledgeBases", `{"name":"exp","knowledgeBaseType":"CUSTOM"}`, 200)["knowledgeBase"].(map[string]any)["knowledgeBaseId"].(string)
+	up := wsdmUploadFor(t, ts, kb, "text/plain", "hello")
+	c := wsdmOK(t, ts, http.MethodPost, "/knowledgeBases/"+kb+"/contents", `{"name":"doc","uploadId":"`+up+`"}`, 200)["content"].(map[string]any)
+	cid := c["contentId"].(string)
+	get := func(u string) int {
+		resp, err := http.Get(u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if exp := c["urlExpiry"].(float64); exp > float64(time.Now().Add(wsdmDownloadLifetime+time.Minute).Unix()) {
+		t.Fatalf("urlExpiry too far out: %v", exp)
+	}
+	srv.wisdom.mu.Lock()
+	srv.wisdom.kbs[kb].contents[cid].downloadExpiry = time.Now().Add(-time.Second)
+	srv.wisdom.mu.Unlock()
+	if code := get(c["url"].(string)); code != http.StatusForbidden {
+		t.Fatalf("expired download: %d", code)
+	}
+	fresh := wsdmOK(t, ts, http.MethodGet, "/knowledgeBases/"+kb+"/contents/"+cid, "", 200)["content"].(map[string]any)["url"].(string)
+	if fresh == c["url"] || get(fresh) != http.StatusOK || get(c["url"].(string)) != http.StatusForbidden {
+		t.Fatalf("GetContent did not issue a fresh, working URL")
 	}
 }

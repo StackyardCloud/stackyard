@@ -502,14 +502,37 @@ func (st *wsdmStore) kb(ref string) (*wsdmKB, *wsdmErr) {
 	return nil, wsdmNotFound("KnowledgeBase", ref)
 }
 
-// wsdmTemplateURI checks a rendering template: an http(s) URL.
+// wsdmHTTPURL reports whether v is an absolute http or https URL with a host.
+func wsdmHTTPURL(v string) bool {
+	u, err := url.Parse(v)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
+// wsdmTemplateURI checks a rendering template: an http(s) URL whose scheme,
+// host and the start of its path are literal text, so placeholders can only
+// fill in the path, query or fragment.
 func wsdmTemplateURI(v string) *wsdmErr {
 	if v == "" {
 		return nil
 	}
-	u, err := url.Parse(strings.NewReplacer("{{", "", "}}", "").Replace(v))
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return wsdmInvalid("templateUri must be an http or https URL")
+	bad := wsdmInvalid("templateUri must be an http or https URL with a literal host; placeholders may only appear after it")
+	if i := strings.Index(v, "{{"); i >= 0 {
+		literal := v[:i]
+		_, rest, ok := strings.Cut(literal, "://")
+		if !ok || !strings.ContainsAny(rest, "/?#") || !wsdmHTTPURL(literal) {
+			return bad
+		}
+	}
+	if !wsdmHTTPURL(strings.NewReplacer("{{", "", "}}", "").Replace(v)) {
+		return bad
+	}
+	return nil
+}
+
+// wsdmLinkOut checks an overrideLinkOutUri: an http or https URL.
+func wsdmLinkOut(v string) *wsdmErr {
+	if v != "" && !wsdmHTTPURL(v) {
+		return wsdmInvalid("overrideLinkOutUri must be an http or https URL")
 	}
 	return nil
 }
