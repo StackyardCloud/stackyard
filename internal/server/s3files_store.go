@@ -165,13 +165,14 @@ func (s *Server) s3fBucketAllowed(r *http.Request, bucket, prefix string) bool {
 		return false
 	}
 	for _, a := range s3fBucketActions {
-		key := ""
+		allowed := false
 		if a.onKey == "prefix" {
-			// Object actions are checked on an object resource:
-			// bucket/prefix* (bucket/* for an empty prefix).
-			key = prefix + "*"
+			// Object actions must be granted over the whole prefix.
+			allowed = serviceS3AllowsPrefix(s.s3, caller, s3fPrincipal, bucket, prefix, a.action)
+		} else {
+			allowed = s.authorizeServiceS3As(caller, s3fPrincipal, bucket, "", a.action)
 		}
-		if !s.authorizeServiceS3As(caller, s3fPrincipal, bucket, key, a.action) {
+		if !allowed {
 			return false
 		}
 	}

@@ -141,35 +141,13 @@ func servicePrincipalMatches(principal any, service string) bool {
 // caller or servicePrincipal, of any of actions on some object at or under
 // prefix. It is for services that serve a whole prefix (S3 Files): a Deny on
 // bucket/data/secret/* must refuse serving data/, which a check of the single
-// resource bucket/data/* can't see. Deny resources overlap the prefix when
-// their object pattern's literal head (up to the first * or ?) and the prefix
-// are one a prefix of the other; patterns without wildcards overlap when they
-// start with the prefix. The test errs towards refusing: a pattern such as
-// data/??x counts as overlapping data/ even if no key could match both.
+// resource bucket/data/* can't see. See s3PatternOverlaps for the matching,
+// which errs towards refusing.
 func serviceS3DeniesUnder(svc *s3.Service, c s3Caller, servicePrincipal, bucket, prefix string, actions []string) bool {
-	policy, err := svc.GetBucketPolicy(bucket)
-	if err != nil || strings.TrimSpace(policy) == "" {
-		return false
-	}
-	requester := c.requester
-	if requester == "" {
-		requester = "anonymous"
-	}
-	bucketARN := "arn:aws:s3:::" + bucket
-	for _, stmt := range parsePolicyStatements(policy) {
-		if !strings.EqualFold(stmt.Effect, "Deny") ||
-			!(principalMatches(stmt.Principal, requester) || servicePrincipalMatches(stmt.Principal, servicePrincipal)) {
-			continue
-		}
-		hit := false
-		for _, a := range actions {
-			hit = hit || actionMatches(stmt.Actions, a)
-		}
-		if !hit {
-			continue
-		}
+	target := "arn:aws:s3:::" + bucket + "/" + prefix
+	for _, stmt := range servicePrefixStatements(svc, c, servicePrincipal, bucket, "Deny", actions) {
 		for _, res := range stmt.Resources {
-			if s3ObjectPatternOverlaps(strings.TrimSpace(res), bucketARN, prefix) {
+			if s3PatternOverlaps(strings.TrimSpace(res), target) {
 				return true
 			}
 		}
@@ -177,27 +155,89 @@ func serviceS3DeniesUnder(svc *s3.Service, c s3Caller, servicePrincipal, bucket,
 	return false
 }
 
-// s3ObjectPatternOverlaps reports whether policy resource res can name an
-// object of bucketARN at or under prefix.
-func s3ObjectPatternOverlaps(res, bucketARN, prefix string) bool {
+// serviceS3AllowsPrefix authorizes action on every object under prefix. A
+// bucket policy Allow (for the caller or servicePrincipal) grants it only
+// when one resource covers the whole prefix (see s3PatternCoversPrefix), so a
+// partial grant such as bucket/data/a* never stands in for data/. Without
+// such an Allow it falls back exactly as authorizeServiceS3Version does when
+// a policy neither allows nor denies: a signed caller is allowed, an unsigned
+// one only by the bucket ACL. Deny statements are checked separately with
+// serviceS3DeniesUnder.
+func serviceS3AllowsPrefix(svc *s3.Service, c s3Caller, servicePrincipal, bucket, prefix, action string) bool {
+	target := "arn:aws:s3:::" + bucket + "/" + prefix
+	for _, stmt := range servicePrefixStatements(svc, c, servicePrincipal, bucket, "Allow", []string{action}) {
+		for _, res := range stmt.Resources {
+			if s3PatternCoversPrefix(strings.TrimSpace(res), target) {
+				return true
+			}
+		}
+	}
+	if c.signed {
+		return true
+	}
+	acl := ""
+	if b, err := svc.GetBucket(bucket); err == nil {
+		acl = b.ACL
+	}
+	switch strings.ToLower(action) {
+	case "s3:getobject":
+		return bucketIsPublic(acl)
+	case "s3:putobject":
+		return strings.EqualFold(acl, "public-read-write")
+	}
+	return false
+}
+
+// servicePrefixStatements returns the bucket policy statements with effect
+// whose principal is the caller or servicePrincipal and that name one of actions.
+func servicePrefixStatements(svc *s3.Service, c s3Caller, servicePrincipal, bucket, effect string, actions []string) []policyStatement {
+	policy, err := svc.GetBucketPolicy(bucket)
+	if err != nil || strings.TrimSpace(policy) == "" {
+		return nil
+	}
+	requester := c.requester
+	if requester == "" {
+		requester = "anonymous"
+	}
+	var out []policyStatement
+	for _, stmt := range parsePolicyStatements(policy) {
+		if !strings.EqualFold(stmt.Effect, effect) ||
+			!(principalMatches(stmt.Principal, requester) || servicePrincipalMatches(stmt.Principal, servicePrincipal)) {
+			continue
+		}
+		for _, a := range actions {
+			if actionMatches(stmt.Actions, a) {
+				out = append(out, stmt)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// s3PatternOverlaps reports whether policy resource res may name an object
+// at or under target (arn:aws:s3:::bucket/prefix). The whole ARN is compared,
+// so wildcards in the bucket segment (arn:aws:s3:::my-b*, *data*) are covered:
+// a wildcard pattern overlaps when its literal head (up to the first * or ?)
+// and target are one a prefix of the other; a literal resource overlaps when
+// it is target or an object under it. This fails closed: a pattern that
+// might match no object under target can still count as overlapping.
+func s3PatternOverlaps(res, target string) bool {
+	if i := strings.IndexAny(res, "*?"); i >= 0 {
+		head := res[:i]
+		return strings.HasPrefix(target, head) || strings.HasPrefix(head, target)
+	}
+	return strings.HasPrefix(res, target)
+}
+
+// s3PatternCoversPrefix reports whether policy resource res names every
+// object under target: a bare *, or a literal head that target starts with
+// followed by a single trailing *. Anything else (a ?, a second wildcard,
+// text after the *) is treated as not covering.
+func s3PatternCoversPrefix(res, target string) bool {
 	if res == "*" {
 		return true
 	}
-	bucketPart, objPattern, hasObject := strings.Cut(res, "/")
-	if !hasObject {
-		// IAM wildcards cross "/", so arn:aws:s3:::name* also names objects.
-		return strings.HasSuffix(res, "*") && iscGlob(res, bucketARN+"/")
-	}
-	if !iscGlob(bucketPart, bucketARN) {
-		return false
-	}
-	head := objPattern
-	wild := false
-	if i := strings.IndexAny(objPattern, "*?"); i >= 0 {
-		head, wild = objPattern[:i], true
-	}
-	if strings.HasPrefix(head, prefix) {
-		return true
-	}
-	return wild && strings.HasPrefix(prefix, head)
+	head, ok := strings.CutSuffix(res, "*")
+	return ok && !strings.ContainsAny(head, "*?") && strings.HasPrefix(target, head)
 }

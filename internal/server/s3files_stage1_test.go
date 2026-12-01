@@ -140,6 +140,20 @@ func TestS3FilesStage1FileSystemsMountsAndAccessPoints(t *testing.T) {
 			t.Fatalf("Deny %s serving %q: %d %v", c.deny, c.prefix, status, out)
 		}
 	}
+	// Denies with a wildcard in the bucket segment refuse too.
+	for i, res := range []string{"arn:aws:s3:::s3f-wildcard-b*", "arn:aws:s3:::*data*", "*"} {
+		bucket := fmt.Sprintf("s3f-wildcard-b%d", i)
+		if _, err := srv.s3.CreateBucket(bucket); err != nil {
+			t.Fatal(err)
+		}
+		policy := `{"Statement":[{"Effect":"Deny","Principal":{"Service":"s3files.amazonaws.com"},"Action":"s3:PutObject","Resource":"` + res + `"}]}`
+		if err := srv.s3.SetBucketPolicy(bucket, policy); err != nil {
+			t.Fatal(err)
+		}
+		if status, out := s3fCall(t, ts, http.MethodPut, "/file-systems", `{"bucket":"arn:aws:s3:::`+bucket+`","prefix":"data/","acceptBucketWarning":true,`+role+`}`); status != http.StatusNotFound {
+			t.Fatalf("Deny %s: %d %v", res, status, out)
+		}
+	}
 	fs := s3fOK(t, ts, http.StatusCreated, http.MethodPut, "/file-systems", `{"bucket":"arn:aws:s3:::s3f-versioned","prefix":"data/","clientToken":"t1",`+role+`,"tags":[{"key":"Name","value":"shared"}]}`)
 	id := fs["fileSystemId"].(string)
 	if fs["name"] != "shared" || fs["status"] != "available" || fs["ownerId"] != s3fAccount {
@@ -233,4 +247,41 @@ func TestS3FilesStage1FileSystemsMountsAndAccessPoints(t *testing.T) {
 	s3fOK(t, ts, http.StatusNoContent, http.MethodDelete, "/file-systems/"+id+"?forceDelete=true", "")
 	s3fFail(t, ts, http.StatusNotFound, http.MethodGet, "/mount-targets/"+mtID, "")
 	s3fFail(t, ts, http.StatusNotFound, http.MethodGet, "/access-points/"+apID, "")
+}
+
+// An Allow grants a prefix only when it covers all of it; callers that need
+// an Allow (unsigned, private bucket) aren't let in by a partial grant.
+func TestS3FilesStage1PrefixAllowCoverage(t *testing.T) {
+	srv, _ := newBudTestServer(t)
+	if _, err := srv.s3.CreateBucket("s3f-allow"); err != nil {
+		t.Fatal(err)
+	}
+	anonymous := s3Caller{requester: "anonymous"}
+	allow := func(res string) {
+		policy := `{"Statement":[{"Effect":"Allow","Principal":{"Service":"s3files.amazonaws.com"},"Action":["s3:GetObject","s3:PutObject"],"Resource":"arn:aws:s3:::s3f-allow/` + res + `"}]}`
+		if err := srv.s3.SetBucketPolicy("s3f-allow", policy); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		res, prefix string
+		want        bool
+	}{
+		{"data/a*", "data/", false},
+		{"data/?", "data/", false},
+		{"data/*.csv", "data/", false},
+		{"data/*", "data/", true},
+		{"data/*", "data/reports/", true},
+		{"*", "", true},
+		{"data/*", "", false},
+	} {
+		allow(c.res)
+		if got := serviceS3AllowsPrefix(srv.s3, anonymous, s3fPrincipal, "s3f-allow", c.prefix, "s3:PutObject"); got != c.want {
+			t.Errorf("Allow %s serving %q: got %v, want %v", c.res, c.prefix, got, c.want)
+		}
+	}
+	// Signed callers keep the default allow when no statement applies.
+	if !serviceS3AllowsPrefix(srv.s3, s3Caller{requester: "AKID", signed: true}, s3fPrincipal, "s3f-allow", "logs/", "s3:GetObject") {
+		t.Fatalf("signed caller refused without a Deny")
+	}
 }
