@@ -602,6 +602,10 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "connectcases": {"cli": "connectcases", "ops_file": REPO_ROOT / "internal/server/connectcases_ops.go"},
     "connectparticipant": {"cli": "connectparticipant", "ops_file": REPO_ROOT / "internal/server/connectparticipant_ops.go"},
     "connectcontactlens": {"cli": "connect-contact-lens", "ops_file": REPO_ROOT / "internal/server/connectcontactlens_ops.go"},
+    "connectcampaigns": {"cli": "connectcampaigns", "ops_file": REPO_ROOT / "internal/server/connectcampaigns_ops.go"},
+    "connectcampaignsv2": {"cli": "connectcampaignsv2", "ops_file": REPO_ROOT / "internal/server/connectcampaignsv2_ops.go"},
+    "appintegrations": {"cli": "appintegrations", "ops_file": REPO_ROOT / "internal/server/appintegrations_ops.go"},
+    "connecthealth": {"cli": "connecthealth", "ops_file": REPO_ROOT / "internal/server/connecthealth_ops.go"},
     "budgets": {"cli": "budgets", "ops_file": REPO_ROOT / "internal/server/budgets_ops.go"},
     "costoptimizationhub": {"cli": "cost-optimization-hub", "ops_file": REPO_ROOT / "internal/server/costoptimizationhub_ops.go"},
     "bcmdataexports": {"cli": "bcm-data-exports", "ops_file": REPO_ROOT / "internal/server/bcmdataexports_ops.go"},
@@ -2434,6 +2438,19 @@ SERVICE_ALIASES = {
     "connect-contact-lens": "connectcontactlens",
     "contactlens": "connectcontactlens",
     "amazonconnectcontactlens": "connectcontactlens",
+    "connectcampaigns": "connectcampaigns",
+    "connect-campaigns": "connectcampaigns",
+    "amazonconnectcampaignservice": "connectcampaigns",
+    "connectcampaignsv2": "connectcampaignsv2",
+    "connect-campaigns-v2": "connectcampaignsv2",
+    "amazonconnectcampaignservicev2": "connectcampaignsv2",
+    "appintegrations": "appintegrations",
+    "app-integrations": "appintegrations",
+    "amazonappintegrationsservice": "appintegrations",
+    "connecthealth": "connecthealth",
+    "connect-health": "connecthealth",
+    "health-agent": "connecthealth",
+    "amazonconnecthealth": "connecthealth",
     "budgets": "budgets",
     "codegurusecurity": "codegurusecurity",
     "codeguru-security": "codegurusecurity",
@@ -3462,6 +3479,10 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "connectcases": {},
     "connectparticipant": {},
     "connectcontactlens": {},
+    "connectcampaigns": {},
+    "connectcampaignsv2": {},
+    "appintegrations": {},
+    "connecthealth": {},
     "budgets": {},
     "codegurusecurity": {},
     "lambdacore": {},
@@ -4567,6 +4588,9 @@ def raw_fallback_route(endpoint: Endpoint) -> tuple[str, str] | None:
         return kinesisvideostreams_raw_fallback_routes().get(endpoint.operation)
     if endpoint.service == "lexv2":
         return lexv2_raw_fallback_routes().get(endpoint.operation)
+    if endpoint.service == "connecthealth" and endpoint.operation == "StartMedicalScribeListeningSession":
+        # The CLI has no command for the medical scribe event stream.
+        return ("POST", "/medical-scribe-stream/")
     if endpoint.service == "lexruntimev2" and endpoint.operation == "StartConversation":
         # The CLI has no start-conversation (bidirectional event stream).
         return ("POST", "/bots/{botId}/botAliases/{botAliasId}/botLocales/{localeId}/sessions/{sessionId}/conversation")
@@ -6777,6 +6801,9 @@ def invoke_raw_endpoint(
     elif endpoint.service == "lexruntimev2":
         body = lexruntimev2_conversation_body()
         extra_headers = {"Content-Type": "application/vnd.amazon.eventstream", "x-amz-lex-conversation-mode": "TEXT"}
+    elif endpoint.service == "connecthealth":
+        body = chlth_scribe_body()
+        extra_headers = chlth_scribe_headers(payload_for_transport)
     elif endpoint.service == "polly" and endpoint.operation == "StartSpeechSynthesisStream":
         body = polly_stream_body(payload_for_transport)
         extra_headers = polly_stream_headers(payload_for_transport)
@@ -7775,6 +7802,8 @@ def invoke_raw_endpoint(
         signing_service = "sagemaker"
     elif endpoint.service == "healthimaging":
         signing_service = "medical-imaging"
+    elif endpoint.service == "connecthealth":
+        signing_service = "health-agent"
     elif endpoint.service == "cloudwatchsynthetics":
         signing_service = "synthetics"
     elif endpoint.service == "cloudwatchrum":
@@ -7915,6 +7944,8 @@ def invoke_raw_endpoint(
 
 
 def build_raw_fallback_payload(endpoint: Endpoint) -> dict[str, object] | None:
+    if endpoint.service == "connecthealth":
+        return {}  # connecthealth_hydrate_payload names the domain, subscription and session
     if endpoint.service == "polly":
         return {}  # polly_hydrate_payload builds each raw request
     if endpoint.service == "lexruntimev2":
@@ -43023,6 +43054,425 @@ def lambdamicrovms_hydrate_payload(
     return payload
 
 
+def ccmp_cli(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], cli: str, op: str, args: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, cli, op, env, ["--cli-input-json", json.dumps(args)])
+    return data if isinstance(data, dict) else {}
+
+
+def ccmp_new_instance(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """A Connect instance of its own, for offboarding operations."""
+    data = run_aws_json(aws_bin, endpoint_url, region, "connect", "create-instance", env, [
+        "--identity-management-type", "CONNECT_MANAGED", "--inbound-calls-enabled", "--outbound-calls-enabled",
+        "--instance-alias", cnx_unique("sycmp-")])
+    return str((data or {}).get("Id") or "")
+
+
+def ccmp_onboard(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], cli: str, instance: str) -> None:
+    """Onboard instance to Outbound Campaigns and wait for the job to succeed."""
+    args = {"connectInstanceId": instance}
+    ccmp_cli(aws_bin, endpoint_url, region, env, cli, "start-instance-onboarding-job", {**args, "encryptionConfig": {"enabled": False}})
+    for _ in range(40):
+        job = ccmp_cli(aws_bin, endpoint_url, region, env, cli, "get-instance-onboarding-job-status", args)
+        if (job.get("connectInstanceOnboardingJobStatus") or {}).get("status") == "SUCCEEDED":
+            return
+        time.sleep(0.1)
+
+
+CCMP_FLOW = "contact-flow-000001"
+CCMP_QUEUE = "queue-000001"
+CCMP_INSTANCE = "instance-000001"
+
+
+def ccmp_v1_campaign(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], states: Sequence[str] = ()) -> str:
+    cid = str(ccmp_cli(aws_bin, endpoint_url, region, env, "connectcampaigns", "create-campaign", {
+        "name": cnx_unique("sy-"), "connectInstanceId": CCMP_INSTANCE,
+        "dialerConfig": {"progressiveDialerConfig": {"bandwidthAllocation": 0.5}},
+        "outboundCallConfig": {"connectContactFlowId": CCMP_FLOW, "connectQueueId": CCMP_QUEUE}}).get("id") or "")
+    for op in states:
+        ccmp_cli(aws_bin, endpoint_url, region, env, "connectcampaigns", op, {"id": cid})
+    return cid
+
+
+def connectcampaigns_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Outbound Campaigns v1 on the seeded Connect instance; state transitions
+    and offboarding get campaigns and instances of their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("connectcampaigns", {})
+    if not state.get("campaign"):
+        ccmp_onboard(aws_bin, endpoint_url, region, env, "connectcampaigns", CCMP_INSTANCE)
+        state["campaign"] = ccmp_v1_campaign(aws_bin, endpoint_url, region, env, ["start-campaign"])
+    cid = state["campaign"]
+    arn = f"arn:aws:connect-campaigns:{region}:123456789012:campaign/{cid}"
+    inst = {"connectInstanceId": CCMP_INSTANCE}
+    if op == "CreateCampaign":
+        return {"name": cnx_unique("sy-"), "connectInstanceId": CCMP_INSTANCE, "tags": {"env": "coverage"},
+                "dialerConfig": {"predictiveDialerConfig": {"bandwidthAllocation": 1, "dialingCapacity": 0.5}},
+                "outboundCallConfig": {"connectContactFlowId": CCMP_FLOW, "connectQueueId": CCMP_QUEUE,
+                                       "answerMachineDetectionConfig": {"enableAnswerMachineDetection": True}}}
+    transitions = {"DeleteCampaign": [], "StartCampaign": [], "PauseCampaign": ["start-campaign"],
+                   "ResumeCampaign": ["start-campaign", "pause-campaign"], "StopCampaign": ["start-campaign"]}
+    if op in transitions:
+        return {"id": ccmp_v1_campaign(aws_bin, endpoint_url, region, env, transitions[op])}
+    if op in ("DeleteConnectInstanceConfig", "DeleteInstanceOnboardingJob"):
+        fresh = ccmp_new_instance(aws_bin, endpoint_url, region, env)
+        ccmp_onboard(aws_bin, endpoint_url, region, env, "connectcampaigns", fresh)
+        return {"connectInstanceId": fresh}
+    if op == "StartInstanceOnboardingJob":
+        return {**inst, "encryptionConfig": {"enabled": False}}
+    if op in ("GetConnectInstanceConfig", "GetInstanceOnboardingJobStatus"):
+        return inst
+    if op == "PutDialRequestBatch":
+        return {"id": cid, "dialRequests": [{"clientToken": cnx_unique("d"), "phoneNumber": "+15550100",
+                "expirationTime": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 3600)), "attributes": {"k": "v"}}]}
+    if op == "GetCampaignStateBatch":
+        return {"campaignIds": [cid]}
+    if op == "ListCampaigns":
+        return {"maxResults": 10, "filters": {"instanceIdFilter": {"value": CCMP_INSTANCE, "operator": "Eq"}}}
+    if op == "UpdateCampaignName":
+        return {"id": cid, "name": cnx_unique("renamed-")}
+    if op == "UpdateCampaignDialerConfig":
+        return {"id": cid, "dialerConfig": {"progressiveDialerConfig": {"bandwidthAllocation": 0.8}}}
+    if op == "UpdateCampaignOutboundCallConfig":
+        return {"id": cid, "connectContactFlowId": CCMP_FLOW, "connectSourcePhoneNumber": "+15550199"}
+    if op == "TagResource":
+        return {"arn": arn, "tags": {"team": "coverage"}}
+    if op == "UntagResource":
+        return {"arn": arn, "tagKeys": ["team"]}
+    if op == "ListTagsForResource":
+        return {"arn": arn}
+    if op in ("DescribeCampaign", "GetCampaignState"):
+        return {"id": cid}
+    return payload
+
+
+def ccmp_v2_campaign(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], states: Sequence[str] = ()) -> str:
+    cid = str(ccmp_cli(aws_bin, endpoint_url, region, env, "connectcampaignsv2", "create-campaign", ccmp_v2_create_args()).get("id") or "")
+    for op in states:
+        ccmp_cli(aws_bin, endpoint_url, region, env, "connectcampaignsv2", op, {"id": cid})
+    return cid
+
+
+CCMP_V2_TELEPHONY = {"connectQueueId": CCMP_QUEUE, "outboundMode": {"progressive": {"bandwidthAllocation": 1}},
+                     "defaultOutboundConfig": {"connectContactFlowId": CCMP_FLOW, "ringTimeout": 30}}
+CCMP_V2_SMS = {"outboundMode": {"agentless": {}}, "defaultOutboundConfig": {
+    "connectSourcePhoneNumberArn": "arn:aws:connect:us-east-1:123456789012:phone-number/p1",
+    "wisdomTemplateArn": "arn:aws:wisdom:us-east-1:123456789012:template/t1"}}
+CCMP_V2_HOURS = {"openHours": {"dailyHours": {"MONDAY": [{"startTime": "T09:00", "endTime": "T17:00"}]}}}
+CCMP_V2_SOURCE = {"eventTrigger": {"customerProfilesDomainArn": "arn:aws:profile:us-east-1:123456789012:domains/coverage"}}
+
+
+def ccmp_v2_create_args() -> dict:
+    return {"name": cnx_unique("sy2-"), "connectInstanceId": CCMP_INSTANCE, "tags": {"env": "coverage"},
+            "channelSubtypeConfig": {"telephony": CCMP_V2_TELEPHONY, "sms": CCMP_V2_SMS},
+            "source": CCMP_V2_SOURCE,
+            "communicationTimeConfig": {"localTimeZoneConfig": {"defaultTimeZone": "UTC"}, "telephony": CCMP_V2_HOURS, "sms": CCMP_V2_HOURS},
+            "entryLimitsConfig": {"maxEntryCount": 3, "minEntryInterval": "PT1H"}}
+
+
+def connectcampaignsv2_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Outbound Campaigns v2 on the seeded Connect instance; deletes, state
+    transitions and offboarding get resources of their own."""
+    op = endpoint.operation
+    cli = "connectcampaignsv2"
+    state = RUNTIME_STATE.setdefault("connectcampaignsv2", {})
+    if not state.get("campaign"):
+        ccmp_onboard(aws_bin, endpoint_url, region, env, cli, CCMP_INSTANCE)
+        state["campaign"] = ccmp_v2_campaign(aws_bin, endpoint_url, region, env, ["start-campaign"])
+    cid = state["campaign"]
+    arn = f"arn:aws:connect-campaigns:{region}:123456789012:campaign/{cid}"
+    inst = {"connectInstanceId": CCMP_INSTANCE}
+    lam = {"lambda": {"functionArn": f"arn:aws:lambda:{region}:123456789012:function:sycov"}}
+    limits = {"allChannelSubtypes": {"communicationLimitsList": [{"maxCountPerRecipient": 2, "frequency": 1, "unit": "DAY"}]}}
+    if op == "CreateCampaign":
+        return {**ccmp_v2_create_args(), "schedule": {"startTime": "2026-01-01T00:00:00Z", "endTime": "2030-01-01T00:00:00Z"},
+                "communicationLimitsOverride": {**limits, "instanceLimitsHandling": "OPT_IN"}}
+    transitions = {"DeleteCampaign": [], "StartCampaign": [], "PauseCampaign": ["start-campaign"],
+                   "ResumeCampaign": ["start-campaign", "pause-campaign"], "StopCampaign": ["start-campaign"]}
+    if op in transitions:
+        return {"id": ccmp_v2_campaign(aws_bin, endpoint_url, region, env, transitions[op])}
+    if op == "DeleteCampaignChannelSubtypeConfig":
+        return {"id": ccmp_v2_campaign(aws_bin, endpoint_url, region, env), "channelSubtype": "SMS"}
+    if op == "DeleteCampaignCommunicationTime":
+        return {"id": ccmp_v2_campaign(aws_bin, endpoint_url, region, env), "config": "SMS"}
+    if op == "DeleteCampaignCommunicationLimits":
+        return {"id": ccmp_v2_campaign(aws_bin, endpoint_url, region, env), "config": "ALL_CHANNEL_SUBTYPES"}
+    if op == "DeleteCampaignEntryLimits":
+        return {"id": ccmp_v2_campaign(aws_bin, endpoint_url, region, env)}
+    if op in ("DeleteConnectInstanceConfig", "DeleteInstanceOnboardingJob"):
+        fresh = ccmp_new_instance(aws_bin, endpoint_url, region, env)
+        ccmp_onboard(aws_bin, endpoint_url, region, env, cli, fresh)
+        extra = {"campaignDeletionPolicy": "DELETE_ALL"} if op == "DeleteConnectInstanceConfig" else {}
+        return {"connectInstanceId": fresh, **extra}
+    if op == "DeleteConnectInstanceIntegration":
+        ccmp_cli(aws_bin, endpoint_url, region, env, cli, "put-connect-instance-integration", {**inst, "integrationConfig": lam})
+        return {**inst, "integrationIdentifier": lam}
+    if op == "PutConnectInstanceIntegration":
+        return {**inst, "integrationConfig": {"qConnect": {"knowledgeBaseArn": f"arn:aws:wisdom:{region}:123456789012:knowledge-base/kb1"}}}
+    if op == "ListConnectInstanceIntegrations":
+        return {**inst, "maxResults": 10}
+    if op == "PutInstanceCommunicationLimits":
+        return {**inst, "communicationLimitsConfig": limits}
+    if op == "StartInstanceOnboardingJob":
+        return {**inst, "encryptionConfig": {"enabled": False}}
+    if op in ("GetConnectInstanceConfig", "GetInstanceOnboardingJobStatus", "GetInstanceCommunicationLimits"):
+        if op == "GetInstanceCommunicationLimits":
+            ccmp_cli(aws_bin, endpoint_url, region, env, cli, "put-instance-communication-limits", {**inst, "communicationLimitsConfig": limits})
+        return inst
+    expires = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 3600))
+    if op == "PutOutboundRequestBatch":
+        return {"id": cid, "outboundRequests": [{"clientToken": cnx_unique("o"), "expirationTime": expires,
+                "channelSubtypeParameters": {"telephony": {"destinationPhoneNumber": "+15550100", "attributes": {"k": "v"}}}}]}
+    if op == "PutProfileOutboundRequestBatch":
+        return {"id": cid, "profileOutboundRequests": [{"clientToken": cnx_unique("p"), "profileId": "0123456789abcdef0123456789abcdef", "expirationTime": expires}]}
+    if op == "GetCampaignStateBatch":
+        return {"campaignIds": [cid]}
+    if op == "ListCampaigns":
+        return {"maxResults": 10, "filters": {"instanceIdFilter": {"value": CCMP_INSTANCE, "operator": "Eq"}}}
+    updates = {
+        "UpdateCampaignName": {"name": cnx_unique("renamed-")},
+        "UpdateCampaignChannelSubtypeConfig": {"channelSubtypeConfig": {"telephony": CCMP_V2_TELEPHONY, "sms": CCMP_V2_SMS}},
+        "UpdateCampaignCommunicationLimits": {"communicationLimitsOverride": {**limits, "instanceLimitsHandling": "OPT_OUT"}},
+        "UpdateCampaignCommunicationTime": {"communicationTimeConfig": {"localTimeZoneConfig": {"defaultTimeZone": "UTC"}, "telephony": CCMP_V2_HOURS}},
+        "UpdateCampaignEntryLimits": {"entryLimitsConfig": {"maxEntryCount": 5, "minEntryInterval": "PT2H"}},
+        "UpdateCampaignFlowAssociation": {"connectCampaignFlowArn": f"arn:aws:connect:{region}:123456789012:instance/{CCMP_INSTANCE}/contact-flow/{CCMP_FLOW}"},
+        "UpdateCampaignSchedule": {"schedule": {"startTime": "2026-01-01T00:00:00Z", "endTime": "2031-01-01T00:00:00Z", "refreshFrequency": "PT1H"}},
+        "UpdateCampaignSource": {"source": CCMP_V2_SOURCE},
+    }
+    if op in updates:
+        return {"id": cid, **updates[op]}
+    if op == "TagResource":
+        return {"arn": arn, "tags": {"team": "coverage"}}
+    if op == "UntagResource":
+        return {"arn": arn, "tagKeys": ["team"]}
+    if op == "ListTagsForResource":
+        return {"arn": arn}
+    if op in ("DescribeCampaign", "GetCampaignState"):
+        return {"id": cid}
+    return payload
+
+
+def apint_cli(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, args: dict) -> dict:
+    return ccmp_cli(aws_bin, endpoint_url, region, env, "appintegrations", op, args)
+
+
+def apint_application(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    return apint_cli(aws_bin, endpoint_url, region, env, "create-application", {
+        "Name": cnx_unique("syapp-"), "Namespace": cnx_unique("sy.app."),
+        "ApplicationSourceConfig": {"ExternalUrlConfig": {"AccessUrl": "https://app.example.com"}}})
+
+
+def apint_data(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    return apint_cli(aws_bin, endpoint_url, region, env, "create-data-integration", {
+        "Name": cnx_unique("sydi-"), "KmsKey": "alias/coverage", "SourceURI": "Salesforce://AppFlow/orders",
+        "ScheduleConfig": {"ScheduleExpression": "rate(1 hour)", "Object": "Order"}})
+
+
+def apint_event(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    name = cnx_unique("syev-")
+    apint_cli(aws_bin, endpoint_url, region, env, "create-event-integration", {
+        "Name": name, "EventFilter": {"Source": "aws.cases"}, "EventBridgeBus": "default"})
+    return name
+
+
+def appintegrations_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """AppIntegrations applications, data integrations (with an association)
+    and event integrations on the default EventBridge bus; deletes get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("appintegrations", {})
+    if not state.get("event"):
+        app = apint_application(aws_bin, endpoint_url, region, env)
+        di = apint_data(aws_bin, endpoint_url, region, env)
+        assoc = apint_cli(aws_bin, endpoint_url, region, env, "create-data-integration-association", {
+            "DataIntegrationIdentifier": di.get("Id"), "ClientId": "coverage", "DestinationURI": "arn://connect/coverage",
+            "ExecutionConfiguration": {"ExecutionMode": "ON_DEMAND", "OnDemandConfiguration": {"StartTime": "1700000000"}}})
+        state.update({"app": app.get("Id"), "app_arn": app.get("Arn"), "di": di.get("Id"), "di_arn": di.get("Arn"),
+                      "assoc": assoc.get("DataIntegrationAssociationId"), "event": apint_event(aws_bin, endpoint_url, region, env)})
+    app, di, ev = state["app"], state["di"], state["event"]
+    if op == "CreateApplication":
+        return {"Name": cnx_unique("syapp-"), "Namespace": cnx_unique("sy.new."), "Description": "coverage",
+                "ApplicationSourceConfig": {"ExternalUrlConfig": {"AccessUrl": "https://app.example.com", "ApprovedOrigins": ["https://example.com"]}},
+                "Subscriptions": [{"Event": "sy.app::Ping"}], "Publications": [{"Event": "sy.app::Pong", "Schema": "{}"}],
+                "Permissions": ["User.Details.View"], "Tags": {"env": "coverage"}}
+    if op == "CreateDataIntegration":
+        return {"Name": cnx_unique("sydi-"), "KmsKey": "alias/coverage", "SourceURI": "Salesforce://AppFlow/accounts",
+                "ScheduleConfig": {"ScheduleExpression": "rate(1 day)", "Object": "Account"}, "Tags": {"env": "coverage"}}
+    if op == "CreateDataIntegrationAssociation":
+        return {"DataIntegrationIdentifier": di, "ClientId": "coverage", "DestinationURI": "arn://connect/second",
+                "ExecutionConfiguration": {"ExecutionMode": "SCHEDULED", "ScheduleConfiguration": {"ScheduleExpression": "rate(1 hour)"}}}
+    if op == "CreateEventIntegration":
+        return {"Name": cnx_unique("syev-"), "Description": "coverage", "EventFilter": {"Source": "aws.cases"}, "EventBridgeBus": "default"}
+    if op == "DeleteApplication":
+        return {"Arn": apint_application(aws_bin, endpoint_url, region, env).get("Id")}
+    if op == "DeleteDataIntegration":
+        return {"DataIntegrationIdentifier": apint_data(aws_bin, endpoint_url, region, env).get("Id")}
+    if op == "DeleteEventIntegration":
+        return {"Name": apint_event(aws_bin, endpoint_url, region, env)}
+    if op in ("GetApplication", "ListApplicationAssociations"):
+        key = "Arn" if op == "GetApplication" else "ApplicationId"
+        return {key: app}
+    if op == "UpdateApplication":
+        return {"Arn": app, "Description": "updated", "IframeConfig": {"Allow": ["clipboard-write"]}}
+    if op in ("GetDataIntegration", "UpdateDataIntegration"):
+        extra = {"Description": "updated"} if op == "UpdateDataIntegration" else {}
+        return {"Identifier": di, **extra}
+    if op == "ListDataIntegrationAssociations":
+        return {"DataIntegrationIdentifier": di, "MaxResults": 10}
+    if op == "UpdateDataIntegrationAssociation":
+        return {"DataIntegrationIdentifier": di, "DataIntegrationAssociationIdentifier": state["assoc"],
+                "ExecutionConfiguration": {"ExecutionMode": "ON_DEMAND", "OnDemandConfiguration": {"StartTime": "1700000000", "EndTime": "1700003600"}}}
+    if op in ("GetEventIntegration", "UpdateEventIntegration"):
+        extra = {"Description": "updated"} if op == "UpdateEventIntegration" else {}
+        return {"Name": ev, **extra}
+    if op == "ListEventIntegrationAssociations":
+        return {"EventIntegrationName": ev, "MaxResults": 10}
+    if op in ("ListApplications", "ListDataIntegrations", "ListEventIntegrations"):
+        return {"MaxResults": 10}
+    if op == "TagResource":
+        return {"resourceArn": state["di_arn"], "tags": {"team": "coverage"}}
+    if op == "UntagResource":
+        return {"resourceArn": state["di_arn"], "tagKeys": ["team"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": state["di_arn"]}
+    return payload
+
+
+def chlth_cli(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, args: dict) -> dict:
+    return ccmp_cli(aws_bin, endpoint_url, region, env, "connecthealth", op, args)
+
+
+def chlth_scribe_body() -> bytes:
+    """A medical scribe request stream: configuration, one second of 16 kHz
+    PCM silence and the end of the session."""
+    config = {"postStreamActionSettings": {
+        "outputS3Uri": "s3://stackyard-connecthealth/notes",
+        "clinicalNoteGenerationSettings": {"noteTemplateSettings": {"managedTemplate": {"templateType": "HISTORY_AND_PHYSICAL"}}},
+        "medicalCodeGenerationSettings": {"enabled": True}},
+        "channelDefinitions": [{"channelId": 0, "participantRole": "CLINICIAN"}, {"channelId": 1, "participantRole": "PATIENT"}]}
+    return (aws_event_frame("configurationEvent", config) + aws_event_frame("binaryAudioEvent", bytes(32000))
+            + aws_event_frame("sessionControlEvent", {"type": "END_OF_SESSION"}))
+
+
+def chlth_scribe_headers(payload: dict) -> dict[str, str]:
+    return {
+        "Content-Type": "application/vnd.amazon.eventstream",
+        "x-amzn-medscribe-session-id": str(payload.get("sessionId") or ""),
+        "x-amzn-medscribe-domain-id": str(payload.get("domainId") or ""),
+        "x-amzn-medscribe-subscription-id": str(payload.get("subscriptionId") or ""),
+        "x-amzn-medscribe-language-code": "en-US",
+        "x-amzn-medscribe-sample-rate": "16000",
+        "x-amzn-medscribe-media-encoding": "pcm",
+    }
+
+
+def chlth_scribe(endpoint_url: str, region: str, env: dict[str, str], payload: dict) -> int:
+    """Run one medical scribe session (no CLI command exists for the stream)."""
+    url = endpoint_url.rstrip("/") + "/medical-scribe-stream/"
+    body = chlth_scribe_body()
+    signed = sigv4_sign(method="POST", url=url, body=body, service="health-agent", region=region,
+                        access_key=env.get("AWS_ACCESS_KEY_ID", ""), secret_key=env.get("AWS_SECRET_ACCESS_KEY", ""),
+                        session_token=env.get("AWS_SESSION_TOKEN", ""), extra_headers=chlth_scribe_headers(payload))
+    req = urlrequest.Request(url=url, method="POST", data=body, headers=signed)
+    try:
+        with urlrequest.urlopen(req, timeout=20.0) as resp:
+            resp.read()
+            return int(resp.status)
+    except urlerror.HTTPError as err:
+        return int(err.code)
+    except (urlerror.URLError, OSError):
+        return 0
+
+
+def chlth_domain(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    return str(chlth_cli(aws_bin, endpoint_url, region, env, "create-domain", {"name": cnx_unique("sy-")}).get("domainId") or "")
+
+
+def chlth_dataset(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], domain: str) -> str:
+    return str(chlth_cli(aws_bin, endpoint_url, region, env, "create-dataset", {"domainId": domain, "name": cnx_unique("syds-"), "config": {
+        "medicalCoding": {"s3InputPath": "s3://stackyard-connecthealth/in", "s3OutputPath": "s3://stackyard-connecthealth/out"}}}).get("datasetId") or "")
+
+
+CHLTH_INSIGHTS_JOB = {
+    "patientContext": {"patientId": "patient-1", "pronouns": "THEY_THEM"}, "insightsContext": {"insightsType": "PRE_VISIT"},
+    "encounterContext": {"encounterReason": "annual checkup"}, "userContext": {"role": "CLINICIAN", "userId": "clinician-1"},
+    "inputDataConfig": {"s3Sources": [{"uri": "s3://stackyard-connecthealth/records"}]},
+    "outputDataConfig": {"s3OutputPath": "s3://stackyard-connecthealth/insights"}}
+
+
+def connecthealth_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A Connect Health domain with an active subscription, an ACTIVE dataset,
+    coding and insights jobs and a finished scribe session; deletes and
+    subscription toggles get resources of their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("connecthealth", {})
+    if not state.get("session"):
+        d = chlth_domain(aws_bin, endpoint_url, region, env)
+        sub = chlth_cli(aws_bin, endpoint_url, region, env, "create-subscription", {"domainId": d})
+        ds = chlth_dataset(aws_bin, endpoint_url, region, env, d)
+        time.sleep(0.4)  # datasets go CREATING -> ACTIVE
+        job = chlth_cli(aws_bin, endpoint_url, region, env, "start-medical-coding-job", {"domainId": d, "text": "Patient reports a cough.",
+                        "outputDataConfig": {"s3OutputPath": "s3://stackyard-connecthealth/coding"}, "datasetId": ds})
+        insights = chlth_cli(aws_bin, endpoint_url, region, env, "start-patient-insights-job", {"domainId": d, **CHLTH_INSIGHTS_JOB})
+        session = str(uuid.uuid4())
+        chlth_scribe(endpoint_url, region, env, {"domainId": d, "subscriptionId": sub.get("subscriptionId"), "sessionId": session})
+        state.update({"domain": d, "domain_arn": f"arn:aws:health-agent:{region}:123456789012:domain/{d}", "sub": sub.get("subscriptionId"),
+                      "dataset": ds, "job": job.get("jobId"), "insights": insights.get("jobId"), "session": session})
+    d, sub = state["domain"], state["sub"]
+    base = {"domainId": d}
+    if op == "CreateDomain":
+        return {"name": cnx_unique("sy-"), "kmsKeyArn": f"arn:aws:kms:{region}:123456789012:key/abcd-1234", "tags": {"env": "coverage"}}
+    if op == "DeleteDomain":
+        return {"domainId": chlth_domain(aws_bin, endpoint_url, region, env)}
+    if op == "ListDomains":
+        return {"status": "ACTIVE", "maxResults": 10}
+    if op in ("GetDomain", "CreateSubscription", "SubmitFeedback", "ListSubscriptions", "ListDatasets",
+              "StartMedicalCodingJob", "StartPatientInsightsJob", "CreateDataset"):
+        extra = {
+            "SubmitFeedback": {"artifactSourceId": state["session"], "subscriptionId": sub, "artifactType": "CLINICAL_DOC",
+                               "signedArtifactS3Uri": "s3://stackyard-connecthealth/signed/note.json", "comments": "Accurate note."},
+            "ListSubscriptions": {"maxResults": 10},
+            "ListDatasets": {"maxResults": 10},
+            "StartMedicalCodingJob": {"text": "Follow-up for hypertension.", "outputDataConfig": {"s3OutputPath": "s3://stackyard-connecthealth/coding"},
+                                      "encounterContext": {"encounterType": "IN_PERSON", "encounterReason": "follow up"}},
+            "StartPatientInsightsJob": CHLTH_INSIGHTS_JOB,
+            "CreateDataset": {"name": cnx_unique("syds-"), "config": {"medicalCoding": {
+                "s3InputPath": "s3://stackyard-connecthealth/in", "s3OutputPath": "s3://stackyard-connecthealth/out"}}},
+        }.get(op, {})
+        return {**base, **extra}
+    if op in ("ActivateSubscription", "DeactivateSubscription"):
+        fresh = str(chlth_cli(aws_bin, endpoint_url, region, env, "create-subscription", base).get("subscriptionId") or "")
+        if op == "ActivateSubscription":
+            chlth_cli(aws_bin, endpoint_url, region, env, "deactivate-subscription", {**base, "subscriptionId": fresh})
+        return {**base, "subscriptionId": fresh}
+    if op == "GetSubscription":
+        return {**base, "subscriptionId": sub}
+    if op == "GetDataset":
+        return {**base, "datasetId": state["dataset"]}
+    if op == "DeleteDataset":
+        return {**base, "datasetId": chlth_dataset(aws_bin, endpoint_url, region, env, d)}
+    if op == "GetMedicalCodingJob":
+        return {**base, "jobId": state["job"]}
+    if op == "GetPatientInsightsJob":
+        return {**base, "jobId": state["insights"]}
+    if op in ("GetMedicalScribeListeningSession", "StartMedicalScribeListeningSession"):
+        session = state["session"] if op == "GetMedicalScribeListeningSession" else str(uuid.uuid4())
+        return {**base, "subscriptionId": sub, "sessionId": session}
+    if op == "TagResource":
+        return {"resourceArn": state["domain_arn"], "tags": {"team": "coverage"}}
+    if op == "UntagResource":
+        return {"resourceArn": state["domain_arn"], "tagKeys": ["team"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": state["domain_arn"]}
+    return payload
+
+
 def hydrate_payload_with_service_state(
     aws_bin: str,
     endpoint: Endpoint,
@@ -43075,6 +43525,14 @@ def hydrate_payload_with_service_state(
         return connectparticipant_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "connectcontactlens":
         return connectcontactlens_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "connectcampaigns":
+        return connectcampaigns_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "connectcampaignsv2":
+        return connectcampaignsv2_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "appintegrations":
+        return appintegrations_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "connecthealth":
+        return connecthealth_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "pinpointemail":
         return pinpointemail_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "pinpointsmsvoice":
@@ -64331,6 +64789,11 @@ def run_endpoint(
             command="raw:kinesisvideomedia.PutMedia",
         )
     if endpoint.service == "cloudfrontkeyvaluestore":
+        env = cloudfrontkeyvaluestore_cli_env(env, endpoint_url)
+    if endpoint.service == "connecthealth":
+        # Runtime and streaming operations carry host prefixes (runtime.,
+        # streaming.) that don't resolve on a local endpoint; proxy the CLI
+        # through Stackyard the same way.
         env = cloudfrontkeyvaluestore_cli_env(env, endpoint_url)
     if endpoint.service == "lambda" and endpoint.operation == "Invoke":
         lambda_ensure_function(aws_bin, endpoint_url, region, env)

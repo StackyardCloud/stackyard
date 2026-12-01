@@ -67,6 +67,10 @@
         <a href="#chime">Chime</a>
         <a href="#connect">Connect</a>
         <a href="#connectcases">Connect Cases</a>
+        <a href="#connectcampaigns">Connect Outbound Campaigns</a>
+        <a href="#connectcampaignsv2">Connect Outbound Campaigns V2</a>
+        <a href="#appintegrations">AppIntegrations</a>
+        <a href="#connecthealth">Connect Health</a>
         <a href="#connectparticipant">Connect Participant</a>
         <a href="#connectcontactlens">Connect Contact Lens</a>
         <a href="#cleanrooms">Clean Rooms</a>
@@ -2633,6 +2637,207 @@
         <tr><td><code>UpdateLayout</code></td></tr>
         <tr><td><code>UpdateRelatedItem</code></td></tr>
         <tr><td><code>UpdateTemplate</code></td></tr>
+        </tbody>
+        </table>
+        </details>
+        </section>
+
+        <section id="connectcampaigns" class="service">
+
+        <div class="service-header">
+        <h2>Amazon Connect Outbound Campaigns</h2>
+        <p>SigV4 signed with service <code>connect-campaigns</code>. REST JSON (paths outside <code>/v2/</code>; V2 shares the signing name). An Amazon Connect instance is onboarded with StartInstanceOnboardingJob (IN_PROGRESS, then SUCCEEDED) before campaigns are created on it; campaigns reference the instance's contact flows and queues in the Connect store, and predictive or progressive dialers need a queue. Campaigns go Initialized, Running, Paused and Stopped (StartCampaign needs a finished onboarding job; wrong transitions return InvalidCampaignStateException with the state). PutDialRequestBatch takes requests only for running campaigns, is idempotent by client token and fails expired requests. Offboarding is refused while the instance still has campaigns.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: connect-campaigns</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon Connect Outbound Campaigns API action catalog.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateCampaign</code></td></tr>
+        <tr><td><code>DeleteCampaign</code></td></tr>
+        <tr><td><code>DeleteConnectInstanceConfig</code></td></tr>
+        <tr><td><code>DeleteInstanceOnboardingJob</code></td></tr>
+        <tr><td><code>DescribeCampaign</code></td></tr>
+        <tr><td><code>GetCampaignState</code></td></tr>
+        <tr><td><code>GetCampaignStateBatch</code></td></tr>
+        <tr><td><code>GetConnectInstanceConfig</code></td></tr>
+        <tr><td><code>GetInstanceOnboardingJobStatus</code></td></tr>
+        <tr><td><code>ListCampaigns</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>PauseCampaign</code></td></tr>
+        <tr><td><code>PutDialRequestBatch</code></td></tr>
+        <tr><td><code>ResumeCampaign</code></td></tr>
+        <tr><td><code>StartCampaign</code></td></tr>
+        <tr><td><code>StartInstanceOnboardingJob</code></td></tr>
+        <tr><td><code>StopCampaign</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateCampaignDialerConfig</code></td></tr>
+        <tr><td><code>UpdateCampaignName</code></td></tr>
+        <tr><td><code>UpdateCampaignOutboundCallConfig</code></td></tr>
+        </tbody>
+        </table>
+        </details>
+        </section>
+
+        <section id="connectcampaignsv2" class="service">
+
+        <div class="service-header">
+        <h2>Amazon Connect Outbound Campaigns V2</h2>
+        <p>SigV4 signed with service <code>connect-campaigns</code>. REST JSON under <code>/v2/</code>, with state of its own (separate from V1). Campaigns carry per-channel settings (the telephony flow and queue are checked in the Connect store; each channel's outbound mode is a union), schedules (end after start), entry and communication limits, communication hours, a flow association and a source; each can be updated or removed (one channel or channel's hours at a time). The same onboarding and Initialized/Running/Paused/Stopped state machine as V1 applies. PutOutboundRequestBatch fails requests for channels the campaign doesn't configure; PutProfileOutboundRequestBatch needs an event-trigger source. Onboarded instances keep integrations (Customer Profiles, Q in Connect, Lambda) and communication limits; DELETE_ALL offboarding deletes the instance's campaigns.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: connect-campaigns</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon Connect Outbound Campaigns V2 API action catalog.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateCampaign</code></td></tr>
+        <tr><td><code>DeleteCampaign</code></td></tr>
+        <tr><td><code>DeleteCampaignChannelSubtypeConfig</code></td></tr>
+        <tr><td><code>DeleteCampaignCommunicationLimits</code></td></tr>
+        <tr><td><code>DeleteCampaignCommunicationTime</code></td></tr>
+        <tr><td><code>DeleteCampaignEntryLimits</code></td></tr>
+        <tr><td><code>DeleteConnectInstanceConfig</code></td></tr>
+        <tr><td><code>DeleteConnectInstanceIntegration</code></td></tr>
+        <tr><td><code>DeleteInstanceOnboardingJob</code></td></tr>
+        <tr><td><code>DescribeCampaign</code></td></tr>
+        <tr><td><code>GetCampaignState</code></td></tr>
+        <tr><td><code>GetCampaignStateBatch</code></td></tr>
+        <tr><td><code>GetConnectInstanceConfig</code></td></tr>
+        <tr><td><code>GetInstanceCommunicationLimits</code></td></tr>
+        <tr><td><code>GetInstanceOnboardingJobStatus</code></td></tr>
+        <tr><td><code>ListCampaigns</code></td></tr>
+        <tr><td><code>ListConnectInstanceIntegrations</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>PauseCampaign</code></td></tr>
+        <tr><td><code>PutConnectInstanceIntegration</code></td></tr>
+        <tr><td><code>PutInstanceCommunicationLimits</code></td></tr>
+        <tr><td><code>PutOutboundRequestBatch</code></td></tr>
+        <tr><td><code>PutProfileOutboundRequestBatch</code></td></tr>
+        <tr><td><code>ResumeCampaign</code></td></tr>
+        <tr><td><code>StartCampaign</code></td></tr>
+        <tr><td><code>StartInstanceOnboardingJob</code></td></tr>
+        <tr><td><code>StopCampaign</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateCampaignChannelSubtypeConfig</code></td></tr>
+        <tr><td><code>UpdateCampaignCommunicationLimits</code></td></tr>
+        <tr><td><code>UpdateCampaignCommunicationTime</code></td></tr>
+        <tr><td><code>UpdateCampaignEntryLimits</code></td></tr>
+        <tr><td><code>UpdateCampaignFlowAssociation</code></td></tr>
+        <tr><td><code>UpdateCampaignName</code></td></tr>
+        <tr><td><code>UpdateCampaignSchedule</code></td></tr>
+        <tr><td><code>UpdateCampaignSource</code></td></tr>
+        </tbody>
+        </table>
+        </details>
+        </section>
+
+        <section id="appintegrations" class="service">
+
+        <div class="service-header">
+        <h2>Amazon AppIntegrations</h2>
+        <p>SigV4 signed with service <code>app-integrations</code>. REST JSON. Applications need a unique namespace; data integrations and event integrations need unique names, and creates are idempotent by client token. Data integration associations run their execution (IN_PROGRESS, then COMPLETED) and restart it when the execution configuration changes; a data integration with associations can't be deleted. Event integrations name an EventBridge bus that must exist in Stackyard's EventBridge. Application and event integration associations are made by Amazon Connect, so their lists are empty. Tags on all three resource kinds.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: app-integrations</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon AppIntegrations API action catalog.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateApplication</code></td></tr>
+        <tr><td><code>CreateDataIntegration</code></td></tr>
+        <tr><td><code>CreateDataIntegrationAssociation</code></td></tr>
+        <tr><td><code>CreateEventIntegration</code></td></tr>
+        <tr><td><code>DeleteApplication</code></td></tr>
+        <tr><td><code>DeleteDataIntegration</code></td></tr>
+        <tr><td><code>DeleteEventIntegration</code></td></tr>
+        <tr><td><code>GetApplication</code></td></tr>
+        <tr><td><code>GetDataIntegration</code></td></tr>
+        <tr><td><code>GetEventIntegration</code></td></tr>
+        <tr><td><code>ListApplicationAssociations</code></td></tr>
+        <tr><td><code>ListApplications</code></td></tr>
+        <tr><td><code>ListDataIntegrationAssociations</code></td></tr>
+        <tr><td><code>ListDataIntegrations</code></td></tr>
+        <tr><td><code>ListEventIntegrationAssociations</code></td></tr>
+        <tr><td><code>ListEventIntegrations</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateApplication</code></td></tr>
+        <tr><td><code>UpdateDataIntegration</code></td></tr>
+        <tr><td><code>UpdateDataIntegrationAssociation</code></td></tr>
+        <tr><td><code>UpdateEventIntegration</code></td></tr>
+        </tbody>
+        </table>
+        </details>
+        </section>
+
+        <section id="connecthealth" class="service">
+
+        <div class="service-header">
+        <h2>Amazon Connect Health</h2>
+        <p>SigV4 signed with service <code>health-agent</code> (AWS Health, signed <code>health</code>, keeps its traffic). REST JSON. Domains own subscriptions (activate/deactivate), medical coding datasets (CREATING, then ACTIVE; DELETING, then gone), medical coding and patient insights jobs (SUBMITTED, IN_PROGRESS, SUCCEEDED, with output under the given S3 path) and medical scribe sessions. StartMedicalScribeListeningSession takes an event stream (configuration, audio and session-control events) for an active subscription and answers with transcript segments timed from the audio; the session's note, transcript, after-visit summary and medical codes then complete. Feedback must name a real session or job. FHIR OAuth tokens are never returned. Deleted domains go DELETING, then disappear.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: health-agent</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon Connect Health API action catalog.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>ActivateSubscription</code></td></tr>
+        <tr><td><code>CreateDataset</code></td></tr>
+        <tr><td><code>CreateDomain</code></td></tr>
+        <tr><td><code>CreateSubscription</code></td></tr>
+        <tr><td><code>DeactivateSubscription</code></td></tr>
+        <tr><td><code>DeleteDataset</code></td></tr>
+        <tr><td><code>DeleteDomain</code></td></tr>
+        <tr><td><code>GetDataset</code></td></tr>
+        <tr><td><code>GetDomain</code></td></tr>
+        <tr><td><code>GetMedicalCodingJob</code></td></tr>
+        <tr><td><code>GetMedicalScribeListeningSession</code></td></tr>
+        <tr><td><code>GetPatientInsightsJob</code></td></tr>
+        <tr><td><code>GetSubscription</code></td></tr>
+        <tr><td><code>ListDatasets</code></td></tr>
+        <tr><td><code>ListDomains</code></td></tr>
+        <tr><td><code>ListSubscriptions</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>StartMedicalCodingJob</code></td></tr>
+        <tr><td><code>StartMedicalScribeListeningSession</code></td></tr>
+        <tr><td><code>StartPatientInsightsJob</code></td></tr>
+        <tr><td><code>SubmitFeedback</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
         </tbody>
         </table>
         </details>
