@@ -179,9 +179,10 @@ func serviceS3AllowsPrefix(svc *s3.Service, c s3Caller, servicePrincipal, bucket
 	if b, err := svc.GetBucket(bucket); err == nil {
 		acl = b.ACL
 	}
+	// Same ACL fallback as authorizeServiceS3Version's per-object check.
 	switch strings.ToLower(action) {
 	case "s3:getobject":
-		return bucketIsPublic(acl)
+		return strings.EqualFold(acl, "public-read")
 	case "s3:putobject":
 		return strings.EqualFold(acl, "public-read-write")
 	}
