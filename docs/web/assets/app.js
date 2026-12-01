@@ -310,6 +310,62 @@ const SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/invoicing/docker-compose.yml"
   },
   {
+    id: "agentregistrycontrol",
+    name: "Agent Registry Control Plane",
+    category: "integration",
+    summary: "Emulate agent registries with asynchronous status, MCP/agent/skill records through a draft-approve-deprecate workflow, custom metadata schema checks, publishers with domain verification, public identifiers and tags.",
+    docsHref: "../../../index.html#agentregistrycontrol",
+    exampleHref: "../../../../examples/aws/agent-registry-control/docker-compose.yml"
+  },
+  {
+    id: "agentregistry",
+    name: "Agent Registry",
+    category: "integration",
+    summary: "Discover the approved revisions of Agent Registry records: batch get, filtered lists and keyword search with $eq/$ne/$in/$and/$or metadata filters.",
+    docsHref: "../../../index.html#agentregistry",
+    exampleHref: "../../../../examples/aws/agent-registry/docker-compose.yml"
+  },
+  {
+    id: "uxc",
+    name: "User Experience Customization",
+    category: "integration",
+    summary: "Emulate per-account console customization: account color and the visible services and Regions, checked against the service catalog and the EC2 Region list.",
+    docsHref: "../../../index.html#uxc",
+    exampleHref: "../../../../examples/aws/uxc/docker-compose.yml"
+  },
+  {
+    id: "sustainability",
+    name: "Sustainability",
+    category: "integration",
+    summary: "Derive deterministic carbon and water estimates from the EC2 instances, S3 buckets and DynamoDB tables Stackyard is running, by period, account, Region and service.",
+    docsHref: "../../../index.html#sustainability",
+    exampleHref: "../../../../examples/aws/sustainability/docker-compose.yml"
+  },
+  {
+    id: "simpledbv2",
+    name: "SimpleDB v2",
+    category: "integration",
+    summary: "Export SimpleDB domains to the Stackyard S3 store with asynchronous status, idempotent client tokens, manifests and failure reporting.",
+    docsHref: "../../../index.html#simpledbv2",
+    exampleHref: "../../../../examples/aws/simpledbv2/docker-compose.yml"
+  },
+  {
+    id: "workmailmessageflow",
+    name: "WorkMail Message Flow",
+    category: "integration",
+    summary: "Read and rewrite in-transit WorkMail messages: raw MIME delivered into an organization from the WorkMail store, replaced from S3 objects.",
+    docsHref: "../../../index.html#workmailmessageflow",
+    exampleHref: "../../../../examples/aws/workmail-message-flow/docker-compose.yml"
+  },
+  {
+    id: "migrationhubconfig",
+    name: "Migration Hub Config",
+    category: "integration",
+    summary: "Emulate the Migration Hub home Region control for the account: create, describe, read and delete, with dry runs and Region checks.",
+    docsHref: "../../../index.html#migrationhubconfig",
+    exampleHref: "../../../../examples/aws/migrationhub-config/docker-compose.yml"
+  },
+  {
     id: "bcmdataexports",
     name: "Data Exports",
     category: "integration",

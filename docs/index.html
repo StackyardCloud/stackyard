@@ -143,6 +143,13 @@
         <a href="#qbusiness">Amazon Q Business</a>
         <a href="#organizations">Organizations</a>
         <a href="#cloud9">Cloud9</a>
+        <a href="#agentregistrycontrol">Agent Registry Control Plane</a>
+        <a href="#agentregistry">Agent Registry</a>
+        <a href="#uxc">User Experience Customization</a>
+        <a href="#sustainability">Sustainability</a>
+        <a href="#simpledbv2">SimpleDB v2</a>
+        <a href="#workmailmessageflow">WorkMail Message Flow</a>
+        <a href="#migrationhubconfig">Migration Hub Config</a>
         <a href="#cloudcontrolapi">Cloud Control API</a>
         <a href="#controlcatalog">Control Catalog</a>
         <a href="#controltower">Control Tower</a>
@@ -7704,6 +7711,245 @@
         <summary>Examples</summary>
         <ul>
         <li><code>cloud9</code>: <code>docker compose -f examples/aws/cloud9/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="agentregistrycontrol" class="service">
+
+        <div class="service-header">
+        <h2>AWS Agent Registry (control plane)</h2>
+        <p>SigV4 signed with service <code>agent-registry</code> (shared with the data plane; the router picks the plane by path). Registries go CREATING, UPDATING and DELETING for a second before READY or removal; names are unique, <code>clientToken</code> is idempotent, KMS keys are checked against Stackyard KMS, and the discovery authorizer type follows the JWT authorizer configuration. UpdateRegistry and UpdateRegistryRecord apply <code>optionalValue</code> wrappers with PATCH semantics (a wrapper without a value clears the member). Records need the descriptor their type calls for (JSON data for MCP, agent, skill and web-bot descriptors; <code>s3://</code> sources only for skills), custom metadata of strings and booleans, and an optional skill package checked against its SHA-256; compliance with the registry's custom metadata schema (required keys and property types) is reported. Records go CREATING to DRAFT, are submitted (auto-approved under APPROVE_ALL) and curated to APPROVED, REJECTED or DEPRECATED; an update returns a record to DRAFT while its approved revision stays discoverable. Publishers verify a domain with a DNS TXT challenge: Stackyard has no DNS, so verification succeeds after a second, except under the reserved <code>.invalid</code> TLD, which always fails; ValidatePublisher restarts it with a new challenge. Approved records get one publisher association and a unique <code>urn:air:</code> public identifier, approved or rejected by a curator. Limits: 50 registries, 200 records each, 20 publishers, 100 associations per publisher, 50 tags. All 24 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: agent-registry</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Agent Registry (control plane) API action catalog. See <code>internal/server/agentregistrycontrol_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AssociatePublisher</code></td></tr>
+        <tr><td><code>CreatePublisher</code></td></tr>
+        <tr><td><code>CreateRegistry</code></td></tr>
+        <tr><td><code>CreateRegistryRecord</code></td></tr>
+        <tr><td><code>DeletePublisher</code></td></tr>
+        <tr><td><code>DeleteRegistry</code></td></tr>
+        <tr><td><code>DeleteRegistryRecord</code></td></tr>
+        <tr><td><code>DisassociatePublisher</code></td></tr>
+        <tr><td><code>GetPublisher</code></td></tr>
+        <tr><td><code>GetRegistry</code></td></tr>
+        <tr><td><code>GetRegistryRecord</code></td></tr>
+        <tr><td><code>ListPublisherAssociations</code></td></tr>
+        <tr><td><code>ListPublishers</code></td></tr>
+        <tr><td><code>ListRegistries</code></td></tr>
+        <tr><td><code>ListRegistryRecords</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>SubmitRegistryRecordForApproval</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdatePublisherAssociationApprovalStatus</code></td></tr>
+        <tr><td><code>UpdateRegistry</code></td></tr>
+        <tr><td><code>UpdateRegistryRecord</code></td></tr>
+        <tr><td><code>UpdateRegistryRecordStatus</code></td></tr>
+        <tr><td><code>ValidatePublisher</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>agent-registry-control</code>: <code>docker compose -f examples/aws/agent-registry-control/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="agentregistry" class="service">
+
+        <div class="service-header">
+        <h2>AWS Agent Registry (data plane)</h2>
+        <p>SigV4 signed with service <code>agent-registry</code>; served from the control plane's state. Only the approved revision of each record in a READY registry is discoverable, and <code>s3://</code> descriptor sources are never returned. BatchGetDiscoverableRegistryRecord reports missing records per ID; ListDiscoverableRegistryRecords filters by record type and descriptor type; SearchDiscoverableRegistryRecords ranks keyword matches on names, descriptions and descriptor data (at most 20 results for HYBRID/SEMANTIC, 1000 for KEYWORD) and takes metadata filters on <code>name</code>, <code>recordType</code>, <code>descriptorType</code> and <code>customMetadata.*</code>. All 3 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: agent-registry</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Agent Registry (data plane) API action catalog. See <code>internal/server/agentregistry_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>BatchGetDiscoverableRegistryRecord</code></td></tr>
+        <tr><td><code>ListDiscoverableRegistryRecords</code></td></tr>
+        <tr><td><code>SearchDiscoverableRegistryRecords</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>agent-registry</code>: <code>docker compose -f examples/aws/agent-registry/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="uxc" class="service">
+
+        <div class="service-header">
+        <h2>AWS User Experience Customization (UXC)</h2>
+        <p>SigV4 signed with service <code>uxc</code>. One set of customizations per account: UpdateAccountCustomizations changes only the members sent; visible services must come from ListServices (paged with 32+ character tokens) and visible Regions from the EC2 store's Region list. All 3 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: uxc</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS User Experience Customization (UXC) API action catalog. See <code>internal/server/uxc_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetAccountCustomizations</code></td></tr>
+        <tr><td><code>ListServices</code></td></tr>
+        <tr><td><code>UpdateAccountCustomizations</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>uxc</code>: <code>docker compose -f examples/aws/uxc/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="sustainability" class="service">
+
+        <div class="service-header">
+        <h2>AWS Sustainability</h2>
+        <p>SigV4 signed with service <code>sustainability</code>. Estimates come from Stackyard state: every running EC2 instance, S3 bucket and DynamoDB table contributes a fixed hourly footprint from its launch or creation time until now, split into scope 1, 2 and 3 (location- and market-based) emissions in MTCO2e and water withdrawals in m3. Results are bucketed by MONTHLY, QUARTERLY or YEARLY calendar or fiscal periods (FiscalYearStartMonth; at most 120 periods), grouped and filtered by USAGE_ACCOUNT_ID, REGION and SERVICE, and paged. Dimension-value operations list the values active in the period. All 4 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: sustainability</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Sustainability API action catalog. See <code>internal/server/sustainability_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetEstimatedCarbonEmissions</code></td></tr>
+        <tr><td><code>GetEstimatedCarbonEmissionsDimensionValues</code></td></tr>
+        <tr><td><code>GetEstimatedWaterAllocation</code></td></tr>
+        <tr><td><code>GetEstimatedWaterAllocationDimensionValues</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>sustainability</code>: <code>docker compose -f examples/aws/sustainability/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="simpledbv2" class="service">
+
+        <div class="service-header">
+        <h2>Amazon SimpleDB v2</h2>
+        <p>SigV4 signed with service <code>sdb</code>; only <code>/v2/</code> paths are claimed. StartDomainExport writes a data file and a manifest under <code>{prefix}/AWSSimpleDB/{exportId}/{domain}/</code> in the Stackyard S3 store (the caller and <code>sdb.amazonaws.com</code> are checked against the bucket policy) and reports PENDING, IN_PROGRESS, then SUCCEEDED or FAILED (missing bucket, owner mismatch, access denied). Client tokens are idempotent and conflict when reused with other parameters; KMS key IDs need s3SseAlgorithm KMS; at most 1000 exports are kept. Stackyard has no SimpleDB v1 query API, so exports hold zero items. All 3 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: sdb</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon SimpleDB v2 API action catalog. See <code>internal/server/simpledbv2_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetExport</code></td></tr>
+        <tr><td><code>ListExports</code></td></tr>
+        <tr><td><code>StartDomainExport</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>simpledbv2</code>: <code>docker compose -f examples/aws/simpledbv2/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="workmailmessageflow" class="service">
+
+        <div class="service-header">
+        <h2>Amazon WorkMail Message Flow</h2>
+        <p>SigV4 signed with service <code>workmailmessageflow</code>. Stackyard has no SMTP front end, so messages arrive with <code>POST /_stackyard/workmailmessageflow/organizations/{organizationId}/messages</code> (raw MIME, up to 4 MiB; the organization must exist in the WorkMail store and a recipient must be on one of its mail domains; <code>?frozen=true</code> marks a redirected message). GetRawMessageContent returns the bytes as <code>application/octet-stream</code>. PutRawMessageContent replaces a message with an S3 object (version optional) that must be valid MIME with a From header: missing objects are InvalidContentLocation, invalid MIME is MessageRejected and redirected messages are MessageFrozen. At most 1000 messages and 64 MiB are held. All 2 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: workmailmessageflow</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon WorkMail Message Flow API action catalog. See <code>internal/server/workmailmessageflow_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetRawMessageContent</code></td></tr>
+        <tr><td><code>PutRawMessageContent</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>workmail-message-flow</code>: <code>docker compose -f examples/aws/workmail-message-flow/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="migrationhubconfig" class="service">
+
+        <div class="service-header">
+        <h2>AWS Migration Hub Config</h2>
+        <p>SigV4 signed with service <code>mgh</code>. JSON 1.1 API with <code>X-Amz-Target: AWSMigrationHubMultiAccountService.*</code>; Migration Hub shares the signing name and keeps its <code>AWSMigrationHub.*</code> traffic. The account has at most one home Region control: the Region must be one the EC2 store knows, the target is the calling account, a repeated request is idempotent and a different Region is refused until the control is deleted. DryRun returns DryRunOperation. All 4 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: mgh</span>
+        <span class="meta-pill">API: JSON 1.1</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Migration Hub Config API action catalog. See <code>internal/server/migrationhubconfig_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateHomeRegionControl</code></td></tr>
+        <tr><td><code>DeleteHomeRegionControl</code></td></tr>
+        <tr><td><code>DescribeHomeRegionControls</code></td></tr>
+        <tr><td><code>GetHomeRegion</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>migrationhub-config</code>: <code>docker compose -f examples/aws/migrationhub-config/docker-compose.yml up --build</code></li>
         </ul>
         </details>
         </section>

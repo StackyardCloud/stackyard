@@ -593,6 +593,13 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "codegurusecurity": {"cli": "codeguru-security", "ops_file": REPO_ROOT / "internal/server/codegurusecurity_ops.go"},
     "cloud9": {"cli": "cloud9", "ops_file": REPO_ROOT / "internal/server/cloud9_ops.go"},
     "invoicing": {"cli": "invoicing", "ops_file": REPO_ROOT / "internal/server/invoicing_ops.go"},
+    "agentregistry": {"cli": "agent-registry", "ops_file": REPO_ROOT / "internal/server/agentregistry_ops.go"},
+    "agentregistrycontrol": {"cli": "agent-registry-control", "ops_file": REPO_ROOT / "internal/server/agentregistrycontrol_ops.go"},
+    "uxc": {"cli": "uxc", "ops_file": REPO_ROOT / "internal/server/uxc_ops.go"},
+    "sustainability": {"cli": "sustainability", "ops_file": REPO_ROOT / "internal/server/sustainability_ops.go"},
+    "simpledbv2": {"cli": "simpledbv2", "ops_file": REPO_ROOT / "internal/server/simpledbv2_ops.go"},
+    "workmailmessageflow": {"cli": "workmailmessageflow", "ops_file": REPO_ROOT / "internal/server/workmailmessageflow_ops.go"},
+    "migrationhubconfig": {"cli": "migrationhub-config", "ops_file": REPO_ROOT / "internal/server/migrationhubconfig_ops.go"},
     "cloudsearch": {"cli": "cloudsearch", "ops_file": REPO_ROOT / "internal/server/cloudsearch_ops.go"},
     "cloudsearchdomain": {"cli": "cloudsearchdomain", "ops_file": REPO_ROOT / "internal/server/cloudsearchdomain_ops.go"},
     "kendraranking": {"cli": "kendra-ranking", "ops_file": REPO_ROOT / "internal/server/kendraranking_ops.go"},
@@ -2438,6 +2445,13 @@ SERVICE_ALIASES = {
     "awscloud9": "cloud9",
     "invoicing": "invoicing",
     "awsinvoicing": "invoicing",
+    "agent-registry": "agentregistry",
+    "agent-registry-control": "agentregistrycontrol",
+    "uxc": "uxc",
+    "sustainability": "sustainability",
+    "simpledbv2": "simpledbv2",
+    "workmailmessageflow": "workmailmessageflow",
+    "migrationhub-config": "migrationhubconfig",
     "awsbudgets": "budgets",
     "costoptimizationhub": "costoptimizationhub",
     "cost-optimization-hub": "costoptimizationhub",
@@ -3457,6 +3471,13 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "codegurusecurity": {},
     "cloud9": {},
     "invoicing": {},
+    "agentregistry": {},
+    "agentregistrycontrol": {},
+    "uxc": {},
+    "sustainability": {},
+    "simpledbv2": {},
+    "workmailmessageflow": {},
+    "migrationhubconfig": {},
     "costoptimizationhub": {},
     "bcmdataexports": {},
     "applicationcostprofiler": {},
@@ -13780,6 +13801,10 @@ def generate_cli_input_payload(
         # get-tile streams a PNG to an outfile, so the CLI needs its members as
         # flags even to print a skeleton; hydration points it at a real job.
         return {"Arn": "", "ImageAssets": ["ndvi"], "Target": "OUTPUT", "x": 0, "y": 0, "z": 0}, None
+    if (endpoint.service, endpoint.operation) == ("workmailmessageflow", "GetRawMessageContent"):
+        # get-raw-message-content writes the message to an outfile, so it needs
+        # --message-id as a flag even to print a skeleton.
+        return {"messageId": "stackyard"}, None
     if (endpoint.service, endpoint.operation) == ("polly", "SynthesizeSpeech"):
         # synthesize-speech needs its members as flags plus an outfile even to
         # print a skeleton; hydration fills in a real request.
@@ -42668,6 +42693,265 @@ def codegurusecurity_hydrate_payload(
     return payload
 
 
+AGR_MCP_DESCRIPTORS = {"mcpServer": {"data": json.dumps({"name": "weather", "tools": ["forecast", "alerts"]})}}
+
+
+def agr_poll(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, args: list[str], done: set[str]) -> dict:
+    """Polls an Agent Registry control-plane read until its status settles."""
+    data: dict = {}
+    for _ in range(40):
+        data = run_aws_json(aws_bin, endpoint_url, region, "agent-registry-control", op, env, args) or {}
+        if str(data.get("status") or "") in done:
+            break
+        time.sleep(0.25)
+    return data
+
+
+def agr_new_registry(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "agent-registry-control", "create-registry", env,
+                        ["--name", f"stackyard-reg-{time.time_ns()}"])
+    arn = str((data or {}).get("registryArn") or "") if isinstance(data, dict) else ""
+    agr_poll(aws_bin, endpoint_url, region, env, "get-registry", ["--registry-id", arn], {"READY"})
+    return arn
+
+
+def agr_new_record(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], registry: str, state: str = "DRAFT") -> str:
+    """A record in registry, taken to DRAFT, PENDING_APPROVAL or APPROVED."""
+    data = run_aws_json(aws_bin, endpoint_url, region, "agent-registry-control", "create-registry-record", env, [
+        "--registry-id", registry, "--name", f"weather-{time.time_ns()}", "--record-type", "MCP",
+        "--description", "Weather forecasts for agents", "--descriptors", json.dumps(AGR_MCP_DESCRIPTORS),
+    ])
+    arn = str((data or {}).get("recordArn") or "") if isinstance(data, dict) else ""
+    ids = ["--registry-id", registry, "--record-id", arn]
+    agr_poll(aws_bin, endpoint_url, region, env, "get-registry-record", ids, {"DRAFT"})
+    if state in {"PENDING_APPROVAL", "APPROVED"}:
+        run_aws_json(aws_bin, endpoint_url, region, "agent-registry-control", "submit-registry-record-for-approval", env, ids)
+    if state == "APPROVED":
+        run_aws_json(aws_bin, endpoint_url, region, "agent-registry-control", "update-registry-record-status", env,
+                     [*ids, "--status", "APPROVED", "--status-reason", "approved by Stackyard coverage"])
+    return arn
+
+
+def agr_new_publisher(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], tld: str = "example.com") -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "agent-registry-control", "create-publisher", env,
+                        ["--value", f"domain=p{time.time_ns()}.{tld}"])
+    arn = str((data or {}).get("publisherArn") or "") if isinstance(data, dict) else ""
+    agr_poll(aws_bin, endpoint_url, region, env, "get-publisher", ["--publisher-arn", arn], {"ACTIVE", "FAILED"})
+    return arn
+
+
+def agr_associated_record(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], registry: str, publisher: str) -> str:
+    rec = agr_new_record(aws_bin, endpoint_url, region, env, registry, "APPROVED")
+    run_aws_json(aws_bin, endpoint_url, region, "agent-registry-control", "associate-publisher", env,
+                 ["--record-arn", rec, "--publisher-arn", publisher])
+    return rec
+
+
+def agentregistrycontrol_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared READY registry, approved record and ACTIVE publisher; state changes get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("agentregistrycontrol", {})
+    if not state.get("reg"):
+        state["reg"] = agr_new_registry(aws_bin, endpoint_url, region, env)
+        state["rec"] = agr_new_record(aws_bin, endpoint_url, region, env, str(state["reg"]), "APPROVED")
+        state["pub"] = agr_new_publisher(aws_bin, endpoint_url, region, env)
+    reg, rec, pub = str(state["reg"]), str(state["rec"]), str(state["pub"])
+
+    def fresh(status: str = "DRAFT") -> str:
+        return agr_new_record(aws_bin, endpoint_url, region, env, reg, status)
+
+    if op == "CreateRegistry":
+        return {"name": f"stackyard-reg-{time.time_ns()}", "description": "Stackyard coverage",
+                "approvalConfiguration": {"autoApprovalRules": ["APPROVE_ALL"]}, "tags": {"team": "agents"}}
+    if op == "GetRegistry":
+        return {"registryId": reg}
+    if op == "ListRegistries":
+        return {"maxResults": 50, "filters": [{"name": "status", "values": ["READY"]}]}
+    if op == "UpdateRegistry":
+        return {"registryId": agr_new_registry(aws_bin, endpoint_url, region, env), "description": {"optionalValue": "updated"}}
+    if op == "DeleteRegistry":
+        return {"registryId": agr_new_registry(aws_bin, endpoint_url, region, env)}
+    if op == "CreateRegistryRecord":
+        return {"registryId": reg, "name": f"weather-{time.time_ns()}", "recordType": "MCP", "descriptors": AGR_MCP_DESCRIPTORS,
+                "customMetadata": {"env": "coverage"}}
+    if op == "GetRegistryRecord":
+        return {"registryId": reg, "recordId": rec}
+    if op == "ListRegistryRecords":
+        return {"registryId": reg, "maxResults": 50}
+    if op == "UpdateRegistryRecord":
+        return {"registryId": reg, "recordId": fresh(), "description": {"optionalValue": "updated by Stackyard coverage"}}
+    if op in {"DeleteRegistryRecord", "SubmitRegistryRecordForApproval"}:
+        return {"registryId": reg, "recordId": fresh()}
+    if op == "UpdateRegistryRecordStatus":
+        return {"registryId": reg, "recordId": fresh("PENDING_APPROVAL"), "status": "APPROVED", "statusReason": "looks good"}
+    if op == "CreatePublisher":
+        return {"value": {"domain": f"p{time.time_ns()}.example.com"}, "tags": {"team": "agents"}}
+    if op == "GetPublisher":
+        return {"publisherArn": pub}
+    if op == "ListPublishers":
+        return {"maxResults": 50}
+    if op == "DeletePublisher":
+        return {"publisherArn": agr_new_publisher(aws_bin, endpoint_url, region, env)}
+    if op == "ValidatePublisher":
+        return {"publisherArn": agr_new_publisher(aws_bin, endpoint_url, region, env, "invalid")}
+    if op == "AssociatePublisher":
+        return {"recordArn": fresh("APPROVED"), "publisherArn": pub, "categories": ["weather"]}
+    if op == "DisassociatePublisher":
+        return {"recordArn": agr_associated_record(aws_bin, endpoint_url, region, env, reg, pub)}
+    if op == "UpdatePublisherAssociationApprovalStatus":
+        return {"recordArn": agr_associated_record(aws_bin, endpoint_url, region, env, reg, pub),
+                "approvalStatus": "APPROVED", "approvalStatusReason": "verified"}
+    if op == "ListPublisherAssociations":
+        return {"publisherArn": pub}
+    if op == "TagResource":
+        return {"resourceArn": reg, "tags": {"env": "coverage"}}
+    if op == "UntagResource":
+        return {"resourceArn": reg, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": reg}
+    return payload
+
+
+def agentregistry_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Discovery reads a registry whose record the control plane approved."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("agentregistry", {})
+    if not state.get("reg"):
+        state["reg"] = agr_new_registry(aws_bin, endpoint_url, region, env)
+        state["rec"] = agr_new_record(aws_bin, endpoint_url, region, env, str(state["reg"]), "APPROVED")
+    reg, rec = str(state["reg"]), str(state["rec"])
+    if op == "BatchGetDiscoverableRegistryRecord":
+        return {"entries": [{"registryId": reg, "recordIds": [rec]}]}
+    if op == "ListDiscoverableRegistryRecords":
+        return {"registryId": reg, "filters": [{"name": "recordType", "values": ["MCP"]}]}
+    if op == "SearchDiscoverableRegistryRecords":
+        return {"registryIds": [reg], "searchQuery": "weather forecast", "searchType": "KEYWORD"}
+    return payload
+
+
+def uxc_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    op = endpoint.operation
+    if op == "UpdateAccountCustomizations":
+        return {"accountColor": "teal", "visibleServices": ["ec2", "s3", "lambda"], "visibleRegions": ["us-east-1", "us-west-2"]}
+    if op == "ListServices":
+        return {"maxResults": 100}
+    if op == "GetAccountCustomizations":
+        return {}
+    return payload
+
+
+def sustainability_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Estimates over the last three months, with an S3 bucket in the footprint."""
+    state = RUNTIME_STATE.setdefault("sustainability", {})
+    if not state.get("bucket"):
+        state["bucket"] = f"stackyard-sust-{time.time_ns()}"
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", str(state["bucket"])])
+    now = datetime.datetime.now(datetime.timezone.utc)
+    period = {"Start": (now - datetime.timedelta(days=90)).strftime("%Y-%m-%dT00:00:00Z"), "End": now.strftime("%Y-%m-%dT%H:00:00Z")}
+    op = endpoint.operation
+    if op == "GetEstimatedCarbonEmissions":
+        return {"TimePeriod": period, "GroupBy": ["SERVICE"], "Granularity": "MONTHLY",
+                "EmissionsTypes": ["TOTAL_LBM_CARBON_EMISSIONS", "TOTAL_MBM_CARBON_EMISSIONS"]}
+    if op == "GetEstimatedWaterAllocation":
+        return {"TimePeriod": period, "GroupBy": ["REGION"], "Granularity": "QUARTERLY_CALENDAR"}
+    if op in {"GetEstimatedCarbonEmissionsDimensionValues", "GetEstimatedWaterAllocationDimensionValues"}:
+        return {"TimePeriod": period, "Dimensions": ["SERVICE", "REGION"]}
+    return payload
+
+
+def simpledbv2_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A finished export of a domain into a fresh S3 bucket."""
+    state = RUNTIME_STATE.setdefault("simpledbv2", {})
+    if not state.get("bucket"):
+        state["bucket"] = f"stackyard-sdb2-{time.time_ns()}"
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", str(state["bucket"])])
+        data = run_aws_json(aws_bin, endpoint_url, region, "simpledbv2", "start-domain-export", env,
+                            ["--domain-name", "stackyard-orders", "--s3-bucket", str(state["bucket"]), "--s3-key-prefix", "exports"])
+        state["export"] = str((data or {}).get("exportArn") or "") if isinstance(data, dict) else ""
+    op = endpoint.operation
+    if op == "StartDomainExport":
+        return {"domainName": "stackyard-orders", "s3Bucket": str(state["bucket"]), "s3KeyPrefix": f"exports-{time.time_ns()}",
+                "s3SseAlgorithm": "AES256", "clientToken": f"stackyard-{time.time_ns()}"}
+    if op == "GetExport":
+        return {"exportArn": str(state["export"])}
+    if op == "ListExports":
+        return {"domainName": "stackyard-orders", "maxResults": 50}
+    return payload
+
+
+WMMF_SAMPLE = "From: sender@example.org\r\nTo: {to}\r\nSubject: Stackyard coverage\r\n\r\nhello from Stackyard\r\n"
+
+
+def wmmf_new_message(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """Creates a WorkMail organization and delivers a message into its mail flow."""
+    alias = f"sy{time.time_ns() % 10**10}"
+    org = run_aws_json(aws_bin, endpoint_url, region, "workmail", "create-organization", env, ["--alias", alias]) or {}
+    org_id = str(org.get("OrganizationId") or "")
+    body = WMMF_SAMPLE.format(to=f"user@{alias}.example.com").encode()
+    url = f"{endpoint_url.rstrip('/')}/_stackyard/workmailmessageflow/organizations/{urlparse.quote(org_id)}/messages"
+    req = urlrequest.Request(url, data=body, method="POST", headers={"Content-Type": "message/rfc822"})
+    try:
+        with urlrequest.urlopen(req, timeout=10) as resp:
+            return str(json.loads(resp.read().decode() or "{}").get("messageId") or "")
+    except (urlerror.URLError, OSError, ValueError) as exc:
+        print(f"workmailmessageflow message delivery failed: {exc}", file=sys.stderr)
+        return ""
+
+
+def workmailmessageflow_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A message in a WorkMail organization's flow; the rewrite comes from S3."""
+    state = RUNTIME_STATE.setdefault("workmailmessageflow", {})
+    if not state.get("message"):
+        state["message"] = wmmf_new_message(aws_bin, endpoint_url, region, env)
+        bucket = f"stackyard-wmmf-{time.time_ns()}"
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", bucket])
+        with tempfile.NamedTemporaryFile("w", suffix=".eml", delete=False) as tmp:
+            tmp.write(WMMF_SAMPLE.format(to="user@example.com").replace("hello", "rewritten"))
+        try:
+            run_aws_json(aws_bin, endpoint_url, region, "s3api", "put-object", env, ["--bucket", bucket, "--key", "rewritten/message", "--body", tmp.name])
+        finally:
+            os.unlink(tmp.name)
+        state["bucket"] = bucket
+    op = endpoint.operation
+    if op == "GetRawMessageContent":
+        return {"messageId": str(state["message"])}
+    if op == "PutRawMessageContent":
+        return {"messageId": str(state["message"]), "content": {"s3Reference": {"bucket": str(state["bucket"]), "key": "rewritten/message"}}}
+    return payload
+
+
+def migrationhubconfig_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """The account's home region control (us-east-1); the delete removes and the next op restores it."""
+    op = endpoint.operation
+    target = {"Type": "ACCOUNT", "Id": "123456789012"}
+    if op == "CreateHomeRegionControl":
+        return {"HomeRegion": region, "Target": target}
+    data = run_aws_json(aws_bin, endpoint_url, region, "migrationhub-config", "create-home-region-control", env,
+                        ["--home-region", region, "--target", json.dumps(target)]) or {}
+    control = str((data.get("HomeRegionControl") or {}).get("ControlId") or "")
+    if op == "DeleteHomeRegionControl":
+        return {"ControlId": control}
+    if op == "DescribeHomeRegionControls":
+        return {"HomeRegion": region, "Target": target, "MaxResults": 10}
+    if op == "GetHomeRegion":
+        return {}
+    return payload
+
+
 def hydrate_payload_with_service_state(
     aws_bin: str,
     endpoint: Endpoint,
@@ -42772,6 +43056,20 @@ def hydrate_payload_with_service_state(
         return cloud9_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "invoicing":
         return invoicing_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "agentregistry":
+        return agentregistry_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "agentregistrycontrol":
+        return agentregistrycontrol_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "uxc":
+        return uxc_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "sustainability":
+        return sustainability_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "simpledbv2":
+        return simpledbv2_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "workmailmessageflow":
+        return workmailmessageflow_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "migrationhubconfig":
+        return migrationhubconfig_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "budgets":
         return budgets_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "costoptimizationhub":
@@ -65274,7 +65572,7 @@ def run_endpoint(
     elif endpoint.service == "appsync" and endpoint.operation in appsync_outfile_ops:
         cp, cmd, extra_output_text = run_appsync_outfile_operation(endpoint, base_cmd, payload, env)
         text = "\n".join(part for part in [cp.stdout.strip(), cp.stderr.strip(), extra_output_text.strip()] if part).strip()
-    elif endpoint.service == "geomaps" or (endpoint.service, endpoint.operation) in KVS_MEDIA_OUTFILE_OPERATIONS or (endpoint.service, endpoint.operation) in IOT_DATA_SHADOW_OPERATIONS or (endpoint.service, endpoint.operation) in {("glacier", "GetJobOutput"), ("mediastoredata", "GetObject"), ("polly", "SynthesizeSpeech"), ("schemas", "GetCodeBindingSource"), ("sagemakergeospatial", "GetTile")}:
+    elif endpoint.service == "geomaps" or (endpoint.service, endpoint.operation) in KVS_MEDIA_OUTFILE_OPERATIONS or (endpoint.service, endpoint.operation) in IOT_DATA_SHADOW_OPERATIONS or (endpoint.service, endpoint.operation) in {("glacier", "GetJobOutput"), ("mediastoredata", "GetObject"), ("polly", "SynthesizeSpeech"), ("workmailmessageflow", "GetRawMessageContent"), ("schemas", "GetCodeBindingSource"), ("sagemakergeospatial", "GetTile")}:
         # Both take every member as a flag and write the body to an outfile.
         cp, cmd, extra_output_text = run_kvs_media_outfile_operation(endpoint, base_cmd, payload, env)
         text = "\n".join(part for part in [cp.stdout.strip(), cp.stderr.strip()] if part).strip()
