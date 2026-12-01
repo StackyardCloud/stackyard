@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"math"
 	"net/http"
@@ -140,7 +141,7 @@ func (s *Server) cborServe(w http.ResponseWriter, r *http.Request, api *cborAPI)
 	}
 	h := api.handlers[op]
 	if h == nil {
-		return fail(cborErrorf(http.StatusBadRequest, "UnknownOperationException", "unknown operation %s", op))
+		return fail(cborErrorf(http.StatusBadRequest, "UnknownOperationException", "the operation in the request path is not part of this service"))
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, cborMaxBody))
 	if err != nil {
@@ -186,6 +187,7 @@ func (s *Server) cborServe(w http.ResponseWriter, r *http.Request, api *cborAPI)
 	}
 	w.Header().Set("Smithy-Protocol", cborProtocol)
 	w.Header().Set("Content-Type", cborContentType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(body)
 	return true
@@ -226,12 +228,18 @@ func cborDecodeInput(raw []byte, isCBOR bool, contentType string) (map[string]an
 	return obj, nil
 }
 
+// cborErrorBody builds an error's members. Messages and string members can
+// carry caller input (member names, IDs), so they are HTML-escaped: CBOR
+// bodies aren't HTML, but a browser sniffing one must never see markup.
 func cborErrorBody(api *cborAPI, e *cborErr) map[string]any {
 	body := make(map[string]any, len(e.fields)+2)
 	for k, v := range e.fields {
+		if s, ok := v.(string); ok {
+			v = html.EscapeString(s)
+		}
 		body[k] = v
 	}
-	body[api.messageKey] = e.msg
+	body[api.messageKey] = html.EscapeString(e.msg)
 	return body
 }
 
@@ -244,6 +252,7 @@ func cborRespondError(w http.ResponseWriter, api *cborAPI, e *cborErr) {
 	}
 	w.Header().Set("Smithy-Protocol", cborProtocol)
 	w.Header().Set("Content-Type", cborContentType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("X-Amzn-ErrorType", e.code)
 	w.WriteHeader(e.status)
 	_, _ = w.Write(raw)

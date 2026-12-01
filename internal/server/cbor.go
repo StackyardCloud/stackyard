@@ -196,7 +196,11 @@ func (d *cborDecoder) array(n uint64, indefinite bool, depth int) ([]any, error)
 	if !indefinite && n > uint64(d.remaining()) {
 		return nil, errCBORTruncated
 	}
-	out := make([]any, 0, min(int(n), 64))
+	capHint := 0
+	if n < 64 {
+		capHint = int(n)
+	}
+	out := make([]any, 0, capHint)
 	for i := uint64(0); indefinite || i < n; i++ {
 		if indefinite {
 			brk, err := d.isBreak()
@@ -220,7 +224,11 @@ func (d *cborDecoder) mapItem(n uint64, indefinite bool, depth int) (map[string]
 	if !indefinite && n > uint64(d.remaining()/2) {
 		return nil, errCBORTruncated
 	}
-	out := make(map[string]any, min(int(n), 64))
+	capHint := 0
+	if n < 64 {
+		capHint = int(n)
+	}
+	out := make(map[string]any, capHint)
 	for i := uint64(0); indefinite || i < n; i++ {
 		if indefinite {
 			brk, err := d.isBreak()

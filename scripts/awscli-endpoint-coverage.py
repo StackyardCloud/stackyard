@@ -42988,6 +42988,7 @@ def computeoptimizerautomation_hydrate_payload(
         return {"targetType": "OrganizationalUnit"}
     if op == "ListOrganizationalUnits":
         return {"organizationalUnitIds": ["ou-ab12-cdefgh34"]}
+    return payload
 
 
 # ---- Identity batch: Account Access (+ Runtime), IAM Toolbox, Sign-In,
