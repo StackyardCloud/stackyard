@@ -86,6 +86,32 @@ func TestS3FilesStage1FileSystemsMountsAndAccessPoints(t *testing.T) {
 		t.Fatalf("unversioned bucket: %s", code)
 	}
 	s3fOK(t, ts, http.StatusCreated, http.MethodPut, "/file-systems", `{"bucket":"arn:aws:s3:::s3f-plain","acceptBucketWarning":true,`+role+`}`)
+
+	// A bucket policy denying the S3 Files principal refuses the create, with
+	// the same answer as a missing bucket.
+	if _, err := srv.s3.CreateBucket("s3f-denied"); err != nil {
+		t.Fatal(err)
+	}
+	deny := `{"Statement":[{"Effect":"Deny","Principal":{"Service":"s3files.amazonaws.com"},"Action":"s3:ListBucket","Resource":"arn:aws:s3:::s3f-denied"}]}`
+	if err := srv.s3.SetBucketPolicy("s3f-denied", deny); err != nil {
+		t.Fatal(err)
+	}
+	missingStatus, missing := s3fCall(t, ts, http.MethodPut, "/file-systems", `{"bucket":"arn:aws:s3:::s3f-gone","acceptBucketWarning":true,`+role+`}`)
+	deniedStatus, denied := s3fCall(t, ts, http.MethodPut, "/file-systems", `{"bucket":"arn:aws:s3:::s3f-denied","acceptBucketWarning":true,`+role+`}`)
+	if deniedStatus != http.StatusNotFound || deniedStatus != missingStatus || denied["errorCode"] != missing["errorCode"] ||
+		strings.ReplaceAll(denied["message"].(string), "s3f-denied", "B") != strings.ReplaceAll(missing["message"].(string), "s3f-gone", "B") {
+		t.Fatalf("denied bucket %d %v differs from missing bucket %d %v", deniedStatus, denied, missingStatus, missing)
+	}
+	// A Deny on writes under the prefix refuses it too.
+	if _, err := srv.s3.CreateBucket("s3f-readonly"); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.s3.SetBucketPolicy("s3f-readonly", `{"Statement":[{"Effect":"Deny","Principal":{"Service":"s3files.amazonaws.com"},"Action":"s3:PutObject","Resource":"arn:aws:s3:::s3f-readonly/*"}]}`); err != nil {
+		t.Fatal(err)
+	}
+	if status, out := s3fCall(t, ts, http.MethodPut, "/file-systems", `{"bucket":"arn:aws:s3:::s3f-readonly","prefix":"p/","acceptBucketWarning":true,`+role+`}`); status != http.StatusNotFound {
+		t.Fatalf("write-denied bucket: %d %v", status, out)
+	}
 	fs := s3fOK(t, ts, http.StatusCreated, http.MethodPut, "/file-systems", `{"bucket":"arn:aws:s3:::s3f-versioned","prefix":"data/","clientToken":"t1",`+role+`,"tags":[{"key":"Name","value":"shared"}]}`)
 	id := fs["fileSystemId"].(string)
 	if fs["name"] != "shared" || fs["status"] != "available" || fs["ownerId"] != s3fAccount {

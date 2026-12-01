@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"net/http"
 	"sort"
 	"strings"
 	"sync"
@@ -143,6 +144,43 @@ func (f *s3fFS) describe() map[string]any {
 
 // --- file systems ---
 
+const s3fPrincipal = "s3files.amazonaws.com"
+
+// s3fBucketActions are what a file system does with its bucket: list and
+// read its versioning on the bucket, read and write objects under the prefix.
+var s3fBucketActions = []struct{ action, onKey string }{
+	{"s3:ListBucket", ""}, {"s3:GetBucketVersioning", ""}, {"s3:GetObject", "prefix"}, {"s3:PutObject", "prefix"},
+}
+
+// s3fBucketAllowed reports whether the bucket exists and the caller, together
+// with the S3 Files service principal, may perform every action a file
+// system needs on it (a Deny for either refuses).
+func (s *Server) s3fBucketAllowed(r *http.Request, bucket, prefix string) bool {
+	if !s.s3.HasBucket(bucket) {
+		return false
+	}
+	caller := s.s3CallerOf(r)
+	for _, a := range s3fBucketActions {
+		key := ""
+		if a.onKey == "prefix" {
+			key = prefix
+		}
+		if !s.authorizeServiceS3As(caller, s3fPrincipal, bucket, key, a.action) {
+			return false
+		}
+	}
+	return true
+}
+
+// s3fBucketUnavailable is the one answer for a bucket that is missing or that
+// the caller may not use. ResourceNotFoundException is the model's error for
+// a missing referenced resource (CreateFileSystem defines no AccessDenied),
+// and answering a refused bucket the same way keeps callers from probing
+// which buckets exist.
+func s3fBucketUnavailable(bucket string) *slrErr {
+	return slrError(http.StatusNotFound, "ResourceNotFoundException", "bucket %s does not exist or S3 Files can't use it", bucket)
+}
+
 func (s *Server) s3fCreateFileSystem(c slrCall) (map[string]any, *slrErr) {
 	in := c.in
 	_, bucket, _ := strings.Cut(slrStr(in, "bucket"), ":::")
@@ -153,10 +191,14 @@ func (s *Server) s3fCreateFileSystem(c slrCall) (map[string]any, *slrErr) {
 	if err != nil {
 		return nil, err
 	}
-	// S3 is read with this store's lock released.
+	// S3 is read with this store's lock released, and only once the caller
+	// and the S3 Files service principal may use the bucket and prefix.
+	if !s.s3fBucketAllowed(c.r, bucket, slrStr(in, "prefix")) {
+		return nil, s3fBucketUnavailable(bucket)
+	}
 	versioning, verr := s.s3.GetBucketVersioning(bucket)
 	if verr != nil {
-		return nil, s3fNotFound("Bucket", bucket)
+		return nil, s3fBucketUnavailable(bucket)
 	}
 	if versioning != "Enabled" && !slrBool(in, "acceptBucketWarning") {
 		return nil, s3fInvalid("bucket %s does not have versioning enabled, so changes made through the file system can't be recovered; set acceptBucketWarning to create it anyway", bucket)
