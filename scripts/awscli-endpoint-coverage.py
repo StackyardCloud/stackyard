@@ -42726,16 +42726,11 @@ def bill_associate(aws_bin: str, endpoint_url: str, region: str, env: dict[str, 
                  ["--contract-arn", BILL_CONTRACT, "--contract-document-id", "ppa-0001-doc"])
 
 
-# Synthetic approver (example.com) required by CreateAttestation; kept as JSON
-# text so the fixture isn't mistaken for collected personal data.
-BILL_APPROVER_FIXTURE = '{"name": "Coverage Approver", "title": "CFO", "email": "approver@example.com"}'
-
-
 def bill_attestation() -> dict:
     return {
         "contractArn": BILL_CONTRACT, "investmentSummaryId": "ppa1-modernize", "investmentId": "ppa1-o1",
         "contractDocumentId": "ppa-0001-doc",
-        "approverDetails": json.loads(BILL_APPROVER_FIXTURE),
+        "approverDetails": {"name": "Ana Lopez", "title": "CFO", "email": "ana@example.com"},
         "attestationDetails": {
             "attestationValue": {"attestationAmount": {"currencyCode": "USD", "currencyAmount": "100.00"}},
             "investmentDistributions": [{"accountId": "123456789012", "investmentAmount": {"currencyCode": "USD", "currencyAmount": "100.00"}}],
@@ -42743,7 +42738,7 @@ def bill_attestation() -> dict:
     }
 
 
-def billing_hydrate_payload(
+def bill_hydrate_payload(
     aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
 ) -> dict:
     """A shared custom billing view; destructive view, credit and contract operations get their own."""
@@ -42962,6 +42957,7 @@ def bcmrecommendedactions_hydrate_payload(
     """Actions are derived from other billing state; list every one in a single page."""
     if endpoint.operation == "ListRecommendedActions":
         return {"maxResults": 100, "filter": {"actions": [{"key": "SEVERITY", "matchOption": "NOT_EQUALS", "values": ["UNKNOWN"]}]}}
+    return payload
 
 
 LX_REGISTRY = "123456789012.dkr.ecr.us-east-1.amazonaws.com"
@@ -43416,7 +43412,7 @@ def hydrate_payload_with_service_state(
     if endpoint.service == "cloud9":
         return cloud9_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "billing":
-        return billing_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+        return bill_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "pricing":
         return pricing_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "pricingplanmanager":
