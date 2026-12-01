@@ -184,6 +184,7 @@
         <a href="#applicationautoscaling">Application Auto Scaling</a>
         <a href="#aws-autoscaling">AWS Auto Scaling</a>
         <a href="#compute-optimizer">Compute Optimizer</a>
+        <a href="#computeoptimizerautomation">Compute Optimizer Automation</a>
         <a href="#ecr">ECR</a>
         <a href="#ecrpublic">ECR Public</a>
         <a href="#ecs">ECS</a>
@@ -328,6 +329,7 @@
         <a href="#recyclebin">Recycle Bin</a>
         <a href="#route53">Route 53</a>
         <a href="#networkmanager">Network Manager</a>
+        <a href="#interconnect">Interconnect</a>
         <a href="#route53profiles">Route 53 Profiles</a>
         <a href="#serverlessrepo">Serverless Application Repository</a>
         <a href="#route53domains">Route 53 Domains</a>
@@ -382,6 +384,7 @@
         <a href="#wickr">Wickr</a>
         <a href="#workmail">WorkMail</a>
         <a href="#workspaces">WorkSpaces</a>
+        <a href="#workspacesinstances">WorkSpaces Instances</a>
         <a href="#workspaces-appstream2">WorkSpaces Applications</a>
         <a href="#workspaces-core">WorkSpaces Core API Service</a>
         <a href="#workspaces-web">WorkSpaces Secure Browser</a>
@@ -7662,6 +7665,147 @@
         <ul>
         <li><code>organizations</code>: <code>docker compose -f examples/aws/organizations/docker-compose.yml up --build</code></li>
         <li><code>organizations</code>: <code>docker compose -f examples/aws/organizations/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="interconnect" class="service">
+
+        <div class="service-header">
+        <h2>AWS Interconnect</h2>
+        <p>SigV4 signed with service <code>interconnect</code>. Smithy RPC v2 CBOR (<code>POST /service/Interconnect/operation/{Op}</code>, <code>Smithy-Protocol: rpc-v2-cbor</code>, <code>application/cbor</code>) and JSON 1.0 (<code>X-Amz-Target: Interconnect.*</code>, which the AWS CLI uses) reach the same handlers. Four partner environments (Azure, Google Cloud, OCI with limited bandwidth, and the Lumen last-mile provider, which needs an email remote account) and two Direct Connect gateways as attach points (an existing connection can also be named by ARN). Connections move <code>requested</code> (last mile) &rarr; <code>pending</code> &rarr; <code>available</code>; a bandwidth change goes through <code>updating</code>, and DeleteConnection through <code>deleting</code> to <code>deleted</code> (readable for ten minutes). Bandwidths are checked against the environment, billing tiers follow the bandwidth, and activation keys have the form <code>ICX1:&lt;environmentId&gt;:&lt;bandwidth&gt;:&lt;nonce&gt;</code>: DescribeConnectionProposal reads one and AcceptConnectionProposal turns it into a connection once. Client tokens are idempotent; up to 50 connections and 50 tags each. All 13 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: interconnect</span>
+        <span class="meta-pill">API: RPC v2 CBOR / JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Interconnect API action catalog. See <code>internal/server/interconnect_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AcceptConnectionProposal</code></td></tr>
+        <tr><td><code>CreateConnection</code></td></tr>
+        <tr><td><code>DeleteConnection</code></td></tr>
+        <tr><td><code>DescribeConnectionProposal</code></td></tr>
+        <tr><td><code>GetConnection</code></td></tr>
+        <tr><td><code>GetEnvironment</code></td></tr>
+        <tr><td><code>ListAttachPoints</code></td></tr>
+        <tr><td><code>ListConnections</code></td></tr>
+        <tr><td><code>ListEnvironments</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateConnection</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>interconnect</code>: <code>docker compose -f examples/aws/interconnect/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="workspacesinstances" class="service">
+
+        <div class="service-header">
+        <h2>Amazon WorkSpaces Instances</h2>
+        <p>SigV4 signed with service <code>workspaces-instances</code>. Smithy RPC v2 CBOR (<code>POST /service/EUCMIFrontendAPIService/operation/{Op}</code>) and JSON 1.0 (<code>X-Amz-Target: EUCMIFrontendAPIService.*</code>, which the AWS CLI uses) reach the same handlers. CreateWorkspaceInstance launches the managed instance in the EC2 store (image, type, subnet, security groups and instance tag specifications are passed on) and reports ALLOCATING, then ALLOCATED; a launch EC2 refuses leaves ERROR_ALLOCATING with the EC2 error. DeleteWorkspaceInstance terminates the EC2 instance (DEALLOCATING &rarr; DEALLOCATED), and an instance terminated through EC2 shows as DEALLOCATED. Volumes are EC2 volumes: CreateVolume checks size, IOPS and throughput per volume type, Associate/DisassociateVolume attach to the workspace instance's EC2 instance, ModifyVolume allows one change per volume every six hours (VolumeModificationRateExceededException). Instance types list their supported billing mode / platform / tenancy combinations. Client tokens are idempotent; up to 20 live instances. All 14 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: workspaces-instances</span>
+        <span class="meta-pill">API: RPC v2 CBOR / JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon WorkSpaces Instances API action catalog. See <code>internal/server/workspacesinstances_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AssociateVolume</code></td></tr>
+        <tr><td><code>CreateVolume</code></td></tr>
+        <tr><td><code>CreateWorkspaceInstance</code></td></tr>
+        <tr><td><code>DeleteVolume</code></td></tr>
+        <tr><td><code>DeleteWorkspaceInstance</code></td></tr>
+        <tr><td><code>DisassociateVolume</code></td></tr>
+        <tr><td><code>GetWorkspaceInstance</code></td></tr>
+        <tr><td><code>ListInstanceTypes</code></td></tr>
+        <tr><td><code>ListRegions</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>ListWorkspaceInstances</code></td></tr>
+        <tr><td><code>ModifyVolume</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>workspaces-instances</code>: <code>docker compose -f examples/aws/workspaces-instances/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="computeoptimizerautomation" class="service">
+
+        <div class="service-header">
+        <h2>AWS Compute Optimizer Automation</h2>
+        <p>SigV4 signed with service <code>aco-automation</code>. Smithy RPC v2 CBOR (<code>POST /service/ComputeOptimizerAutomationService/operation/{Op}</code>) and JSON 1.0 (<code>X-Amz-Target: ComputeOptimizerAutomationService.*</code>, which the AWS CLI uses) reach the same handlers. Everything but the enrollment calls answers OptInRequiredException until UpdateEnrollmentConfiguration sets Active. Recommended actions are derived from the EC2 store's EBS volumes on every read: an unattached volume gets SnapshotAndDeleteUnattachedEbsVolume (savings: its storage less a snapshot's), a gp2 volume UpgradeEbsVolumeType to gp3; IDs are stable hashes. StartAutomationEvent applies the action in EC2 (snapshot and delete, or modify to gp3) and the event moves Ready &rarr; InProgress &rarr; Complete; RollbackAutomationEvent recreates the volume from its snapshot or restores the volume type (RollbackReady &rarr; RollbackInProgress &rarr; RollbackComplete). Automation rules carry criteria (string, numeric and tag comparisons, IfExists variants), cron/rate schedules and a revision every change (including tags) bumps; stale revisions are refused. Rule previews, action and event summaries, member accounts and organization enrollment configurations are kept per store. All 27 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: aco-automation</span>
+        <span class="meta-pill">API: RPC v2 CBOR / JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Compute Optimizer Automation API action catalog. See <code>internal/server/computeoptimizerautomation_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AssociateAccounts</code></td></tr>
+        <tr><td><code>CreateAutomationRule</code></td></tr>
+        <tr><td><code>DeleteAutomationRule</code></td></tr>
+        <tr><td><code>DeleteOrganizationEnrollmentConfiguration</code></td></tr>
+        <tr><td><code>DisassociateAccounts</code></td></tr>
+        <tr><td><code>GetAutomationEvent</code></td></tr>
+        <tr><td><code>GetAutomationRule</code></td></tr>
+        <tr><td><code>GetEnrollmentConfiguration</code></td></tr>
+        <tr><td><code>ListAccounts</code></td></tr>
+        <tr><td><code>ListAutomationEventSteps</code></td></tr>
+        <tr><td><code>ListAutomationEventSummaries</code></td></tr>
+        <tr><td><code>ListAutomationEvents</code></td></tr>
+        <tr><td><code>ListAutomationRulePreview</code></td></tr>
+        <tr><td><code>ListAutomationRulePreviewSummaries</code></td></tr>
+        <tr><td><code>ListAutomationRules</code></td></tr>
+        <tr><td><code>ListOrganizationEnrollmentConfigurations</code></td></tr>
+        <tr><td><code>ListOrganizationalUnits</code></td></tr>
+        <tr><td><code>ListRecommendedActionSummaries</code></td></tr>
+        <tr><td><code>ListRecommendedActions</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>PutOrganizationEnrollmentConfiguration</code></td></tr>
+        <tr><td><code>RollbackAutomationEvent</code></td></tr>
+        <tr><td><code>StartAutomationEvent</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateAutomationRule</code></td></tr>
+        <tr><td><code>UpdateEnrollmentConfiguration</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>compute-optimizer-automation</code>: <code>docker compose -f examples/aws/compute-optimizer-automation/docker-compose.yml up --build</code></li>
         </ul>
         </details>
         </section>

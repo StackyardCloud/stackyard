@@ -593,6 +593,15 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "codegurusecurity": {"cli": "codeguru-security", "ops_file": REPO_ROOT / "internal/server/codegurusecurity_ops.go"},
     "cloud9": {"cli": "cloud9", "ops_file": REPO_ROOT / "internal/server/cloud9_ops.go"},
     "invoicing": {"cli": "invoicing", "ops_file": REPO_ROOT / "internal/server/invoicing_ops.go"},
+    "interconnect": {"cli": "interconnect", "ops_file": REPO_ROOT / "internal/server/interconnect_ops.go"},
+    "workspacesinstances": {
+        "cli": "workspaces-instances",
+        "ops_file": REPO_ROOT / "internal/server/workspacesinstances_ops.go",
+    },
+    "computeoptimizerautomation": {
+        "cli": "compute-optimizer-automation",
+        "ops_file": REPO_ROOT / "internal/server/computeoptimizerautomation_ops.go",
+    },
     "cloudsearch": {"cli": "cloudsearch", "ops_file": REPO_ROOT / "internal/server/cloudsearch_ops.go"},
     "cloudsearchdomain": {"cli": "cloudsearchdomain", "ops_file": REPO_ROOT / "internal/server/cloudsearchdomain_ops.go"},
     "kendraranking": {"cli": "kendra-ranking", "ops_file": REPO_ROOT / "internal/server/kendraranking_ops.go"},
@@ -2438,6 +2447,12 @@ SERVICE_ALIASES = {
     "awscloud9": "cloud9",
     "invoicing": "invoicing",
     "awsinvoicing": "invoicing",
+    "interconnect": "interconnect",
+    "awsinterconnect": "interconnect",
+    "workspacesinstances": "workspacesinstances",
+    "workspaces-instances": "workspacesinstances",
+    "computeoptimizerautomation": "computeoptimizerautomation",
+    "compute-optimizer-automation": "computeoptimizerautomation",
     "awsbudgets": "budgets",
     "costoptimizationhub": "costoptimizationhub",
     "cost-optimization-hub": "costoptimizationhub",
@@ -3457,6 +3472,9 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "codegurusecurity": {},
     "cloud9": {},
     "invoicing": {},
+    "interconnect": {},
+    "workspacesinstances": {},
+    "computeoptimizerautomation": {},
     "costoptimizationhub": {},
     "bcmdataexports": {},
     "applicationcostprofiler": {},
@@ -42668,6 +42686,254 @@ def codegurusecurity_hydrate_payload(
     return payload
 
 
+ICX_GATEWAY = "5f1a6c2e-3b4d-4e8f-9a0b-1c2d3e4f5a6b"
+
+
+def icx_new_connection(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], wait: bool = False) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "interconnect", "create-connection", env, ["--cli-input-json", json.dumps({
+        "environmentId": "aws-gcp-us-east4", "bandwidth": "1Gbps", "attachPoint": {"directConnectGateway": ICX_GATEWAY},
+        "description": f"stackyard coverage {time.time_ns()}",
+    })])
+    conn_id = str(((data or {}).get("connection") or {}).get("id") or "") if isinstance(data, dict) else ""
+    for _ in range(20 if wait and conn_id else 0):
+        got = run_aws_json(aws_bin, endpoint_url, region, "interconnect", "get-connection", env, ["--identifier", conn_id])
+        if isinstance(got, dict) and (got.get("connection") or {}).get("state") == "available":
+            break
+        time.sleep(0.5)
+    return conn_id
+
+
+def interconnect_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared connection; updates and deletes get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("interconnect", {})
+    if not state.get("conn"):
+        state["conn"] = icx_new_connection(aws_bin, endpoint_url, region, env)
+    shared = str(state["conn"])
+    arn = f"arn:aws:interconnect:us-east-1:123456789012:connection/{shared}"
+    attach = {"directConnectGateway": ICX_GATEWAY}
+    if op == "CreateConnection":
+        return {"environmentId": "aws-gcp-us-east4", "bandwidth": "2Gbps", "attachPoint": attach,
+                "description": "stackyard coverage", "tags": {"team": "network"}, "clientToken": f"tok-{time.time_ns()}"}
+    if op == "AcceptConnectionProposal":
+        return {"activationKey": f"ICX1:aws-azure-eastus:1Gbps:{time.time_ns()}", "attachPoint": attach,
+                "description": "accepted proposal", "tags": {"team": "network"}}
+    if op == "DescribeConnectionProposal":
+        return {"activationKey": f"ICX1:aws-gcp-us-east4:5Gbps:{time.time_ns()}"}
+    if op == "GetConnection":
+        return {"identifier": shared}
+    if op == "UpdateConnection":
+        return {"identifier": icx_new_connection(aws_bin, endpoint_url, region, env, wait=True), "bandwidth": "2Gbps",
+                "description": "updated by stackyard coverage"}
+    if op == "DeleteConnection":
+        return {"identifier": icx_new_connection(aws_bin, endpoint_url, region, env)}
+    if op in {"GetEnvironment"}:
+        return {"id": "aws-gcp-us-east4"}
+    if op == "ListAttachPoints":
+        return {"environmentId": "aws-gcp-us-east4", "maxResults": 10}
+    if op == "ListConnections":
+        return {"environmentId": "aws-gcp-us-east4", "maxResults": 10}
+    if op == "ListEnvironments":
+        return {"provider": {"cloudServiceProvider": "google-cloud"}}
+    if op == "TagResource":
+        return {"arn": arn, "tags": {"env": "coverage"}}
+    if op == "UntagResource":
+        return {"arn": arn, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"arn": arn}
+    return payload
+
+
+def wsi_new_instance(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "workspaces-instances", "create-workspace-instance", env, ["--cli-input-json", json.dumps({
+        "ManagedInstance": {"ImageId": "ami-0abcdef1234567890", "InstanceType": "t3.medium"},
+    })])
+    inst = str((data or {}).get("WorkspaceInstanceId") or "") if isinstance(data, dict) else ""
+    for _ in range(20 if inst else 0):
+        got = run_aws_json(aws_bin, endpoint_url, region, "workspaces-instances", "get-workspace-instance", env,
+                           ["--workspace-instance-id", inst])
+        if isinstance(got, dict) and got.get("ProvisionState") == "ALLOCATED":
+            break
+        time.sleep(0.5)
+    return inst
+
+
+def wsi_new_volume(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "workspaces-instances", "create-volume", env, [
+        "--availability-zone", "us-east-1a", "--size-in-gb", "20", "--volume-type", "gp3",
+    ])
+    return str((data or {}).get("VolumeId") or "") if isinstance(data, dict) else ""
+
+
+def workspacesinstances_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared allocated instance; deletes and volume changes get their own resources."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("workspacesinstances", {})
+    if not state.get("inst"):
+        state["inst"] = wsi_new_instance(aws_bin, endpoint_url, region, env)
+    shared = str(state["inst"])
+    if op == "CreateWorkspaceInstance":
+        return {"ManagedInstance": {"ImageId": "ami-0abcdef1234567890", "InstanceType": "m5.large",
+                                    "TagSpecifications": [{"ResourceType": "instance", "Tags": [{"Key": "team", "Value": "euc"}]}]},
+                "BillingConfiguration": {"BillingMode": "MONTHLY"}, "Tags": [{"Key": "team", "Value": "euc"}],
+                "ClientToken": f"tok-{time.time_ns()}"}
+    if op == "DeleteWorkspaceInstance":
+        return {"WorkspaceInstanceId": wsi_new_instance(aws_bin, endpoint_url, region, env)}
+    if op in {"GetWorkspaceInstance", "ListTagsForResource"}:
+        return {"WorkspaceInstanceId": shared}
+    if op == "ListWorkspaceInstances":
+        return {"ProvisionStates": ["ALLOCATED", "ALLOCATING"], "MaxResults": 25}
+    if op == "ListInstanceTypes":
+        return {"InstanceConfigurationFilter": {"BillingMode": "HOURLY", "PlatformType": "Windows", "Tenancy": "SHARED"}}
+    if op == "ListRegions":
+        return {"MaxResults": 10}
+    if op == "TagResource":
+        return {"WorkspaceInstanceId": shared, "Tags": [{"Key": "env", "Value": "coverage"}]}
+    if op == "UntagResource":
+        return {"WorkspaceInstanceId": shared, "TagKeys": ["env"]}
+    if op == "CreateVolume":
+        return {"AvailabilityZone": "us-east-1a", "SizeInGB": 50, "VolumeType": "gp3", "Iops": 4000, "Throughput": 250,
+                "TagSpecifications": [{"ResourceType": "volume", "Tags": [{"Key": "team", "Value": "euc"}]}]}
+    if op == "AssociateVolume":
+        return {"WorkspaceInstanceId": shared, "VolumeId": wsi_new_volume(aws_bin, endpoint_url, region, env), "Device": "/dev/sdf"}
+    if op == "DisassociateVolume":
+        vol = wsi_new_volume(aws_bin, endpoint_url, region, env)
+        run_aws_json(aws_bin, endpoint_url, region, "workspaces-instances", "associate-volume", env, [
+            "--workspace-instance-id", shared, "--volume-id", vol, "--device", "/dev/sdg"])
+        return {"WorkspaceInstanceId": shared, "VolumeId": vol, "Device": "/dev/sdg", "DisassociateMode": "NO_FORCE"}
+    if op == "ModifyVolume":
+        return {"VolumeId": wsi_new_volume(aws_bin, endpoint_url, region, env), "SizeInGB": 40, "VolumeType": "gp3", "Iops": 3500}
+    if op == "DeleteVolume":
+        return {"VolumeId": wsi_new_volume(aws_bin, endpoint_url, region, env)}
+    return payload
+
+
+def coa_cli(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], operation: str, body: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, "compute-optimizer-automation", operation, env,
+                        ["--cli-input-json", json.dumps(body)])
+    return data if isinstance(data, dict) else {}
+
+
+def coa_new_action(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """An unattached gp2 volume in EC2, and its UpgradeEbsVolumeType action."""
+    vol = run_aws_json(aws_bin, endpoint_url, region, "ec2", "create-volume", env, [
+        "--availability-zone", "us-east-1a", "--size", "100", "--volume-type", "gp2"])
+    vol_id = str((vol or {}).get("VolumeId") or "") if isinstance(vol, dict) else ""
+    actions = coa_cli(aws_bin, endpoint_url, region, env, "list-recommended-actions", {"filters": [
+        {"name": "ResourceId", "values": [vol_id]}, {"name": "RecommendedActionType", "values": ["UpgradeEbsVolumeType"]}]})
+    found = actions.get("recommendedActions") or [{}]
+    return str(found[0].get("recommendedActionId") or "missing")
+
+
+def coa_new_event(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], wait: bool = False) -> str:
+    action = coa_new_action(aws_bin, endpoint_url, region, env)
+    event = str(coa_cli(aws_bin, endpoint_url, region, env, "start-automation-event", {"recommendedActionId": action}).get("eventId") or "")
+    for _ in range(20 if wait and event else 0):
+        got = coa_cli(aws_bin, endpoint_url, region, env, "get-automation-event", {"eventId": event})
+        if got.get("eventStatus") == "Complete":
+            break
+        time.sleep(0.5)
+    return event
+
+
+def coa_rule_body() -> dict:
+    return {"name": f"stackyard-rule-{time.time_ns()}", "description": "Upgrade gp2 volumes", "ruleType": "AccountRule",
+            "recommendedActionTypes": ["UpgradeEbsVolumeType"], "priority": "1", "status": "Active",
+            "criteria": {"ebsVolumeType": [{"comparison": "StringEquals", "values": ["gp2"]}],
+                         "ebsVolumeSizeInGib": [{"comparison": "NumericGreaterThanEquals", "values": [10]}]},
+            "schedule": {"scheduleExpression": "cron(0 3 ? * SUN *)", "scheduleExpressionTimezone": "UTC", "executionWindowInMinutes": 120},
+            "tags": [{"key": "team", "value": "finops"}]}
+
+
+def coa_rule(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], arn: str = "") -> tuple[str, int]:
+    """A rule's ARN and current revision (a new rule when arn is empty)."""
+    if not arn:
+        arn = str(coa_cli(aws_bin, endpoint_url, region, env, "create-automation-rule", coa_rule_body()).get("ruleArn") or "")
+    got = coa_cli(aws_bin, endpoint_url, region, env, "get-automation-rule", {"ruleArn": arn})
+    return arn, int(got.get("ruleRevision") or 1)
+
+
+def computeoptimizerautomation_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Enrolls the account once; shared rule and event, destructive ops get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("computeoptimizerautomation", {})
+    if not state.get("enrolled"):
+        coa_cli(aws_bin, endpoint_url, region, env, "update-enrollment-configuration", {"status": "Active"})
+        state["enrolled"] = True
+    if op == "UpdateEnrollmentConfiguration":
+        return {"status": "Active", "clientToken": f"tok-{time.time_ns()}"}
+    if op == "GetEnrollmentConfiguration":
+        return {}
+    if not state.get("rule"):
+        state["rule"] = coa_rule(aws_bin, endpoint_url, region, env)[0]
+    if not state.get("event"):
+        state["event"] = coa_new_event(aws_bin, endpoint_url, region, env)
+    rule, event = str(state["rule"]), str(state["event"])
+    member = f"{time.time_ns() % 10**12:012d}"
+    if op == "CreateAutomationRule":
+        return {**coa_rule_body(), "clientToken": f"tok-{time.time_ns()}"}
+    if op == "GetAutomationRule":
+        return {"ruleArn": rule}
+    if op == "UpdateAutomationRule":
+        arn, rev = coa_rule(aws_bin, endpoint_url, region, env)
+        return {"ruleArn": arn, "ruleRevision": rev, "status": "Inactive", "description": "paused by coverage"}
+    if op == "DeleteAutomationRule":
+        arn, rev = coa_rule(aws_bin, endpoint_url, region, env)
+        return {"ruleArn": arn, "ruleRevision": rev}
+    if op == "ListAutomationRules":
+        return {"filters": [{"name": "RuleType", "values": ["AccountRule"]}], "maxResults": 50}
+    if op == "TagResource":
+        arn, rev = coa_rule(aws_bin, endpoint_url, region, env, rule)
+        return {"resourceArn": arn, "ruleRevision": rev, "tags": [{"key": "env", "value": "coverage"}]}
+    if op == "UntagResource":
+        arn, rev = coa_rule(aws_bin, endpoint_url, region, env, rule)
+        return {"resourceArn": arn, "ruleRevision": rev, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": rule}
+    if op in {"ListAutomationRulePreview", "ListAutomationRulePreviewSummaries"}:
+        return {"ruleType": "AccountRule", "recommendedActionTypes": ["UpgradeEbsVolumeType", "SnapshotAndDeleteUnattachedEbsVolume"],
+                "criteria": {"ebsVolumeSizeInGib": [{"comparison": "NumericGreaterThan", "values": [1]}]}}
+    if op in {"ListRecommendedActions", "ListRecommendedActionSummaries"}:
+        return {"filters": [{"name": "ResourceType", "values": ["EbsVolume"]}]}
+    if op == "StartAutomationEvent":
+        return {"recommendedActionId": coa_new_action(aws_bin, endpoint_url, region, env), "clientToken": f"tok-{time.time_ns()}"}
+    if op == "RollbackAutomationEvent":
+        return {"eventId": coa_new_event(aws_bin, endpoint_url, region, env, wait=True)}
+    if op in {"GetAutomationEvent", "ListAutomationEventSteps"}:
+        return {"eventId": event}
+    if op == "ListAutomationEvents":
+        return {"filters": [{"name": "EventType", "values": ["UpgradeEbsVolumeType"]}], "maxResults": 50}
+    if op == "ListAutomationEventSummaries":
+        today = datetime.datetime.now(datetime.timezone.utc).date()
+        return {"startDateInclusive": (today - datetime.timedelta(days=1)).isoformat(),
+                "endDateExclusive": (today + datetime.timedelta(days=1)).isoformat()}
+    if op == "AssociateAccounts":
+        return {"accountIds": [member]}
+    if op == "DisassociateAccounts":
+        coa_cli(aws_bin, endpoint_url, region, env, "associate-accounts", {"accountIds": [member]})
+        return {"accountIds": [member]}
+    if op == "ListAccounts":
+        return {"maxResults": 100}
+    if op == "PutOrganizationEnrollmentConfiguration":
+        return {"target": {"organizationalUnitId": "ou-ab12-cdefgh34"}, "organizationRuleMode": "AnyAllowed"}
+    if op == "DeleteOrganizationEnrollmentConfiguration":
+        target = {"organizationalUnitId": f"ou-ab12-{time.time_ns() % 10**10:010d}"}
+        coa_cli(aws_bin, endpoint_url, region, env, "put-organization-enrollment-configuration",
+                {"target": target, "organizationRuleMode": "NoneAllowed"})
+        return {"target": target, "configurationTypes": ["OrganizationRuleMode"]}
+    if op == "ListOrganizationEnrollmentConfigurations":
+        return {"targetType": "OrganizationalUnit"}
+    if op == "ListOrganizationalUnits":
+        return {"organizationalUnitIds": ["ou-ab12-cdefgh34"]}
+    return payload
+
+
 def hydrate_payload_with_service_state(
     aws_bin: str,
     endpoint: Endpoint,
@@ -42770,6 +43036,12 @@ def hydrate_payload_with_service_state(
         return codegurusecurity_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "cloud9":
         return cloud9_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "interconnect":
+        return interconnect_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "workspacesinstances":
+        return workspacesinstances_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "computeoptimizerautomation":
+        return computeoptimizerautomation_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "invoicing":
         return invoicing_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "budgets":

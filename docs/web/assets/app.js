@@ -454,6 +454,30 @@ const SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/directconnect/docker-compose.yml"
   },
   {
+    id: "interconnect",
+    name: "Interconnect",
+    category: "integration",
+    summary: "Emulate Interconnect connections between Direct Connect gateways and partner cloud or last-mile environments, with pending/updating/deleting transitions, activation-key proposals and tags, over rpc-v2-cbor or JSON 1.0.",
+    docsHref: "../../../index.html#interconnect",
+    exampleHref: "../../../../examples/aws/interconnect/docker-compose.yml"
+  },
+  {
+    id: "workspacesinstances",
+    name: "WorkSpaces Instances",
+    category: "compute",
+    summary: "Emulate WorkSpaces Instances as managed instances in the EC2 store, with ALLOCATING/ALLOCATED/DEALLOCATED provision states, EC2 volumes attached through the instance, instance types and regions, over rpc-v2-cbor or JSON 1.0.",
+    docsHref: "../../../index.html#workspacesinstances",
+    exampleHref: "../../../../examples/aws/workspaces-instances/docker-compose.yml"
+  },
+  {
+    id: "computeoptimizerautomation",
+    name: "Compute Optimizer Automation",
+    category: "compute",
+    summary: "Emulate Compute Optimizer Automation with recommended actions derived from EC2 volumes, automation events that apply and roll them back in EC2, revisioned automation rules with criteria previews, and organization enrollment, over rpc-v2-cbor or JSON 1.0.",
+    docsHref: "../../../index.html#computeoptimizerautomation",
+    exampleHref: "../../../../examples/aws/compute-optimizer-automation/docker-compose.yml"
+  },
+  {
     id: "networkmanager",
     name: "Network Manager (Cloud WAN)",
     category: "integration",
