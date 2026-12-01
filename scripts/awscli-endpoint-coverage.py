@@ -596,6 +596,11 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "lambdamicrovms": {"cli": "lambda-microvms", "ops_file": REPO_ROOT / "internal/server/lambdamicrovms_ops.go"},
     "cloud9": {"cli": "cloud9", "ops_file": REPO_ROOT / "internal/server/cloud9_ops.go"},
     "invoicing": {"cli": "invoicing", "ops_file": REPO_ROOT / "internal/server/invoicing_ops.go"},
+    "billing": {"cli": "billing", "ops_file": REPO_ROOT / "internal/server/billing_ops.go"},
+    "pricing": {"cli": "pricing", "ops_file": REPO_ROOT / "internal/server/pricing_ops.go"},
+    "pricingplanmanager": {"cli": "pricing-plan-manager", "ops_file": REPO_ROOT / "internal/server/pricingplanmanager_ops.go"},
+    "costandusagereportservice": {"cli": "cur", "ops_file": REPO_ROOT / "internal/server/costandusagereportservice_ops.go"},
+    "bcmrecommendedactions": {"cli": "bcm-recommended-actions", "ops_file": REPO_ROOT / "internal/server/bcmrecommendedactions_ops.go"},
     "cloudsearch": {"cli": "cloudsearch", "ops_file": REPO_ROOT / "internal/server/cloudsearch_ops.go"},
     "cloudsearchdomain": {"cli": "cloudsearchdomain", "ops_file": REPO_ROOT / "internal/server/cloudsearchdomain_ops.go"},
     "kendraranking": {"cli": "kendra-ranking", "ops_file": REPO_ROOT / "internal/server/kendraranking_ops.go"},
@@ -2447,6 +2452,17 @@ SERVICE_ALIASES = {
     "awscloud9": "cloud9",
     "invoicing": "invoicing",
     "awsinvoicing": "invoicing",
+    "billing": "billing",
+    "awsbilling": "billing",
+    "pricing": "pricing",
+    "awspricing": "pricing",
+    "pricelist": "pricing",
+    "pricingplanmanager": "pricingplanmanager",
+    "pricing-plan-manager": "pricingplanmanager",
+    "costandusagereportservice": "costandusagereportservice",
+    "cur": "costandusagereportservice",
+    "bcmrecommendedactions": "bcmrecommendedactions",
+    "bcm-recommended-actions": "bcmrecommendedactions",
     "awsbudgets": "budgets",
     "costoptimizationhub": "costoptimizationhub",
     "cost-optimization-hub": "costoptimizationhub",
@@ -3469,6 +3485,8 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "lambdamicrovms": {},
     "cloud9": {},
     "invoicing": {},
+    "billing": {},
+    "costandusagereportservice": {},
     "costoptimizationhub": {},
     "bcmdataexports": {},
     "applicationcostprofiler": {},
@@ -42680,6 +42698,268 @@ def codegurusecurity_hydrate_payload(
     return payload
 
 
+BILL_PRIMARY_VIEW = "arn:aws:billing::123456789012:billingview/primary"
+BILL_CONTRACT = "arn:aws:billing::123456789012:contract/ppa-0001"
+
+
+def bill_new_view(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], sources: list[str] | None = None) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "billing", "create-billing-view", env, ["--cli-input-json", json.dumps({
+        "name": f"stackyard-view-{time.time_ns()}", "sourceViews": sources or [BILL_PRIMARY_VIEW],
+    })])
+    return str((data or {}).get("arn") or "") if isinstance(data, dict) else ""
+
+
+def bill_new_credit(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> tuple[str, str]:
+    """Redeem a fresh promo code and return the new credit's ID and remaining amount."""
+    code = f"SY-{time.time_ns()}"
+    run_aws_json(aws_bin, endpoint_url, region, "billing", "redeem-credits", env, ["--promo-code", code])
+    data = run_aws_json(aws_bin, endpoint_url, region, "billing", "get-credits", env,
+                        ["--account-id", "123456789012", "--start-date", "2020-01-01T00:00:00Z"])
+    for credit in (data or {}).get("credits") or [] if isinstance(data, dict) else []:
+        if credit.get("description") == f"Promo code {code}":
+            return str(credit.get("creditId") or ""), str((credit.get("remainingAmount") or {}).get("currencyAmount") or "0.00")
+    return "", "0.00"
+
+
+def bill_associate(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> None:
+    run_aws_json(aws_bin, endpoint_url, region, "billing", "associate-contract", env,
+                 ["--contract-arn", BILL_CONTRACT, "--contract-document-id", "ppa-0001-doc"])
+
+
+def bill_attestation() -> dict:
+    return {
+        "contractArn": BILL_CONTRACT, "investmentSummaryId": "ppa1-modernize", "investmentId": "ppa1-o1",
+        "contractDocumentId": "ppa-0001-doc",
+        "approverDetails": {"name": "Ana Lopez", "title": "CFO", "email": "ana@example.com"},
+        "attestationDetails": {
+            "attestationValue": {"attestationAmount": {"currencyCode": "USD", "currencyAmount": "100.00"}},
+            "investmentDistributions": [{"accountId": "123456789012", "investmentAmount": {"currencyCode": "USD", "currencyAmount": "100.00"}}],
+        },
+    }
+
+
+def bill_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared custom billing view; destructive view, credit and contract operations get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("billing", {})
+    if not state.get("view"):
+        state["view"] = bill_new_view(aws_bin, endpoint_url, region, env)
+    view = str(state["view"])
+    last_month = (datetime.date.today().replace(day=1) - datetime.timedelta(days=1)).strftime("%Y-%m")
+    if op == "CreateBillingView":
+        return {"name": f"stackyard-view-{time.time_ns()}", "description": "Stackyard coverage", "sourceViews": [BILL_PRIMARY_VIEW],
+                "dataFilterExpression": {"dimensions": {"key": "LINKED_ACCOUNT", "values": ["123456789012"]}},
+                "resourceTags": [{"key": "team", "value": "finance"}]}
+    if op in {"GetBillingView", "ListSourceViewsForBillingView", "ListBillingViewSegments"}:
+        return {"arn": view}
+    if op == "UpdateBillingView":
+        return {"arn": view, "description": f"updated {time.time_ns()}"}
+    if op == "DeleteBillingView":
+        return {"arn": bill_new_view(aws_bin, endpoint_url, region, env)}
+    if op == "AssociateSourceViews":
+        return {"arn": bill_new_view(aws_bin, endpoint_url, region, env), "sourceViews": [view]}
+    if op == "DisassociateSourceViews":
+        return {"arn": bill_new_view(aws_bin, endpoint_url, region, env, [BILL_PRIMARY_VIEW, view]), "sourceViews": [view]}
+    if op == "ListBillingViews":
+        return {"maxResults": 100}
+    if op == "GetResourcePolicy":
+        return {"resourceArn": view}
+    if op == "TagResource":
+        return {"resourceArn": view, "resourceTags": [{"key": "env", "value": "coverage"}]}
+    if op == "UntagResource":
+        return {"resourceArn": view, "resourceTagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": view}
+    if op == "GetBillingPreferences":
+        return {"features": ["RI_SHARING"]}
+    if op == "UpdateBillingPreferences":
+        return {"feature": "RI_SHARING", "billingPreferencesPerKey": [{"key": "123456789012", "value": "ENABLED"}]}
+    if op == "GetCredits":
+        return {"accountId": "123456789012", "startDate": "2020-01-01T00:00:00Z"}
+    if op == "GetCreditAllocationHistory":
+        return {"accountId": "123456789012", "startDate": "2020-01-01T00:00:00Z", "endDate": "2099-01-01T00:00:00Z"}
+    if op == "RedeemCredits":
+        return {"promoCode": f"SY-{time.time_ns()}"}
+    if op == "SplitCredit":
+        credit, amount = bill_new_credit(aws_bin, endpoint_url, region, env)
+        cents = int(amount.replace(".", ""))
+        half = cents // 2
+        return {"creditId": credit, "portions": [
+            {"amount": f"{half // 100}.{half % 100:02d}", "description": "team-a"},
+            {"amount": f"{(cents - half) // 100}.{(cents - half) % 100:02d}", "description": "team-b"},
+        ]}
+    if op == "TransferCredit":
+        credit, _ = bill_new_credit(aws_bin, endpoint_url, region, env)
+        return {"creditId": credit, "destinationAccountId": "210987654321"}
+    if op == "AssociateContract":
+        return {"contractArn": BILL_CONTRACT, "contractDocumentId": "ppa-0001-doc"}
+    if op == "DisassociateContract":
+        bill_associate(aws_bin, endpoint_url, region, env)
+        return {"contractArn": BILL_CONTRACT}
+    if op in {"GetContractInformation", "ListContractualInvestmentSummaries", "ListContractualInvestmentAttestations"}:
+        return {"contractArn": BILL_CONTRACT}
+    if op == "ListContracts":
+        return {"maxResults": 10}
+    if op == "ListContractualInvestments":
+        return {"contractArn": BILL_CONTRACT, "investmentSummaryId": "ppa1-modernize"}
+    if op == "CreateContractualInvestmentAttestation":
+        bill_associate(aws_bin, endpoint_url, region, env)
+        return bill_attestation()
+    if op == "CancelContractualInvestmentAttestation":
+        bill_associate(aws_bin, endpoint_url, region, env)
+        data = run_aws_json(aws_bin, endpoint_url, region, "billing", "create-contractual-investment-attestation", env,
+                            ["--cli-input-json", json.dumps(bill_attestation())])
+        attestation = str((data or {}).get("attestationId") or "") if isinstance(data, dict) else ""
+        return {"contractArn": BILL_CONTRACT, "attestationId": attestation, "reason": "Stackyard coverage"}
+    if op in {"GetEnterpriseSupportChargeSummary", "GetEnterpriseSupportContractDetails",
+              "ListEnterpriseSupportLinkedAccountCharges", "ListBusinessSupportAccountCharges"}:
+        return {"billingMonth": last_month}
+    if op == "ListBusinessSupportSubscriptionHistory":
+        return {"accountId": "123456789012"}
+    return payload
+
+
+PRC_EC2_LIST = "arn:aws:pricing:::price-list/aws/AmazonEC2/USD/20260101000000/us-east-1"
+
+
+def pricing_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """The built-in catalog is fixed; every operation reads EC2 prices."""
+    op = endpoint.operation
+    if op == "DescribeServices":
+        return {"ServiceCode": "AmazonEC2", "FormatVersion": "aws_v1", "MaxResults": 10}
+    if op == "GetAttributeValues":
+        return {"ServiceCode": "AmazonEC2", "AttributeName": "instanceType", "MaxResults": 10}
+    if op == "GetProducts":
+        return {"ServiceCode": "AmazonEC2", "FormatVersion": "aws_v1", "MaxResults": 10,
+                "Filters": [{"Type": "TERM_MATCH", "Field": "instanceType", "Value": "t3.micro"}]}
+    if op == "ListPriceLists":
+        return {"ServiceCode": "AmazonEC2", "EffectiveDate": int(time.time()), "CurrencyCode": "USD", "RegionCode": "us-east-1"}
+    if op == "GetPriceListFileUrl":
+        return {"PriceListArn": PRC_EC2_LIST, "FileFormat": "json"}
+    return payload
+
+
+def ppm_distribution(index: int = 0) -> str:
+    """A distribution ARN no other subscription holds (index keeps ARNs made in one call apart)."""
+    return f"arn:aws:cloudfront::123456789012:distribution/E{time.time_ns()}X{index}"
+
+
+def ppm_new(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], tier: str = "FREE",
+            approval: str = "IMMEDIATE", resources: int = 1) -> tuple[str, str]:
+    data = run_aws_json(aws_bin, endpoint_url, region, "pricing-plan-manager", "create-subscription", env, ["--cli-input-json", json.dumps({
+        "planFamily": "CloudFront", "planTier": tier, "approvalMode": approval, "resourceArns": [ppm_distribution(i) for i in range(resources)],
+    })])
+    if not isinstance(data, dict):
+        return "", ""
+    return str((data.get("subscription") or {}).get("arn") or ""), str(data.get("eTag") or "")
+
+
+def ppm_active(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> tuple[str, str]:
+    """A Free subscription waited on until its sync finishes."""
+    arn, etag = ppm_new(aws_bin, endpoint_url, region, env)
+    for _ in range(20):
+        data = run_aws_json(aws_bin, endpoint_url, region, "pricing-plan-manager", "get-subscription", env, ["--arn", arn])
+        if isinstance(data, dict) and (data.get("subscription") or {}).get("status") == "ACTIVE":
+            return arn, str(data.get("eTag") or etag)
+        time.sleep(0.25)
+    return arn, etag
+
+
+def pricingplanmanager_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Each subscription change gets a subscription of its own, addressed with its current ETag."""
+    op = endpoint.operation
+    if op == "CreateSubscription":
+        return {"planFamily": "CloudFront", "planTier": "PRO", "approvalMode": "IMMEDIATE", "resourceArns": [ppm_distribution()],
+                "clientToken": f"stackyard-{time.time_ns()}"}
+    if op == "GetSubscription":
+        return {"arn": ppm_new(aws_bin, endpoint_url, region, env)[0]}
+    if op == "ListSubscriptions":
+        return {}
+    if op == "ApprovePaidSubscription":
+        arn, etag = ppm_new(aws_bin, endpoint_url, region, env, "PRO", "MANUAL")
+        return {"arn": arn, "ifMatch": etag}
+    if op == "UpdateSubscription":
+        arn, etag = ppm_active(aws_bin, endpoint_url, region, env)
+        return {"arn": arn, "ifMatch": etag, "planTier": "BUSINESS"}
+    if op == "CancelSubscription":
+        arn, etag = ppm_new(aws_bin, endpoint_url, region, env)
+        return {"arn": arn, "ifMatch": etag}
+    if op == "CancelSubscriptionChange":
+        arn, etag = ppm_new(aws_bin, endpoint_url, region, env)
+        data = run_aws_json(aws_bin, endpoint_url, region, "pricing-plan-manager", "cancel-subscription", env,
+                            ["--arn", arn, "--if-match", etag])
+        return {"arn": arn, "ifMatch": str((data or {}).get("eTag") or "") if isinstance(data, dict) else ""}
+    if op == "AssociateResourcesToSubscription":
+        arn, etag = ppm_new(aws_bin, endpoint_url, region, env)
+        return {"arn": arn, "ifMatch": etag, "resourceArns": [ppm_distribution()]}
+    if op == "DisassociateResourcesFromSubscription":
+        arn, etag = ppm_new(aws_bin, endpoint_url, region, env, resources=2)
+        data = run_aws_json(aws_bin, endpoint_url, region, "pricing-plan-manager", "get-subscription", env, ["--arn", arn])
+        resources = ((data or {}).get("subscription") or {}).get("resourceArns") or [] if isinstance(data, dict) else []
+        return {"arn": arn, "ifMatch": etag, "resourceArns": resources[:1]}
+    return payload
+
+
+def cur_definition(name: str, bucket: str, time_unit: str = "DAILY") -> dict:
+    return {
+        "ReportName": name, "TimeUnit": time_unit, "Format": "textORcsv", "Compression": "GZIP",
+        "AdditionalSchemaElements": ["RESOURCES"], "S3Bucket": bucket, "S3Prefix": "cur", "S3Region": "us-east-1",
+        "AdditionalArtifacts": ["REDSHIFT"], "RefreshClosedReports": True, "ReportVersioning": "CREATE_NEW_REPORT",
+    }
+
+
+def cur_new_report(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], bucket: str) -> str:
+    name = f"stackyard-cur-{time.time_ns()}"
+    run_aws_json(aws_bin, endpoint_url, region, "cur", "put-report-definition", env,
+                 ["--cli-input-json", json.dumps({"ReportDefinition": cur_definition(name, bucket)})])
+    return name
+
+
+def costandusagereportservice_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A bucket in Stackyard S3 and a shared report; Put and Delete get reports of their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("costandusagereportservice", {})
+    if not state.get("bucket"):
+        bucket = f"stackyard-cur-{time.time_ns()}"
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", bucket])
+        state["bucket"] = bucket
+        state["report"] = cur_new_report(aws_bin, endpoint_url, region, env, bucket)
+    bucket, report = str(state["bucket"]), str(state["report"])
+    if op == "PutReportDefinition":
+        return {"ReportDefinition": cur_definition(f"stackyard-cur-{time.time_ns()}", bucket),
+                "Tags": [{"Key": "team", "Value": "finance"}]}
+    if op == "ModifyReportDefinition":
+        return {"ReportName": report, "ReportDefinition": cur_definition(report, bucket, "HOURLY")}
+    if op == "DeleteReportDefinition":
+        return {"ReportName": cur_new_report(aws_bin, endpoint_url, region, env, bucket)}
+    if op == "DescribeReportDefinitions":
+        return {"MaxResults": 5}
+    if op == "TagResource":
+        return {"ReportName": report, "Tags": [{"Key": "env", "Value": "coverage"}]}
+    if op == "UntagResource":
+        return {"ReportName": report, "TagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"ReportName": report}
+    return payload
+
+
+def bcmrecommendedactions_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Actions are derived from other billing state; list every one in a single page."""
+    if endpoint.operation == "ListRecommendedActions":
+        return {"maxResults": 100, "filter": {"actions": [{"key": "SEVERITY", "matchOption": "NOT_EQUALS", "values": ["UNKNOWN"]}]}}
+    return payload
+
+
 LX_REGISTRY = "123456789012.dkr.ecr.us-east-1.amazonaws.com"
 LX_ROLE = "arn:aws:iam::123456789012:role/stackyard-lambda"
 LX_MANAGED_IMAGE = "arn:aws:lambda:us-east-1:aws:microvm-image:amazonlinux-2023"
@@ -43131,6 +43411,16 @@ def hydrate_payload_with_service_state(
         return lambdamicrovms_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "cloud9":
         return cloud9_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "billing":
+        return bill_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "pricing":
+        return pricing_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "pricingplanmanager":
+        return pricingplanmanager_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "costandusagereportservice":
+        return costandusagereportservice_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "bcmrecommendedactions":
+        return bcmrecommendedactions_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "invoicing":
         return invoicing_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "budgets":

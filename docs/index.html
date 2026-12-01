@@ -339,6 +339,11 @@
         <a href="#budgets">Budgets</a>
         <a href="#costoptimizationhub">Cost Optimization Hub</a>
         <a href="#invoicing">Invoicing</a>
+        <a href="#billing">Billing</a>
+        <a href="#pricing">Price List</a>
+        <a href="#pricingplanmanager">Pricing Plan Manager</a>
+        <a href="#costandusagereportservice">Cost and Usage Reports</a>
+        <a href="#bcmrecommendedactions">Recommended Actions</a>
         <a href="#bcmdataexports">Data Exports</a>
         <a href="#applicationcostprofiler">Application Cost Profiler</a>
         <a href="#bcmdashboards">Billing and Cost Management Dashboards</a>
@@ -27545,6 +27550,202 @@
         <summary>Examples</summary>
         <ul>
         <li><code>invoicing</code>: <code>docker compose -f examples/aws/invoicing/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="billing" class="service">
+
+        <div class="service-header">
+        <h2>AWS Billing</h2>
+        <p>SigV4 signed with service <code>billing</code>. JSON 1.0 API with <code>X-Amz-Target: AWSBilling.*</code>; only requests signed for billing (or unsigned to a <code>billing.*</code> host) are claimed, ahead of the generic cost-management router. The PRIMARY view always exists; CUSTOM views take 1 to 10 source views and an optional data filter (LINKED_ACCOUNT values must be account IDs), report CREATING or UPDATING for a second after a change and then HEALTHY. Cycles are refused; a view with derived views needs <code>force</code> to delete, and its derived views turn UNHEALTHY (SOURCE_VIEW_NOT_FOUND) and can't be used as sources (BillingViewHealthStatusException). Credits draw down 5% of their initial amount at the close of each month they are active (the open month is an estimate), which drives remaining amounts, allocation history and exhaust dates; promo codes redeem once into a credit whose amount derives from the code, SplitCredit portions must add up to the remaining amount, TransferCredit moves it to another organization account, both with dry runs and client tokens. Billing preferences default to sharing enabled; RI and credit sharing changes are kept as *_HISTORY entries, and disabling credit sharing shows on the account's credits. Two private pricing addenda can be associated with their contract documents; outcome attestations need an associated contract, stay within the summary's ceiling and go PENDING_CANCELLATION then CANCELLED when cancelled; ppa-0002 blocks self-service attestation. Enterprise and Business support charges are derived from each organization account's deterministic monthly spend with the published tier percentages and minimums. All 34 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: billing</span>
+        <span class="meta-pill">API: JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Billing API action catalog. See <code>internal/server/billing_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AssociateContract</code></td></tr>
+        <tr><td><code>AssociateSourceViews</code></td></tr>
+        <tr><td><code>CancelContractualInvestmentAttestation</code></td></tr>
+        <tr><td><code>CreateBillingView</code></td></tr>
+        <tr><td><code>CreateContractualInvestmentAttestation</code></td></tr>
+        <tr><td><code>DeleteBillingView</code></td></tr>
+        <tr><td><code>DisassociateContract</code></td></tr>
+        <tr><td><code>DisassociateSourceViews</code></td></tr>
+        <tr><td><code>GetBillingPreferences</code></td></tr>
+        <tr><td><code>GetBillingView</code></td></tr>
+        <tr><td><code>GetContractInformation</code></td></tr>
+        <tr><td><code>GetCreditAllocationHistory</code></td></tr>
+        <tr><td><code>GetCredits</code></td></tr>
+        <tr><td><code>GetEnterpriseSupportChargeSummary</code></td></tr>
+        <tr><td><code>GetEnterpriseSupportContractDetails</code></td></tr>
+        <tr><td><code>GetResourcePolicy</code></td></tr>
+        <tr><td><code>ListBillingViewSegments</code></td></tr>
+        <tr><td><code>ListBillingViews</code></td></tr>
+        <tr><td><code>ListBusinessSupportAccountCharges</code></td></tr>
+        <tr><td><code>ListBusinessSupportSubscriptionHistory</code></td></tr>
+        <tr><td><code>ListContracts</code></td></tr>
+        <tr><td><code>ListContractualInvestmentAttestations</code></td></tr>
+        <tr><td><code>ListContractualInvestmentSummaries</code></td></tr>
+        <tr><td><code>ListContractualInvestments</code></td></tr>
+        <tr><td><code>ListEnterpriseSupportLinkedAccountCharges</code></td></tr>
+        <tr><td><code>ListSourceViewsForBillingView</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>RedeemCredits</code></td></tr>
+        <tr><td><code>SplitCredit</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>TransferCredit</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateBillingPreferences</code></td></tr>
+        <tr><td><code>UpdateBillingView</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>billing</code>: <code>docker compose -f examples/aws/billing/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="pricing" class="service">
+
+        <div class="service-header">
+        <h2>AWS Price List Service</h2>
+        <p>SigV4 signed with service <code>pricing</code>. JSON 1.1 API with <code>X-Amz-Target: AWSPriceListService.*</code>, claimed ahead of the generic cost-management router. A built-in catalog (EC2 instance types for Linux and Windows, three S3 storage classes and Lambda duration and requests in us-east-1, us-west-2 and eu-west-1, published 2026-01-01) backs DescribeServices, GetAttributeValues and GetProducts (TERM_MATCH, EQUALS, CONTAINS, ANY_OF and NONE_OF filters on attributes, <code>ServiceCode</code>, <code>sku</code> and <code>productFamily</code>). SKUs and prices are deterministic. ListPriceLists lists one USD price list per Region for effective dates on or after publication; GetPriceListFileUrl returns a URL on Stackyard (<code>/_stackyard/pricing/price-lists/</code>) that serves the list as <code>application/json</code> or <code>text/csv</code>. All 5 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: pricing</span>
+        <span class="meta-pill">API: JSON 1.1</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Price List Service API action catalog. See <code>internal/server/pricing_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>DescribeServices</code></td></tr>
+        <tr><td><code>GetAttributeValues</code></td></tr>
+        <tr><td><code>GetPriceListFileUrl</code></td></tr>
+        <tr><td><code>GetProducts</code></td></tr>
+        <tr><td><code>ListPriceLists</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>pricing</code>: <code>docker compose -f examples/aws/pricing/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="pricingplanmanager" class="service">
+
+        <div class="service-header">
+        <h2>AWS Pricing Plan Manager</h2>
+        <p>SigV4 signed with service <code>pricingplanmanager</code>. REST JSON API (<code>POST /v1/&lt;Operation&gt;</code>); only requests signed for pricingplanmanager are claimed. Subscriptions are for the <code>CloudFront</code> plan family (FREE, PRO, BUSINESS, PREMIUM) over 1 to 10 CloudFront distribution ARNs, each distribution in one subscription. Every change needs <code>If-Match</code> equal to the subscription's current <code>ETag</code> (ConflictException otherwise). Paid plans created with MANUAL approval wait in PENDING_APPROVAL until ApprovePaidSubscription; new, approved and upgraded subscriptions are SYNC_IN_PROGRESS for a second, then ACTIVE. Downgrades and cancellations are scheduled for the first of next month and applied when that date passes (a cancelled subscription is then gone); CancelSubscriptionChange withdraws them. All 9 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: pricingplanmanager</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Pricing Plan Manager API action catalog. See <code>internal/server/pricingplanmanager_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>ApprovePaidSubscription</code></td></tr>
+        <tr><td><code>AssociateResourcesToSubscription</code></td></tr>
+        <tr><td><code>CancelSubscription</code></td></tr>
+        <tr><td><code>CancelSubscriptionChange</code></td></tr>
+        <tr><td><code>CreateSubscription</code></td></tr>
+        <tr><td><code>DisassociateResourcesFromSubscription</code></td></tr>
+        <tr><td><code>GetSubscription</code></td></tr>
+        <tr><td><code>ListSubscriptions</code></td></tr>
+        <tr><td><code>UpdateSubscription</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>pricingplanmanager</code>: <code>docker compose -f examples/aws/pricing-plan-manager/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="costandusagereportservice" class="service">
+
+        <div class="service-header">
+        <h2>AWS Cost and Usage Report Service</h2>
+        <p>SigV4 signed with service <code>cur</code>. JSON 1.1 API with <code>X-Amz-Target: AWSOrigamiServiceGatewayService.*</code>, claimed ahead of the generic cost-management router. Report definitions must name an existing Stackyard S3 bucket and, if set, an existing billing view; Parquet goes with Parquet compression, ATHENA needs Parquet with OVERWRITE_REPORT and no other artifact, REDSHIFT and QUICKSIGHT need textORcsv. Names are unique (DuplicateReportNameException), at most 50 reports (ReportLimitReachedException), and a report can't be renamed. DescribeReportDefinitions reports SUCCESS while the bucket exists and ERROR_NO_BUCKET once it is gone. All 7 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: cur</span>
+        <span class="meta-pill">API: JSON 1.1</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Cost and Usage Report Service API action catalog. See <code>internal/server/costandusagereportservice_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>DeleteReportDefinition</code></td></tr>
+        <tr><td><code>DescribeReportDefinitions</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>ModifyReportDefinition</code></td></tr>
+        <tr><td><code>PutReportDefinition</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>costandusagereportservice</code>: <code>docker compose -f examples/aws/cur/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="bcmrecommendedactions" class="service">
+
+        <div class="service-header">
+        <h2>AWS Billing and Cost Management Recommended Actions</h2>
+        <p>SigV4 signed with service <code>bcm-recommended-actions</code>. JSON 1.0 API with <code>X-Amz-Target: AWSBillingAndCostManagementRecommendedActions.*</code>. Actions are derived on every call: CREATE_BUDGET while the account has no budget, REVIEW_BUDGETS_EXCEEDED for each budget whose actual spend is over its limit, ENABLE_COST_OPTIMIZATION_HUB until the account opts in (then REVIEW_SAVINGS_OPPORTUNITY_RECOMMENDATIONS), ADD_ALTERNATE_BILLING_CONTACT until a billing alternate contact is set, and the Free Tier days and credits remaining while on the free plan. FEATURE, SEVERITY and TYPE filters with EQUALS or NOT_EQUALS. Its one operation is implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: bcm-recommended-actions</span>
+        <span class="meta-pill">API: JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Billing and Cost Management Recommended Actions API action catalog. See <code>internal/server/bcmrecommendedactions_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>ListRecommendedActions</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>bcmrecommendedactions</code>: <code>docker compose -f examples/aws/bcm-recommended-actions/docker-compose.yml up --build</code></li>
         </ul>
         </details>
         </section>
