@@ -253,3 +253,40 @@ func TestVoiceIDStage1WatchlistsFraudstersAndDomains(t *testing.T) {
 		t.Fatalf("domains after delete: %d", n)
 	}
 }
+
+// TestVoiceIDStage1S3Authorization: Voice ID reads manifests and audio as
+// voiceid.amazonaws.com for the caller, so a bucket policy denying either
+// refuses the read, exactly as if the object were missing.
+func TestVoiceIDStage1S3Authorization(t *testing.T) {
+	srv, ts := newLexm1TestServer(t)
+	domain := vidSetup(t, srv, ts)
+	deny := func(resource string) {
+		policy := `{"Version":"2012-10-17","Statement":[{"Effect":"Deny","Principal":{"Service":"` + vidServicePrincipal +
+			`"},"Action":"s3:GetObject","Resource":"arn:aws:s3:::vid/` + resource + `"}]}`
+		if err := srv.s3.SetBucketPolicy("vid", policy); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deny("enroll.json")
+	job := lexm1Map(vidOK(t, ts, "StartSpeakerEnrollmentJob", vidJobBody(domain, "enroll.json", "")), "Job")
+	missing := lexm1Map(vidOK(t, ts, "StartSpeakerEnrollmentJob", vidJobBody(domain, "nope.json", "")), "Job")
+	if job["JobStatus"] != "FAILED" || lexm1Map(job, "FailureDetails")["Message"] != "the manifest s3://vid/enroll.json cannot be read" {
+		t.Fatalf("denied manifest: %v", job)
+	}
+	if strings.Replace(lexm1Map(missing, "FailureDetails")["Message"].(string), "nope.json", "enroll.json", 1) != lexm1Map(job, "FailureDetails")["Message"] {
+		t.Fatalf("denied and missing manifests differ: %v vs %v", job, missing)
+	}
+
+	deny("alice.wav")
+	job = lexm1Map(vidOK(t, ts, "StartSpeakerEnrollmentJob", vidJobBody(domain, "enroll.json", "")), "Job")
+	msg, _ := lexm1Map(job, "FailureDetails")["Message"].(string)
+	if job["JobStatus"] != "COMPLETED_WITH_ERRORS" || !strings.Contains(msg, "1: audio s3://vid/alice.wav cannot be read") ||
+		!strings.Contains(msg, "3: audio s3://vid/none.wav cannot be read") {
+		t.Fatalf("denied audio: %v", job)
+	}
+	for _, item := range lexm1List(vidOK(t, ts, "ListSpeakers", `{"DomainId":"`+domain+`"}`), "SpeakerSummaries") {
+		if item.(map[string]any)["CustomerSpeakerId"] == "alice" {
+			t.Fatal("alice was enrolled from audio Voice ID may not read")
+		}
+	}
+}

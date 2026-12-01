@@ -131,7 +131,8 @@ func (s *Server) handleVoiceIDJSONRouter(w http.ResponseWriter, r *http.Request)
 	if conformed == nil {
 		conformed = map[string]any{}
 	}
-	out, e := handler(s, conformed)
+	// The caller rides along for jobs that read S3 on its behalf.
+	out, e := handler(s, s.withS3Caller(conformed, r))
 	if e != nil {
 		vidWriteError(w, e)
 		return true

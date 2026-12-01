@@ -22,6 +22,10 @@ const (
 	vidMaxRequests = 100
 )
 
+// vidServicePrincipal is the principal Voice ID reads job data in S3 as;
+// bucket policies are evaluated for it and for the caller.
+const vidServicePrincipal = "voiceid.amazonaws.com"
+
 var vidS3URI = regexp.MustCompile(`^s3://([a-z0-9][.\-a-z0-9]{1,61}[a-z0-9])/(.+)$`)
 var vidCustomerID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
 
@@ -39,22 +43,33 @@ type vidRequest struct {
 	id, speaker, audio, problem string
 }
 
-// vidReadManifest loads and parses a job manifest from S3 (called unlocked).
-func (s *Server) vidReadManifest(uri, listKey string) ([]vidRequest, string) {
+// vidReadS3 reads an object for caller as Voice ID; a refused read and a
+// missing object are indistinguishable to the caller.
+func (s *Server) vidReadS3(caller s3Caller, bucket, key string) ([]byte, bool) {
+	if !s.authorizeServiceS3As(caller, vidServicePrincipal, bucket, key, "s3:GetObject") {
+		return nil, false
+	}
+	obj, err := s.s3.GetObject(bucket, key)
+	return obj.Body, err == nil
+}
+
+// vidReadManifest loads and parses a job manifest from S3 (called unlocked),
+// checking every read against the caller's and Voice ID's S3 permissions.
+func (s *Server) vidReadManifest(caller s3Caller, uri, listKey string) ([]vidRequest, string) {
 	m := vidS3URI.FindStringSubmatch(uri)
 	if m == nil {
 		return nil, "InputDataConfig.S3Uri must name an S3 object"
 	}
-	obj, err := s.s3.GetObject(m[1], m[2])
-	if err != nil {
+	body, ok := s.vidReadS3(caller, m[1], m[2])
+	if !ok {
 		return nil, "the manifest " + uri + " cannot be read"
 	}
-	if len(obj.Body) > vidMaxManifest {
+	if len(body) > vidMaxManifest {
 		return nil, "the manifest is larger than 256 KiB"
 	}
 	var doc map[string]json.RawMessage
 	var items []map[string]any
-	if json.Unmarshal(obj.Body, &doc) != nil || json.Unmarshal(doc[listKey], &items) != nil {
+	if json.Unmarshal(body, &doc) != nil || json.Unmarshal(doc[listKey], &items) != nil {
 		return nil, "the manifest must be a JSON document with a " + listKey + " list"
 	}
 	if len(items) == 0 || len(items) > vidMaxRequests {
@@ -68,7 +83,7 @@ func (s *Server) vidReadManifest(uri, listKey string) ([]vidRequest, string) {
 		}
 		if a := vidS3URI.FindStringSubmatch(req.audio); a == nil {
 			req.problem = "AudioSourceUri must name an S3 object"
-		} else if _, err := s.s3.GetObject(a[1], a[2]); err != nil {
+		} else if _, ok := s.vidReadS3(caller, a[1], a[2]); !ok {
 			req.problem = "audio " + req.audio + " cannot be read"
 		}
 		if listKey == "SpeakerEnrollmentRequests" && req.problem == "" && !vidCustomerID.MatchString(req.speaker) {
@@ -80,7 +95,9 @@ func (s *Server) vidReadManifest(uri, listKey string) ([]vidRequest, string) {
 }
 
 func (s *Server) vidStartJob(in map[string]any, kind, listKey, op string) (map[string]any, *vidErr) {
-	requests, failure := s.vidReadManifest(vidStr(vidMap(in, "InputDataConfig"), "S3Uri"), listKey)
+	requests, failure := s.vidReadManifest(s3CallerIn(in), vidStr(vidMap(in, "InputDataConfig"), "S3Uri"), listKey)
+	in = lexm1Clone(in)
+	delete(in, s3CallerKey)
 	st, now := s.voiceID, time.Now()
 	st.mu.Lock()
 	defer st.mu.Unlock()
