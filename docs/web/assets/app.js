@@ -1814,6 +1814,38 @@ const SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/marketplace/docker-compose.yml"
   },
   {
+    id: "marketplacediscovery",
+    name: "Marketplace Discovery",
+    category: "integration",
+    summary: "Browse a built-in Marketplace catalog: search listings with filters, facets and sorting, and read listings, products, offers, offer sets, terms, fulfillment options and purchase options.",
+    docsHref: "../../../index.html#marketplacediscovery",
+    exampleHref: "../../../../examples/aws/marketplace-discovery/docker-compose.yml"
+  },
+  {
+    id: "marketplacecommerceanalytics",
+    name: "Marketplace Commerce Analytics",
+    category: "integration",
+    summary: "Generate seller data sets and support exports into a Stackyard S3 bucket, authorized for the service principal, with SNS notifications of each outcome.",
+    docsHref: "../../../index.html#marketplacecommerceanalytics",
+    exampleHref: "../../../../examples/aws/marketplace-commerce-analytics/docker-compose.yml"
+  },
+  {
+    id: "partnercentralbenefits",
+    name: "Partner Central Benefits",
+    category: "integration",
+    summary: "Apply for Partner Central benefits: draft, update, submit, recall, amend and cancel applications, with a timed review that allocates credits, cash or access.",
+    docsHref: "../../../index.html#partnercentralbenefits",
+    exampleHref: "../../../../examples/aws/partnercentral-benefits/docker-compose.yml"
+  },
+  {
+    id: "partnercentralchannel",
+    name: "Partner Central Channel",
+    category: "integration",
+    summary: "Emulate Partner Central channel programs: program management accounts, relationships, service-period handshakes and managed services attestation contracts.",
+    docsHref: "../../../index.html#partnercentralchannel",
+    exampleHref: "../../../../examples/aws/partnercentral-channel/docker-compose.yml"
+  },
+  {
     id: "partner-central",
     name: "Partner Central",
     category: "integration",

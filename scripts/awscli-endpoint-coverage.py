@@ -593,6 +593,13 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "codegurusecurity": {"cli": "codeguru-security", "ops_file": REPO_ROOT / "internal/server/codegurusecurity_ops.go"},
     "cloud9": {"cli": "cloud9", "ops_file": REPO_ROOT / "internal/server/cloud9_ops.go"},
     "invoicing": {"cli": "invoicing", "ops_file": REPO_ROOT / "internal/server/invoicing_ops.go"},
+    "marketplacediscovery": {"cli": "marketplace-discovery", "ops_file": REPO_ROOT / "internal/server/marketplacediscovery_ops.go"},
+    "marketplacecommerceanalytics": {
+        "cli": "marketplacecommerceanalytics",
+        "ops_file": REPO_ROOT / "internal/server/marketplacecommerceanalytics_ops.go",
+    },
+    "partnercentralbenefits": {"cli": "partnercentral-benefits", "ops_file": REPO_ROOT / "internal/server/partnercentralbenefits_ops.go"},
+    "partnercentralchannel": {"cli": "partnercentral-channel", "ops_file": REPO_ROOT / "internal/server/partnercentralchannel_ops.go"},
     "cloudsearch": {"cli": "cloudsearch", "ops_file": REPO_ROOT / "internal/server/cloudsearch_ops.go"},
     "cloudsearchdomain": {"cli": "cloudsearchdomain", "ops_file": REPO_ROOT / "internal/server/cloudsearchdomain_ops.go"},
     "kendraranking": {"cli": "kendra-ranking", "ops_file": REPO_ROOT / "internal/server/kendraranking_ops.go"},
@@ -2438,6 +2445,13 @@ SERVICE_ALIASES = {
     "awscloud9": "cloud9",
     "invoicing": "invoicing",
     "awsinvoicing": "invoicing",
+    "marketplacediscovery": "marketplacediscovery",
+    "marketplace-discovery": "marketplacediscovery",
+    "marketplacecommerceanalytics": "marketplacecommerceanalytics",
+    "partnercentralbenefits": "partnercentralbenefits",
+    "partnercentral-benefits": "partnercentralbenefits",
+    "partnercentralchannel": "partnercentralchannel",
+    "partnercentral-channel": "partnercentralchannel",
     "awsbudgets": "budgets",
     "costoptimizationhub": "costoptimizationhub",
     "cost-optimization-hub": "costoptimizationhub",
@@ -3457,6 +3471,10 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "codegurusecurity": {},
     "cloud9": {},
     "invoicing": {},
+    "marketplacediscovery": {},
+    "marketplacecommerceanalytics": {},
+    "partnercentralbenefits": {},
+    "partnercentralchannel": {},
     "costoptimizationhub": {},
     "bcmdataexports": {},
     "applicationcostprofiler": {},
@@ -42668,6 +42686,254 @@ def codegurusecurity_hydrate_payload(
     return payload
 
 
+MPDISC_PAYLOADS = {
+    "GetListing": {"listingId": "listing-obs-0001"},
+    "GetProduct": {"productId": "prod-obs-0001"},
+    "GetOffer": {"offerId": "offer-obs-public"},
+    "GetOfferSet": {"offerSetId": "offerset-obs-0001"},
+    "GetOfferTerms": {"offerId": "offer-sec-public", "maxResults": 10},
+    "ListFulfillmentOptions": {"productId": "prod-sec-0001"},
+    "ListListingAttributes": {"listingId": "listing-obs-0001", "attributeTypes": ["CASE_STUDY", "TRUST_CENTER_CERTIFICATION"]},
+    "ListPurchaseOptions": {"filters": [{"filterType": "PRODUCT_ID", "filterValues": ["prod-obs-0001"]}]},
+    "SearchFacets": {"searchText": "cloud", "facetTypes": ["CATEGORY", "PRICING_MODEL"]},
+    "SearchListings": {"searchText": "cloud", "maxResults": 10, "sortBy": "AVERAGE_CUSTOMER_RATING", "sortOrder": "DESCENDING"},
+}
+
+
+def mpdisc_hydrate_payload(endpoint: Endpoint, payload: dict) -> dict:
+    """Marketplace Discovery browses Stackyard's built-in catalog (marketplacediscovery_catalog.go)."""
+    if endpoint.operation in MPDISC_PAYLOADS:
+        return copy.deepcopy(MPDISC_PAYLOADS[endpoint.operation])
+    return payload
+
+
+def mpca_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A destination bucket and notification topic of this run's own."""
+    state = RUNTIME_STATE.setdefault("marketplacecommerceanalytics", {})
+    if not state.get("topic"):
+        bucket = f"stackyard-mpca-{time.time_ns()}"
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", bucket])
+        topic = run_aws_json(aws_bin, endpoint_url, region, "sns", "create-topic", env, ["--name", f"stackyard-mpca-{time.time_ns()}"])
+        state["bucket"] = bucket
+        state["topic"] = str((topic or {}).get("TopicArn") or "") if isinstance(topic, dict) else ""
+    common = {"roleNameArn": "arn:aws:iam::123456789012:role/MarketplaceCommerceAnalytics", "destinationS3BucketName": state["bucket"],
+              "destinationS3Prefix": "reports", "snsTopicArn": state["topic"], "customerDefinedValues": {"run": "coverage"}}
+    yesterday = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=1)).strftime("%Y-%m-%dT00:00:00Z")
+    if endpoint.operation == "GenerateDataSet":
+        return {**common, "dataSetType": "daily_business_fees", "dataSetPublicationDate": yesterday}
+    if endpoint.operation == "StartSupportDataExport":
+        return {**common, "dataSetType": "test_customer_support_contacts_data", "fromDate": yesterday}
+    return payload
+
+
+PCBEN_DETAILS = {"ProjectName": "Stackyard coverage", "CustomerName": "Example Corp"}
+
+
+def pcben_new_app(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], submit: bool = False) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "partnercentral-benefits", "create-benefit-application", env, ["--cli-input-json", json.dumps({
+        "Catalog": "AWS", "ClientToken": f"sy-{time.time_ns()}", "BenefitIdentifier": "ben-poccredits0001",
+        "BenefitApplicationDetails": PCBEN_DETAILS, "PartnerContacts": [{"Email": "partner@example.com", "FirstName": "Pat"}],
+    })])
+    app = str((data or {}).get("Id") or "") if isinstance(data, dict) else ""
+    if submit and app:
+        run_aws_json(aws_bin, endpoint_url, region, "partnercentral-benefits", "submit-benefit-application", env,
+                     ["--catalog", "AWS", "--identifier", app])
+    return app
+
+
+def pcben_revision(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], app: str) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "partnercentral-benefits", "get-benefit-application", env,
+                        ["--catalog", "AWS", "--identifier", app])
+    return str((data or {}).get("Revision") or "1") if isinstance(data, dict) else "1"
+
+
+def pcben_allocation(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], app: str) -> str:
+    """Wait for the approved application's allocation (review takes a few seconds)."""
+    for _ in range(40):
+        data = run_aws_json(aws_bin, endpoint_url, region, "partnercentral-benefits", "list-benefit-allocations", env,
+                            ["--catalog", "AWS", "--benefit-application-identifiers", app])
+        items = (data or {}).get("BenefitAllocationSummaries") if isinstance(data, dict) else None
+        if items:
+            return str(items[0].get("Id") or "")
+        time.sleep(0.25)
+    return "benalloc-missing0000000"
+
+
+def pcben_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared draft application and an approved one; state changes get applications of their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("partnercentralbenefits", {})
+    if not state.get("app"):
+        state["app"] = pcben_new_app(aws_bin, endpoint_url, region, env)
+        state["approved"] = pcben_new_app(aws_bin, endpoint_url, region, env, submit=True)
+    app = str(state["app"])
+    arn = f"arn:aws:partnercentral:us-east-1:123456789012:catalog/AWS/benefit-application/{app}"
+    base = {"Catalog": "AWS"}
+    if op == "CreateBenefitApplication":
+        return {**base, "ClientToken": f"sy-{time.time_ns()}", "Name": "Coverage POC", "Description": "Stackyard coverage",
+                "BenefitIdentifier": "ben-poccredits0001", "FulfillmentTypes": ["CREDITS"], "BenefitApplicationDetails": PCBEN_DETAILS,
+                "Tags": [{"Key": "team", "Value": "alliances"}], "PartnerContacts": [{"Email": "partner@example.com"}],
+                "FileDetails": [{"FileURI": "s3://stackyard-docs/poc-plan.pdf", "BusinessUseCase": "Project plan"}]}
+    if op == "UpdateBenefitApplication":
+        return {**base, "ClientToken": f"sy-{time.time_ns()}", "Identifier": app, "Description": f"updated {time.time_ns()}",
+                "Revision": pcben_revision(aws_bin, endpoint_url, region, env, app)}
+    if op == "AmendBenefitApplication":
+        fresh = pcben_new_app(aws_bin, endpoint_url, region, env, submit=True)
+        return {**base, "ClientToken": f"sy-{time.time_ns()}", "Identifier": fresh, "AmendmentReason": "Customer renamed",
+                "Revision": pcben_revision(aws_bin, endpoint_url, region, env, fresh),
+                "Amendments": [{"FieldPath": "BenefitApplicationDetails.CustomerName", "NewValue": "Example Holdings"}]}
+    if op == "SubmitBenefitApplication":
+        return {**base, "Identifier": pcben_new_app(aws_bin, endpoint_url, region, env)}
+    if op == "RecallBenefitApplication":
+        return {**base, "Identifier": pcben_new_app(aws_bin, endpoint_url, region, env, submit=True), "Reason": "Needs edits",
+                "ClientToken": f"sy-{time.time_ns()}"}
+    if op == "CancelBenefitApplication":
+        return {**base, "ClientToken": f"sy-{time.time_ns()}", "Identifier": pcben_new_app(aws_bin, endpoint_url, region, env),
+                "Reason": "No longer needed"}
+    if op == "AssociateBenefitApplicationResource":
+        return {**base, "BenefitApplicationIdentifier": app,
+                "ResourceArn": f"arn:aws:partnercentral:us-east-1:123456789012:catalog/AWS/opportunity/O{time.time_ns()}"}
+    if op == "DisassociateBenefitApplicationResource":
+        res = f"arn:aws:partnercentral:us-east-1:123456789012:catalog/AWS/opportunity/O{time.time_ns()}"
+        run_aws_json(aws_bin, endpoint_url, region, "partnercentral-benefits", "associate-benefit-application-resource", env,
+                     ["--catalog", "AWS", "--benefit-application-identifier", app, "--resource-arn", res])
+        return {**base, "BenefitApplicationIdentifier": app, "ResourceArn": res}
+    if op == "GetBenefitApplication":
+        return {**base, "Identifier": app}
+    if op == "ListBenefitApplications":
+        return {**base, "BenefitIdentifiers": ["ben-poccredits0001"], "MaxResults": 50}
+    if op == "GetBenefit":
+        return {**base, "Identifier": "ben-poccredits0001"}
+    if op == "ListBenefits":
+        return {**base, "Status": ["ACTIVE"], "MaxResults": 20}
+    if op == "GetBenefitAllocation":
+        return {**base, "Identifier": pcben_allocation(aws_bin, endpoint_url, region, env, str(state["approved"]))}
+    if op == "ListBenefitAllocations":
+        pcben_allocation(aws_bin, endpoint_url, region, env, str(state["approved"]))
+        return {**base, "FulfillmentTypes": ["CREDITS"], "MaxResults": 50}
+    if op == "TagResource":
+        return {"resourceArn": arn, "tags": [{"Key": "env", "Value": "coverage"}]}
+    if op == "UntagResource":
+        return {"resourceArn": arn, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": arn}
+    return payload
+
+
+PCCHAN_ACCOUNT = "123456789012"
+
+
+def pcchan_call(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, body: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, "partnercentral-channel", op, env, ["--cli-input-json", json.dumps(body)])
+    return data if isinstance(data, dict) else {}
+
+
+def pcchan_new_pma(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], accept: bool) -> str:
+    """A program management account; accepted ones turn ACTIVE."""
+    pma = str((pcchan_call(aws_bin, endpoint_url, region, env, "create-program-management-account", {
+        "catalog": "AWS", "program": "MANAGED_SERVICES_PROVIDER", "displayName": f"sy-{time.time_ns() % 10**12}",
+        "accountId": PCCHAN_ACCOUNT, "type": "MANAGED_SERVICES",
+    }).get("programManagementAccountDetail") or {}).get("id") or "")
+    if accept and pma:
+        pcchan_call(aws_bin, endpoint_url, region, env, "accept-channel-handshake",
+                    {"catalog": "AWS", "identifier": pcchan_pma_handshake(aws_bin, endpoint_url, region, env, pma)})
+    return pma
+
+
+def pcchan_pma_handshake(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], pma: str) -> str:
+    items = pcchan_call(aws_bin, endpoint_url, region, env, "list-channel-handshakes", {
+        "catalog": "AWS", "handshakeType": "PROGRAM_MANAGEMENT_ACCOUNT", "participantType": "RECEIVER",
+        "associatedResourceIdentifiers": [pma],
+    }).get("items") or [{}]
+    return str(items[0].get("id") or "ch-missing00000")
+
+
+def pcchan_new_rel(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], pma: str) -> str:
+    return str((pcchan_call(aws_bin, endpoint_url, region, env, "create-relationship", {
+        "catalog": "AWS", "associationType": "MANAGED_SERVICES_END_CUSTOMER", "programManagementAccountIdentifier": pma,
+        "associatedAccountId": f"{time.time_ns() % 10**12:012d}", "displayName": "Example Corp", "sector": "COMMERCIAL",
+    }).get("relationshipDetail") or {}).get("id") or "")
+
+
+def pcchan_contract_payload(pma: str, rel: str) -> dict:
+    return {"catalog": "AWS", "contractType": "MANAGED_SERVICES_ATTESTATION", "clientToken": f"sy-{time.time_ns()}", "payload": {
+        "managedServicesAttestationPayload": {
+            "legalEntityName": "Example Corp", "relationshipIdentifier": rel, "programManagementAccountIdentifier": pma,
+            "endDate": "2030-01-01T00:00:00Z", "supportedServices": ["MONITORING", "PATCHING"],
+            "legalEntityAddress": {"city": "Seattle", "stateOrRegion": "WA", "postalCode": "98101", "countryCode": "US", "addressLine": "1 Main St"},
+            "signatoryName": "Sam Signer", "signatoryEmail": "sam@example.com",
+        }}}
+
+
+def pcchan_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """An active PMA with a relationship and contract; state changes get resources of their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("partnercentralchannel", {})
+    if not state.get("pma"):
+        pma = pcchan_new_pma(aws_bin, endpoint_url, region, env, accept=True)
+        rel = pcchan_new_rel(aws_bin, endpoint_url, region, env, pma)
+        contract = pcchan_call(aws_bin, endpoint_url, region, env, "create-channel-contract", pcchan_contract_payload(pma, rel))
+        state.update(pma=pma, rel=rel, contract=str((contract.get("channelContractDetail") or {}).get("id") or ""))
+    pma, rel = str(state["pma"]), str(state["rel"])
+    arn = f"arn:aws:partnercentral:us-east-1:{PCCHAN_ACCOUNT}:catalog/AWS/program-management-account/{pma}"
+    base = {"catalog": "AWS"}
+    if op == "CreateProgramManagementAccount":
+        return {**base, "program": "SOLUTION_PROVIDER", "displayName": f"sy-{time.time_ns() % 10**12}", "accountId": PCCHAN_ACCOUNT,
+                "clientToken": f"sy-{time.time_ns()}", "type": "RESALE_BILLING_TRANSFER", "tags": [{"key": "team", "value": "channel"}]}
+    if op == "UpdateProgramManagementAccount":
+        return {**base, "identifier": pma, "displayName": f"sy-{time.time_ns() % 10**12}"}
+    if op == "DeleteProgramManagementAccount":
+        return {**base, "identifier": pcchan_new_pma(aws_bin, endpoint_url, region, env, accept=False)}
+    if op == "ListProgramManagementAccounts":
+        return {**base, "programs": ["MANAGED_SERVICES_PROVIDER"], "sort": {"sortOrder": "Descending", "sortBy": "UpdatedAt"}, "maxResults": 50}
+    if op in {"AcceptChannelHandshake", "RejectChannelHandshake", "CancelChannelHandshake"}:
+        fresh = pcchan_new_pma(aws_bin, endpoint_url, region, env, accept=False)
+        return {**base, "identifier": pcchan_pma_handshake(aws_bin, endpoint_url, region, env, fresh)}
+    if op == "CreateChannelHandshake":
+        return {**base, "handshakeType": "START_SERVICE_PERIOD",
+                "associatedResourceIdentifier": pcchan_new_rel(aws_bin, endpoint_url, region, env, pma), "clientToken": f"sy-{time.time_ns()}",
+                "payload": {"startServicePeriodPayload": {"programManagementAccountIdentifier": pma, "note": "Coverage",
+                                                          "servicePeriodType": "MINIMUM_NOTICE_PERIOD", "minimumNoticeDays": "30"}}}
+    if op == "ListChannelHandshakes":
+        return {**base, "handshakeType": "PROGRAM_MANAGEMENT_ACCOUNT", "participantType": "SENDER", "maxResults": 50}
+    if op == "CreateRelationship":
+        return {**base, "associationType": "DOWNSTREAM_SELLER", "programManagementAccountIdentifier": pma,
+                "associatedAccountId": f"{time.time_ns() % 10**12:012d}", "displayName": "Reseller", "sector": "COMMERCIAL",
+                "resaleAccountModel": "SOLUTION_PROVIDER", "clientToken": f"sy-{time.time_ns()}"}
+    if op == "GetRelationship":
+        return {**base, "programManagementAccountIdentifier": pma, "identifier": rel}
+    if op == "UpdateRelationship":
+        return {**base, "programManagementAccountIdentifier": pma, "identifier": rel, "displayName": f"cust-{time.time_ns() % 10**6}"}
+    if op == "DeleteRelationship":
+        return {**base, "programManagementAccountIdentifier": pma,
+                "identifier": pcchan_new_rel(aws_bin, endpoint_url, region, env, pma)}
+    if op == "ListRelationships":
+        return {**base, "programManagementAccountIdentifiers": [pma], "maxResults": 50}
+    if op == "CreateChannelContract":
+        return pcchan_contract_payload(pma, pcchan_new_rel(aws_bin, endpoint_url, region, env, pma))
+    if op == "GetChannelContract":
+        return {**base, "identifier": str(state["contract"])}
+    if op == "CancelChannelContract":
+        fresh = pcchan_call(aws_bin, endpoint_url, region, env, "create-channel-contract",
+                            pcchan_contract_payload(pma, pcchan_new_rel(aws_bin, endpoint_url, region, env, pma)))
+        return {**base, "identifier": str((fresh.get("channelContractDetail") or {}).get("id") or ""), "reason": "Customer left"}
+    if op == "ListChannelContracts":
+        return {**base, "contractType": "MANAGED_SERVICES_ATTESTATION", "statuses": ["PENDING", "ACCEPTED"], "maxResults": 50}
+    if op == "TagResource":
+        return {"resourceArn": arn, "tags": [{"key": "env", "value": "coverage"}]}
+    if op == "UntagResource":
+        return {"resourceArn": arn, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": arn}
+    return payload
+
+
 def hydrate_payload_with_service_state(
     aws_bin: str,
     endpoint: Endpoint,
@@ -42772,6 +43038,14 @@ def hydrate_payload_with_service_state(
         return cloud9_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "invoicing":
         return invoicing_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "marketplacediscovery":
+        return mpdisc_hydrate_payload(endpoint, payload)
+    if endpoint.service == "marketplacecommerceanalytics":
+        return mpca_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "partnercentralbenefits":
+        return pcben_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "partnercentralchannel":
+        return pcchan_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "budgets":
         return budgets_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "costoptimizationhub":
