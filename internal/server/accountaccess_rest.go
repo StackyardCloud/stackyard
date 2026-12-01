@@ -32,6 +32,9 @@ const (
 	aaccMaxQueryItems = 100
 	aaccAccount       = "123456789012"
 	aaccRegion        = "us-east-1"
+	// ponytail: Stackyard accepts one access key, so every SigV4-verified
+	// request is this identity; map access keys to principals if that changes.
+	aaccCaller = "arn:aws:iam::" + aaccAccount + ":user/stackyard"
 )
 
 type aaccErr struct {
@@ -86,6 +89,7 @@ type aaccCompiled struct {
 type aaccCall struct {
 	in        map[string]any
 	bearer    string
+	caller    string // ARN of the SigV4-verified caller; empty when unauthenticated
 	sourceIP  string
 	userAgent string
 	base      string
@@ -226,6 +230,7 @@ func (s *Server) aaccServe(w http.ResponseWriter, r *http.Request, api *aaccAPI)
 			api.writeError(w, &aaccErr{status: status, code: code, msg: msg})
 			return true
 		}
+		call.caller = aaccCaller
 	}
 	in, err := aaccDecode(r, api.model(), rt.Name, labels, api.payloadIn[rt.Name])
 	if err != nil {

@@ -26,7 +26,7 @@ import (
 // tokens are kept, and no Get or List call returns one.
 
 const (
-	sginCaller         = "arn:aws:iam::" + aaccAccount + ":user/stackyard"
+	sginCaller         = aaccCaller
 	sginIssuer         = "https://signin.aws.amazon.com"
 	sginCodeTTL        = 5 * time.Minute
 	sginAccessTTL      = 15 * time.Minute
@@ -285,7 +285,7 @@ func (st *sginStore) dropOldSessionLocked(now time.Time) bool {
 }
 
 // sginBearer issues an access token for the caller scoped to resource.
-func (s *Server) sginBearer(resource, scope, session string, ttl time.Duration) (string, *aaccErr) {
+func (s *Server) sginBearer(caller, resource, scope, session string, ttl time.Duration) (string, *aaccErr) {
 	st := s.signin
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -293,7 +293,7 @@ func (s *Server) sginBearer(resource, scope, session string, ttl time.Duration) 
 	if !st.sweepLocked(now) {
 		return "", sginBusy()
 	}
-	return st.issueLocked(&sginToken{kind: "access", session: session, principal: sginCaller, clientID: "iam",
+	return st.issueLocked(&sginToken{kind: "access", session: session, principal: caller, clientID: "iam",
 		resource: resource, scope: scope, issued: now, expires: now.Add(ttl)}), nil
 }
 
@@ -302,7 +302,7 @@ func (s *Server) sginCreateBearerToken(c *aaccCall) (map[string]any, *aaccErr) {
 	if ttl > sginBearerMaxTTL {
 		return nil, aaccInvalid("duration must be at most %d", int(sginBearerMaxTTL/time.Second))
 	}
-	tok, err := s.sginBearer(aaccStr(c.in, "resource"), "", "", ttl)
+	tok, err := s.sginBearer(c.caller, aaccStr(c.in, "resource"), "", "", ttl)
 	if err != nil {
 		return nil, err
 	}
@@ -310,7 +310,7 @@ func (s *Server) sginCreateBearerToken(c *aaccCall) (map[string]any, *aaccErr) {
 }
 
 func (s *Server) sginCreateOAuth2TokenWithIAM(c *aaccCall) (map[string]any, *aaccErr) {
-	tok, err := s.sginBearer(aaccStr(c.in, "resource"), "", "", sginOAuthMaxTTL)
+	tok, err := s.sginBearer(c.caller, aaccStr(c.in, "resource"), "", "", sginOAuthMaxTTL)
 	if err != nil {
 		return nil, err
 	}
@@ -434,16 +434,17 @@ func (s *Server) sginRevoke(c *aaccCall) (map[string]any, *aaccErr) {
 
 // ---- sessions ----
 
-// sginOwner returns the identity whose sessions a call may see.
-func sginOwner(in map[string]any) string {
-	if p := aaccStr(in, "principalArn"); p != "" {
-		return p
+// sginOwner returns the identity whose sessions a call may see: the
+// authenticated caller. principalArn only filters, so naming anyone else
+// (or a wildcard) is denied rather than trusted.
+func sginOwner(c *aaccCall) (string, *aaccErr) {
+	if c.caller == "" {
+		return "", aaccDenied("the request must be signed")
 	}
-	return sginCaller
-}
-
-func sginOwns(owner, principal string) bool {
-	return owner == principal || owner == "arn:aws:iam::"+aaccAccount+":*"
+	if p := aaccStr(c.in, "principalArn"); p != "" && p != c.caller {
+		return "", aaccDenied("%s is not authorized to access sessions of %s", c.caller, p)
+	}
+	return c.caller, nil
 }
 
 func (sess *sginSession) status(now time.Time) string {
@@ -465,12 +466,15 @@ func (sess *sginSession) out(now time.Time) map[string]any {
 }
 
 func (s *Server) sginGetSession(c *aaccCall) (map[string]any, *aaccErr) {
-	owner := sginOwner(c.in)
+	owner, oerr := sginOwner(c)
+	if oerr != nil {
+		return nil, oerr
+	}
 	st := s.signin
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	sess := st.sessions[aaccStr(c.in, "sessionArn")]
-	if sess == nil || !sginOwns(owner, sess.principal) {
+	if sess == nil || sess.principal != owner {
 		return nil, aaccNotFound("session %s was not found", aaccStr(c.in, "sessionArn"))
 	}
 	now := time.Now().UTC()
@@ -480,7 +484,10 @@ func (s *Server) sginGetSession(c *aaccCall) (map[string]any, *aaccErr) {
 }
 
 func (s *Server) sginListSessions(c *aaccCall) (map[string]any, *aaccErr) {
-	owner := sginOwner(c.in)
+	owner, oerr := sginOwner(c)
+	if oerr != nil {
+		return nil, oerr
+	}
 	status, clientID := aaccStr(c.in, "status"), aaccStr(c.in, "clientId")
 	after, hasAfter := c.in["issuedAfter"].(float64)
 	before, hasBefore := c.in["issuedBefore"].(float64)
@@ -491,7 +498,7 @@ func (s *Server) sginListSessions(c *aaccCall) (map[string]any, *aaccErr) {
 	matches := make([]*sginSession, 0, len(st.sessions))
 	for _, sess := range st.sessions {
 		issued := float64(sginMillis(sess.issued))
-		if !sginOwns(owner, sess.principal) || (status != "" && sess.status(now) != status) ||
+		if sess.principal != owner || (status != "" && sess.status(now) != status) ||
 			(clientID != "" && sess.clientID != clientID) || (hasAfter && issued < after) || (hasBefore && issued > before) {
 			continue
 		}
@@ -515,14 +522,17 @@ func (s *Server) sginListSessions(c *aaccCall) (map[string]any, *aaccErr) {
 }
 
 func (s *Server) sginBatchRevokeSessions(c *aaccCall) (map[string]any, *aaccErr) {
-	owner := sginOwner(c.in)
+	owner, oerr := sginOwner(c)
+	if oerr != nil {
+		return nil, oerr
+	}
 	st := s.signin
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	revoked, failed := []any{}, []any{}
 	for _, arn := range aaccStrings(c.in, "sessionArns") {
 		sess := st.sessions[arn]
-		if sess == nil || !sginOwns(owner, sess.principal) {
+		if sess == nil || sess.principal != owner {
 			failed = append(failed, map[string]any{"sessionArn": arn, "code": "ResourceNotFoundException", "message": "session was not found"})
 			continue
 		}
