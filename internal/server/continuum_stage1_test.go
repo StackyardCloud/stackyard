@@ -261,3 +261,69 @@ func TestContinuumStage1CollectorsAndPolicies(t *testing.T) {
 		t.Fatalf("policy outlived its environment: %s", code)
 	}
 }
+
+// ctmDeny is a bucket policy denying the Continuum service principal action.
+func ctmDeny(bucket, action, resource string) string {
+	return `{"Version":"2012-10-17","Statement":[{"Effect":"Deny","Principal":{"Service":"continuum.amazonaws.com"},` +
+		`"Action":"` + action + `","Resource":"arn:aws:s3:::` + bucket + resource + `"}]}`
+}
+
+func TestContinuumStage1S3Authorization(t *testing.T) {
+	srv, ts := newCtmTestServer(t)
+	s3cfg := func(bucket string) map[string]any {
+		return map[string]any{"s3": map[string]any{"bucket": bucket, "roleArn": "arn:aws:iam::123456789012:role/r", "externalId": "ext-1"}}
+	}
+	for _, b := range []string{"ctm-listdeny", "ctm-getdeny"} {
+		if _, err := srv.s3.CreateBucket(b); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := srv.s3.PutObject(b, "src/app.py", "text/plain", []byte(ctmTestSource), nil, "", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Denying s3:ListBucket refuses the integration with exactly the error a
+	// missing bucket gets, so existence doesn't leak.
+	if err := srv.s3.SetBucketPolicy("ctm-listdeny", ctmDeny("ctm-listdeny", "s3:ListBucket", "")); err != nil {
+		t.Fatal(err)
+	}
+	_, denied := ctmCall(t, ts, "continuum", http.MethodPost, "/integrations", map[string]any{"name": "d", "providerConfiguration": s3cfg("ctm-listdeny")})
+	_, missing := ctmCall(t, ts, "continuum", http.MethodPost, "/integrations", map[string]any{"name": "m", "providerConfiguration": s3cfg("ctm-nobucket")})
+	if denied["__code"] != "ValidationException" || missing["__code"] != "ValidationException" ||
+		strings.ReplaceAll(denied["message"].(string), "ctm-listdeny", "B") != strings.ReplaceAll(missing["message"].(string), "ctm-nobucket", "B") {
+		t.Fatalf("denied %v vs missing %v", denied, missing)
+	}
+
+	// Denying s3:GetObject after the integration exists fails the scan.
+	s3i := ctmOK(t, ts, http.MethodPost, "/integrations", map[string]any{"name": "g", "providerConfiguration": s3cfg("ctm-getdeny")}, http.StatusCreated)["integrationId"]
+	env := ctmOK(t, ts, http.MethodPost, "/environments", map[string]any{"name": "g", "configuration": map[string]any{"codeConfiguration": map[string]any{
+		"sourceConfiguration": map[string]any{"s3Sources": []any{map[string]any{"integrationId": s3i, "codePrefix": "src/"}}}}}}, http.StatusCreated)["environmentId"].(string)
+	if err := srv.s3.SetBucketPolicy("ctm-getdeny", ctmDeny("ctm-getdeny", "s3:GetObject", "/*")); err != nil {
+		t.Fatal(err)
+	}
+	run := ctmOK(t, ts, http.MethodPost, "/environments/"+env+"/code-scans", map[string]any{}, http.StatusCreated)["scan"].(map[string]any)["scanRunId"].(string)
+	scan := ctmOK(t, ts, http.MethodGet, "/environments/"+env+"/code-scans/"+run, nil, http.StatusOK)["scan"].(map[string]any)
+	if scan["status"] != "FAILED" || scan["failureStage"] != "BUILDING" || !strings.Contains(scan["failureMessage"].(string), "access denied") {
+		t.Fatalf("scan of a denied object: %v", scan)
+	}
+	if items := ctmOK(t, ts, http.MethodGet, "/environments/"+env+"/code-findings", nil, http.StatusOK)["items"].([]any); len(items) != 0 {
+		t.Fatalf("denied scan reported findings: %v", items)
+	}
+	// Lifting the denial lets the next run read the code.
+	if err := srv.s3.DeleteBucketPolicy("ctm-getdeny"); err != nil {
+		t.Fatal(err)
+	}
+	run = ctmOK(t, ts, http.MethodPost, "/environments/"+env+"/code-scans", map[string]any{}, http.StatusCreated)["scan"].(map[string]any)["scanRunId"].(string)
+	if scan := ctmOK(t, ts, http.MethodGet, "/environments/"+env+"/code-scans/"+run, nil, http.StatusOK)["scan"].(map[string]any); scan["status"] != "SUCCEEDED" {
+		t.Fatalf("allowed scan: %v", scan)
+	}
+	// Denying the listing later fails the run too.
+	if err := srv.s3.SetBucketPolicy("ctm-getdeny", ctmDeny("ctm-getdeny", "s3:ListBucket", "")); err != nil {
+		t.Fatal(err)
+	}
+	run = ctmOK(t, ts, http.MethodPost, "/environments/"+env+"/code-scans", map[string]any{}, http.StatusCreated)["scan"].(map[string]any)["scanRunId"].(string)
+	if scan := ctmOK(t, ts, http.MethodGet, "/environments/"+env+"/code-scans/"+run, nil, http.StatusOK)["scan"].(map[string]any); scan["status"] != "FAILED" ||
+		!strings.Contains(scan["failureMessage"].(string), "may not list") {
+		t.Fatalf("scan of a bucket it may not list: %v", scan)
+	}
+}

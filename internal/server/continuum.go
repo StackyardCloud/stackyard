@@ -203,7 +203,8 @@ func (s *Server) ctmServe(w http.ResponseWriter, r *http.Request, api *ctmAPI) b
 		api.fail(w, e)
 		return true
 	}
-	out, e := api.handlers[op.Name](s, conformed)
+	// Handlers that touch S3 for the caller authorize as that caller.
+	out, e := api.handlers[op.Name](s, s.withS3Caller(conformed, r))
 	if e != nil {
 		api.fail(w, e)
 		return true

@@ -19,13 +19,14 @@ import (
 // lock; stored nested maps are replaced, never edited in place.
 
 const (
-	ctmMaxEnvironments = 100
-	ctmMaxIntegrations = 100
-	ctmMaxAuthStates   = 100
-	ctmAuthLifetime    = 10 * time.Minute
-	ctmStageDelay      = 300 * time.Millisecond
-	ctmMaxPolicies     = 200
-	ctmArnPrefix       = "arn:aws:continuum:" + ctmRegion + ":" + ctmAccount + ":"
+	ctmMaxEnvironments  = 100
+	ctmMaxIntegrations  = 100
+	ctmMaxAuthStates    = 100
+	ctmAuthLifetime     = 10 * time.Minute
+	ctmStageDelay       = 300 * time.Millisecond
+	ctmMaxPolicies      = 200
+	ctmArnPrefix        = "arn:aws:continuum:" + ctmRegion + ":" + ctmAccount + ":"
+	ctmServicePrincipal = "continuum.amazonaws.com"
 )
 
 type ctmCollector struct {
@@ -49,6 +50,7 @@ type ctmIntegration struct {
 	details                 map[string]any // providerDetails
 	externalID, accessToken string         // never returned
 	created, updated        time.Time
+	caller                  s3Caller // who created it; scans read S3 as this caller
 }
 
 type ctmPolicy struct{ doc, rev string }
@@ -561,10 +563,14 @@ func (s *Server) ctmCreateIntegration(in map[string]any) (map[string]any, *ctmEr
 		return nil, ctmValidation("providerConfiguration takes exactly one of github, gitlab or s3")
 	}
 	cfg := ctmObj(pc, kind)
+	caller := s3CallerIn(in)
 	if kind == "s3" {
-		// S3 is consulted before taking the Continuum lock.
-		if _, err := s.s3.GetBucket(ctmStr(cfg, "bucket")); err != nil {
-			return nil, ctmValidation("bucket %s does not exist", ctmStr(cfg, "bucket"))
+		// S3 is consulted before taking the Continuum lock. A missing bucket
+		// and one the caller or Continuum may not list get the same error, so
+		// the answer doesn't reveal which buckets exist.
+		bucket := ctmStr(cfg, "bucket")
+		if _, err := s.s3.GetBucket(bucket); err != nil || !s.authorizeServiceS3As(caller, ctmServicePrincipal, bucket, "", "s3:ListBucket") {
+			return nil, ctmValidation("bucket %s does not exist or Continuum is not allowed to list it", bucket)
 		}
 	}
 	st := s.continuum
@@ -584,7 +590,7 @@ func (s *Server) ctmCreateIntegration(in map[string]any) (map[string]any, *ctmEr
 		return nil, ctmQuota("integrations", "an account has at most %d integrations", ctmMaxIntegrations)
 	}
 	now := time.Now().UTC()
-	ig := &ctmIntegration{id: ctmNewID(8), name: name, created: now, updated: now}
+	ig := &ctmIntegration{id: ctmNewID(8), name: name, created: now, updated: now, caller: caller}
 	switch kind {
 	case "github":
 		state := ctmStr(ctmObj(cfg, "authorization"), "state")

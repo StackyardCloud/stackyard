@@ -45,6 +45,7 @@ type ctmScan struct {
 // ctmSourcePlan is one source to read: an S3 bucket and prefix, or a
 // CodeCommit repository and branch.
 type ctmSourcePlan struct {
+	caller                       s3Caller // the S3 integration's creator
 	bucket, prefix               string
 	repository, ccRepo, ccBranch string
 }
@@ -121,7 +122,7 @@ func (st *ctmStore) plan(e *ctmEnv) ([]ctmSourcePlan, *ctmErr) {
 		if ig == nil {
 			continue
 		}
-		out = append(out, ctmSourcePlan{bucket: ctmStr(ctmObj(ig.details, "s3"), "bucket"), prefix: ctmStr(item, "codePrefix")})
+		out = append(out, ctmSourcePlan{caller: ig.caller, bucket: ctmStr(ctmObj(ig.details, "s3"), "bucket"), prefix: ctmStr(item, "codePrefix")})
 	}
 	for _, raw := range ctmList(e.source, "repositorySources") {
 		item, _ := raw.(map[string]any)
@@ -210,7 +211,7 @@ func (s *Server) ctmCollect(plan []ctmSourcePlan) ([]ctmHit, string, string) {
 		var srcs []ctmSourceFile
 		var err error
 		if p.bucket != "" {
-			srcs, err = s.ctmReadBucket(p.bucket, p.prefix, cgsMaxScanFiles-files, budget)
+			srcs, err = s.ctmReadBucket(p.caller, p.bucket, p.prefix, cgsMaxScanFiles-files, budget)
 		} else {
 			srcs, err = s.codecommit.ctmReadFiles(p.ccRepo, p.ccBranch, cgsMaxScanFiles-files, budget)
 		}
@@ -242,8 +243,14 @@ func (s *Server) ctmCollect(plan []ctmSourcePlan) ([]ctmHit, string, string) {
 }
 
 // ctmReadBucket returns the source files under prefix in a Stackyard S3
-// bucket, at most maxFiles of them and budget bytes in all.
-func (s *Server) ctmReadBucket(bucket, prefix string, maxFiles, budget int) ([]ctmSourceFile, error) {
+// bucket, at most maxFiles of them and budget bytes in all. The listing and
+// every object read are authorized for the integration's creator and the
+// Continuum service principal; a refusal fails the run instead of skipping
+// the file, so a scan never reports clean code it wasn't allowed to read.
+func (s *Server) ctmReadBucket(c s3Caller, bucket, prefix string, maxFiles, budget int) ([]ctmSourceFile, error) {
+	if !s.authorizeServiceS3As(c, ctmServicePrincipal, bucket, "", "s3:ListBucket") {
+		return nil, errors.New("access denied: Continuum may not list s3://" + bucket + "/" + prefix)
+	}
 	objs, _, _, err := s.s3.ListObjectsPaged(bucket, prefix, "", "", ctmMaxListKeys)
 	if err != nil {
 		return nil, errors.New("S3 source bucket " + bucket + " can't be read")
@@ -255,6 +262,9 @@ func (s *Server) ctmReadBucket(bucket, prefix string, maxFiles, budget int) ([]c
 		}
 		if !cgsSourceExts[strings.ToLower(path.Ext(o.Key))] || o.SizeBytes > cgsMaxFileBytes || len(o.Key) > cgsMaxPath {
 			continue
+		}
+		if !s.authorizeServiceS3As(c, ctmServicePrincipal, bucket, o.Key, "s3:GetObject") {
+			return nil, errors.New("access denied: Continuum may not read s3://" + bucket + "/" + o.Key)
 		}
 		obj, err := s.s3.GetObject(bucket, o.Key)
 		if err != nil {
