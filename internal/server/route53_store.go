@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -20,7 +21,14 @@ type route53Store struct {
 	trafficPolicyID         string
 	trafficPolicyInstanceID string
 	keySigningKeyName       string
+
+	// zones maps the hosted zones created here to their names, so other
+	// services (Route 53 Global Resolver) can check a zone ID exists.
+	zones map[string]string
 }
+
+// route53MaxTrackedZones bounds zones; AWS's default quota is 500 per account.
+const route53MaxTrackedZones = 10000
 
 func newRoute53Store() *route53Store {
 	return &route53Store{
@@ -34,6 +42,7 @@ func newRoute53Store() *route53Store {
 		trafficPolicyID:         "tp-stackyard-01",
 		trafficPolicyInstanceID: "tpi-stackyard-01",
 		keySigningKeyName:       "stackyard-ksk",
+		zones:                   map[string]string{},
 	}
 }
 
@@ -59,6 +68,7 @@ func (s *route53Store) Handle(action string, pathParams map[string]string) route
 		s.changeID = s.route53NextChangeIDLocked()
 		hostedZoneID = s.hostedZoneID
 		changeID = s.changeID
+		s.trackZoneLocked(hostedZoneID, "stackyard.example.com.")
 		return route53XMLResult(
 			"CreateHostedZoneResponse",
 			route53LocationHeader("/2013-04-01/hostedzone/"+hostedZoneID),
@@ -85,6 +95,7 @@ func (s *route53Store) Handle(action string, pathParams map[string]string) route
 	case "UpdateHostedZoneComment":
 		return route53XMLResult("UpdateHostedZoneCommentResponse", nil, route53HostedZoneXML(hostedZoneID))
 	case "DeleteHostedZone":
+		delete(s.zones, hostedZoneID)
 		return route53XMLResult("DeleteHostedZoneResponse", nil, route53ChangeInfoXML(changeID, "PENDING", now))
 	case "ChangeResourceRecordSets":
 		s.changeID = s.route53NextChangeIDLocked()
@@ -315,6 +326,7 @@ func (s *route53Store) CreateZoneForDomain(domain string) (string, []string) {
 	s.mu.Lock()
 	id := s.route53NextHostedZoneIDLocked()
 	s.hostedZoneID = id
+	s.trackZoneLocked(id, strings.TrimSuffix(domain, ".")+".")
 	s.mu.Unlock()
 	var h uint32 = 2166136261
 	for i := 0; i < len(domain); i++ {
@@ -326,6 +338,22 @@ func (s *route53Store) CreateZoneForDomain(domain string) (string, []string) {
 		fmt.Sprintf("ns-%d.awsdns-%02d.org", (h>>6)%2048, (h>>6)%64),
 		fmt.Sprintf("ns-%d.awsdns-%02d.co.uk", (h>>9)%2048, (h>>9)%64),
 	}
+}
+
+func (s *route53Store) trackZoneLocked(id, name string) {
+	if len(s.zones) < route53MaxTrackedZones {
+		s.zones[id] = name
+	}
+}
+
+// HostedZoneName returns the name of a hosted zone created in this store.
+// It accepts a bare ID or the /hostedzone/ID form.
+func (s *route53Store) HostedZoneName(id string) (string, bool) {
+	id = strings.TrimPrefix(id, "/hostedzone/")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	name, ok := s.zones[id]
+	return name, ok
 }
 
 func (s *route53Store) route53NextChangeIDLocked() string {

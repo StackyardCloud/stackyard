@@ -332,6 +332,7 @@
         <a href="#route53">Route 53</a>
         <a href="#networkmanager">Network Manager</a>
         <a href="#route53profiles">Route 53 Profiles</a>
+        <a href="#route53globalresolver">Route 53 Global Resolver</a>
         <a href="#serverlessrepo">Serverless Application Repository</a>
         <a href="#route53domains">Route 53 Domains</a>
         <a href="#servicecatalog">Service Catalog</a>
@@ -27152,6 +27153,87 @@
         <summary>Examples</summary>
         <ul>
         <li><code>route53profiles</code>: <code>docker compose -f examples/aws/route53profiles/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="route53globalresolver" class="service">
+
+        <div class="service-header">
+        <h2>Amazon Route 53 Global Resolver</h2>
+        <p>SigV4 signed with service <code>route53globalresolver</code>. REST JSON API (<code>/global-resolver</code>, <code>/dns-views</code>, <code>/firewall-domain-lists</code>, <code>/firewall-rules</code>, <code>/access-sources</code>, <code>/tokens</code>, <code>/core-network-endpoints</code>, <code>/hosted-zone-associations</code>, <code>/tag-resource</code> ...); only requests signed for route53globalresolver are claimed, so Route 53, Route 53 Resolver, Profiles and Domains keep their traffic. Resources report CREATING, UPDATING, ENABLING, DISABLING or DELETING for one second, then OPERATIONAL (or DISABLED); deletes remove what belongs to the resource (a resolver's views, domain lists and endpoints; a view's rules, access sources, tokens and hosted zone associations). DNS views enable and disable; ListSharedDNSViews is empty because Stackyard runs one account. Firewall domain lists take ADD/REMOVE/REPLACE updates of up to 1000 domains and ImportFirewallDomains REPLACE from a Stackyard S3 object (1 MiB, 10000 domains per list, 100000 in all), read with the caller's and the <code>route53globalresolver.amazonaws.com</code> principal's S3 access. Rules match a custom or AWS managed list or a DGA/DNS-tunneling protection, with BLOCK response and override checks, unique names and priorities per view, and batch create/update/delete of up to 100 rules reporting each item. Access sources take a CIDR (family checked against ipAddressType) or a core network endpoint and segment; access tokens are random and returned only by CreateAccessToken. Core network endpoints must name a Network Manager core network, and segments must be in its LIVE policy; AssociateHostedZone checks the zone exists in Stackyard Route 53. All 53 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: route53globalresolver</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Route 53 Global Resolver API action catalog. See <code>internal/server/route53globalresolver_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AssociateHostedZone</code></td></tr>
+        <tr><td><code>BatchCreateFirewallRule</code></td></tr>
+        <tr><td><code>BatchDeleteFirewallRule</code></td></tr>
+        <tr><td><code>BatchUpdateFirewallRule</code></td></tr>
+        <tr><td><code>CreateAccessSource</code></td></tr>
+        <tr><td><code>CreateAccessToken</code></td></tr>
+        <tr><td><code>CreateCoreNetworkEndpoint</code></td></tr>
+        <tr><td><code>CreateDNSView</code></td></tr>
+        <tr><td><code>CreateFirewallDomainList</code></td></tr>
+        <tr><td><code>CreateFirewallRule</code></td></tr>
+        <tr><td><code>CreateGlobalResolver</code></td></tr>
+        <tr><td><code>DeleteAccessSource</code></td></tr>
+        <tr><td><code>DeleteAccessToken</code></td></tr>
+        <tr><td><code>DeleteCoreNetworkEndpoint</code></td></tr>
+        <tr><td><code>DeleteDNSView</code></td></tr>
+        <tr><td><code>DeleteFirewallDomainList</code></td></tr>
+        <tr><td><code>DeleteFirewallRule</code></td></tr>
+        <tr><td><code>DeleteGlobalResolver</code></td></tr>
+        <tr><td><code>DisableDNSView</code></td></tr>
+        <tr><td><code>DisassociateHostedZone</code></td></tr>
+        <tr><td><code>EnableDNSView</code></td></tr>
+        <tr><td><code>GetAccessSource</code></td></tr>
+        <tr><td><code>GetAccessToken</code></td></tr>
+        <tr><td><code>GetCoreNetworkEndpoint</code></td></tr>
+        <tr><td><code>GetDNSView</code></td></tr>
+        <tr><td><code>GetFirewallDomainList</code></td></tr>
+        <tr><td><code>GetFirewallRule</code></td></tr>
+        <tr><td><code>GetGlobalResolver</code></td></tr>
+        <tr><td><code>GetHostedZoneAssociation</code></td></tr>
+        <tr><td><code>GetManagedFirewallDomainList</code></td></tr>
+        <tr><td><code>ImportFirewallDomains</code></td></tr>
+        <tr><td><code>ListAccessSources</code></td></tr>
+        <tr><td><code>ListAccessTokens</code></td></tr>
+        <tr><td><code>ListCoreNetworkEndpoints</code></td></tr>
+        <tr><td><code>ListDNSViews</code></td></tr>
+        <tr><td><code>ListFirewallDomainLists</code></td></tr>
+        <tr><td><code>ListFirewallDomains</code></td></tr>
+        <tr><td><code>ListFirewallRules</code></td></tr>
+        <tr><td><code>ListGlobalResolvers</code></td></tr>
+        <tr><td><code>ListHostedZoneAssociations</code></td></tr>
+        <tr><td><code>ListManagedFirewallDomainLists</code></td></tr>
+        <tr><td><code>ListSharedDNSViews</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateAccessSource</code></td></tr>
+        <tr><td><code>UpdateAccessToken</code></td></tr>
+        <tr><td><code>UpdateCoreNetworkEndpoint</code></td></tr>
+        <tr><td><code>UpdateDNSView</code></td></tr>
+        <tr><td><code>UpdateFirewallDomains</code></td></tr>
+        <tr><td><code>UpdateFirewallRule</code></td></tr>
+        <tr><td><code>UpdateGlobalResolver</code></td></tr>
+        <tr><td><code>UpdateHostedZoneAssociation</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>route53globalresolver</code>: <code>docker compose -f examples/aws/route53-global-resolver/docker-compose.yml up --build</code></li>
         </ul>
         </details>
         </section>

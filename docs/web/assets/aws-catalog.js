@@ -511,6 +511,14 @@ window.AWS_SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/route53profiles/docker-compose.yml"
   },
   {
+    id: "route53globalresolver",
+    name: "Route 53 Global Resolver",
+    category: "integration",
+    summary: "Global resolvers with anycast addresses, DNS views that enable and disable, DNS Firewall domain lists (custom, AWS managed and imported from S3) and rules, access sources, one-time access tokens, Cloud WAN core network endpoints and Route 53 hosted zone associations.",
+    docsHref: "../../../index.html#route53globalresolver",
+    exampleHref: "../../../../examples/aws/route53-global-resolver/docker-compose.yml"
+  },
+  {
     id: "serverlessrepo",
     name: "Serverless Application Repository",
     category: "integration",

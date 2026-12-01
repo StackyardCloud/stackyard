@@ -591,6 +591,7 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "backupgateway": {"cli": "backup-gateway", "ops_file": REPO_ROOT / "internal/server/backupgateway_ops.go"},
     "pi": {"cli": "pi", "ops_file": REPO_ROOT / "internal/server/pi_ops.go"},
     "codegurusecurity": {"cli": "codeguru-security", "ops_file": REPO_ROOT / "internal/server/codegurusecurity_ops.go"},
+    "route53globalresolver": {"cli": "route53globalresolver", "ops_file": REPO_ROOT / "internal/server/route53globalresolver_ops.go"},
     "lambdacore": {"cli": "lambda-core", "ops_file": REPO_ROOT / "internal/server/lambdacore_ops.go"},
     "lambdaweb": {"cli": "lambda-web", "ops_file": REPO_ROOT / "internal/server/lambdaweb_ops.go"},
     "lambdamicrovms": {"cli": "lambda-microvms", "ops_file": REPO_ROOT / "internal/server/lambdamicrovms_ops.go"},
@@ -2040,6 +2041,9 @@ SERVICE_ALIASES = {
     "awselementalmediapackagevod": "mediapackagevod",
     "privatecaconnectorforscep": "pcaconnectorscep",
     "route53-profiles": "route53profiles",
+    "route53globalresolver": "route53globalresolver",
+    "route53-global-resolver": "route53globalresolver",
+    "amazonroute53globalresolver": "route53globalresolver",
     "amazonroute53profiles": "route53profiles",
     "serverlessrepo": "serverlessrepo",
     "serverlessapplicationrepository": "serverlessrepo",
@@ -3480,6 +3484,7 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "connectcontactlens": {},
     "budgets": {},
     "codegurusecurity": {},
+    "route53globalresolver": {},
     "lambdacore": {},
     "lambdaweb": {},
     "lambdamicrovms": {},
@@ -43303,6 +43308,173 @@ def lambdamicrovms_hydrate_payload(
     return payload
 
 
+R53GR_BUCKET = "stackyard-r53gr-domains"
+R53GR_REGIONS = ["us-east-1", "us-west-2"]
+
+
+def r53gr_cli(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, body: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, "route53globalresolver", op, env, ["--cli-input-json", json.dumps(body)])
+    return data if isinstance(data, dict) else {}
+
+
+def r53gr_name(kind: str) -> str:
+    return f"sy-{kind}-{time.time_ns() % 10**12}"
+
+
+def r53gr_new(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], kind: str) -> str:
+    """A fresh resource of kind on the shared resolver/view; returns its ID."""
+    state = RUNTIME_STATE["route53globalresolver"]
+    gr, view = state.get("gr", ""), state.get("view", "")
+    if kind == "gr":
+        body, op = {"name": r53gr_name("gr"), "regions": R53GR_REGIONS}, "create-global-resolver"
+    elif kind == "view":
+        body, op = {"globalResolverId": gr, "name": r53gr_name("view")}, "create-dns-view"
+    elif kind == "list":
+        body, op = {"globalResolverId": gr, "name": r53gr_name("list")}, "create-firewall-domain-list"
+    elif kind == "rule":
+        body, op = {"dnsViewId": view, "name": r53gr_name("rule"), "action": "ALERT", "firewallDomainListId": "mdl-threat-malware"}, "create-firewall-rule"
+    elif kind == "src":
+        body, op = {"dnsViewId": view, "protocol": "DOH", "cidr": "10.20.0.0/16", "name": r53gr_name("src")[:32]}, "create-access-source"
+    elif kind == "tok":
+        body, op = {"dnsViewId": view, "name": r53gr_name("tok")[:32]}, "create-access-token"
+    elif kind == "cne":
+        body, op = {"globalResolverId": gr, "coreNetworkArn": state.get("core", ""), "name": r53gr_name("cne"),
+                    "ipAddresses": [{"ipv4Address": r53gr_ipv4(), "dnsLabel": "dns", "regionScope": "ALL"}]}, "create-core-network-endpoint"
+    else:
+        return ""
+    return str(r53gr_cli(aws_bin, endpoint_url, region, env, op, body).get("id") or "")
+
+
+def r53gr_ipv4() -> str:
+    n = time.time_ns() // 1000
+    return f"10.{(n >> 16) % 256}.{(n >> 8) % 256}.{n % 254 + 1}"
+
+
+def r53gr_zone(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "route53", "create-hosted-zone", env, [
+        "--name", f"r53gr-{time.time_ns()}.example", "--caller-reference", f"r53gr-{time.time_ns()}",
+    ])
+    zone = str(((data or {}).get("HostedZone") or {}).get("Id") or "") if isinstance(data, dict) else ""
+    return zone.removeprefix("/hostedzone/")
+
+
+def r53gr_core_network(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    gn = run_aws_json(aws_bin, endpoint_url, region, "networkmanager", "create-global-network", env, []) or {}
+    gn_id = str((gn.get("GlobalNetwork") or {}).get("GlobalNetworkId") or "")
+    core = run_aws_json(aws_bin, endpoint_url, region, "networkmanager", "create-core-network", env, ["--global-network-id", gn_id]) or {}
+    return str((core.get("CoreNetwork") or {}).get("CoreNetworkArn") or "")
+
+
+def r53gr_seed(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    state = RUNTIME_STATE.setdefault("route53globalresolver", {})
+    if state.get("gr"):
+        return state
+    state["gr"] = r53gr_new(aws_bin, endpoint_url, region, env, "gr")
+    gr = r53gr_cli(aws_bin, endpoint_url, region, env, "get-global-resolver", {"globalResolverId": state["gr"]})
+    state["gr_arn"] = str(gr.get("arn") or "")
+    view = r53gr_cli(aws_bin, endpoint_url, region, env, "create-dns-view", {"globalResolverId": state["gr"], "name": r53gr_name("view")})
+    state["view"], state["view_arn"] = str(view.get("id") or ""), str(view.get("arn") or "")
+    for kind in ("list", "rule", "src", "tok"):
+        state[kind] = r53gr_new(aws_bin, endpoint_url, region, env, kind)
+    state["core"] = r53gr_core_network(aws_bin, endpoint_url, region, env)
+    state["cne"] = r53gr_new(aws_bin, endpoint_url, region, env, "cne")
+    zone = r53gr_zone(aws_bin, endpoint_url, region, env)
+    hza = r53gr_cli(aws_bin, endpoint_url, region, env, "associate-hosted-zone",
+                    {"hostedZoneId": zone, "resourceArn": state["view_arn"], "name": r53gr_name("hza")})
+    state["hza"] = str(hza.get("id") or "")
+    run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", R53GR_BUCKET])
+    with tempfile.NamedTemporaryFile(prefix="stackyard-r53gr-", suffix=".txt") as tmp:
+        tmp.write(b"# Stackyard coverage\nbad.example\n*.tracker.example\n")
+        tmp.flush()
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "put-object", env,
+                     ["--bucket", R53GR_BUCKET, "--key", "domains.txt", "--body", tmp.name])
+    return state
+
+
+def route53globalresolver_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared resolver with a view, domain list, rule, access source and token,
+    core network endpoint and hosted zone association; deletes get their own."""
+    op = endpoint.operation
+    st = r53gr_seed(aws_bin, endpoint_url, region, env)
+
+    def new(kind: str) -> str:
+        return r53gr_new(aws_bin, endpoint_url, region, env, kind)
+
+    gr, view, lst = st["gr"], st["view"], st["list"]
+    simple = {
+        "CreateGlobalResolver": lambda: {"name": r53gr_name("gr"), "regions": R53GR_REGIONS, "description": "Stackyard coverage",
+                                         "ipAddressType": "DUAL_STACK", "clientToken": r53gr_name("tok"), "tags": {"team": "dns"}},
+        "GetGlobalResolver": lambda: {"globalResolverId": gr},
+        "UpdateGlobalResolver": lambda: {"globalResolverId": gr, "description": f"updated {time.time_ns()}"},
+        "DeleteGlobalResolver": lambda: {"globalResolverId": new("gr")},
+        "ListGlobalResolvers": lambda: {"maxResults": 10},
+        "CreateDNSView": lambda: {"globalResolverId": gr, "name": r53gr_name("view"), "dnssecValidation": "ENABLED", "tags": {"team": "dns"}},
+        "GetDNSView": lambda: {"dnsViewId": view},
+        "UpdateDNSView": lambda: {"dnsViewId": view, "description": f"updated {time.time_ns()}"},
+        "DeleteDNSView": lambda: {"dnsViewId": new("view")},
+        "DisableDNSView": lambda: {"dnsViewId": new("view")},
+        "ListDNSViews": lambda: {"globalResolverId": gr, "maxResults": 10},
+        "ListSharedDNSViews": lambda: {"maxResults": 10},
+        "CreateFirewallDomainList": lambda: {"globalResolverId": gr, "name": r53gr_name("list"), "description": "coverage"},
+        "GetFirewallDomainList": lambda: {"firewallDomainListId": lst},
+        "DeleteFirewallDomainList": lambda: {"firewallDomainListId": new("list")},
+        "ListFirewallDomainLists": lambda: {"globalResolverId": gr, "maxResults": 10},
+        "ListFirewallDomains": lambda: {"firewallDomainListId": lst, "maxResults": 10},
+        "UpdateFirewallDomains": lambda: {"firewallDomainListId": lst, "operation": "ADD", "domains": [f"d{time.time_ns()}.example"]},
+        "ImportFirewallDomains": lambda: {"firewallDomainListId": lst, "operation": "REPLACE", "domainFileUrl": f"s3://{R53GR_BUCKET}/domains.txt"},
+        "GetManagedFirewallDomainList": lambda: {"managedFirewallDomainListId": "mdl-threat-malware"},
+        "ListManagedFirewallDomainLists": lambda: {"managedFirewallDomainListType": "THREAT", "maxResults": 10},
+        "CreateFirewallRule": lambda: {"dnsViewId": view, "name": r53gr_name("rule"), "action": "BLOCK", "blockResponse": "NXDOMAIN",
+                                       "firewallDomainListId": lst, "qType": "A", "clientToken": r53gr_name("tok")},
+        "GetFirewallRule": lambda: {"firewallRuleId": st["rule"]},
+        "UpdateFirewallRule": lambda: {"firewallRuleId": st["rule"], "clientToken": r53gr_name("tok"), "description": "updated"},
+        "DeleteFirewallRule": lambda: {"firewallRuleId": new("rule")},
+        "ListFirewallRules": lambda: {"dnsViewId": view, "maxResults": 10},
+        "BatchCreateFirewallRule": lambda: {"firewallRules": [{"dnsViewId": view, "name": r53gr_name("rule"), "action": "ALERT",
+                                                               "clientToken": r53gr_name("tok"), "firewallDomainListId": lst}]},
+        "BatchUpdateFirewallRule": lambda: {"firewallRules": [{"firewallRuleId": st["rule"], "description": f"batch {time.time_ns()}"}]},
+        "BatchDeleteFirewallRule": lambda: {"firewallRules": [{"firewallRuleId": new("rule")}]},
+        "CreateAccessSource": lambda: {"dnsViewId": view, "protocol": "DOT", "cidr": "192.0.2.0/24", "name": r53gr_name("src")[:32]},
+        "GetAccessSource": lambda: {"accessSourceId": st["src"]},
+        "UpdateAccessSource": lambda: {"accessSourceId": st["src"], "protocol": "DOT"},
+        "DeleteAccessSource": lambda: {"accessSourceId": new("src")},
+        "ListAccessSources": lambda: {"maxResults": 10},
+        "CreateAccessToken": lambda: {"dnsViewId": view, "name": r53gr_name("tok")[:32], "tags": {"team": "dns"}},
+        "GetAccessToken": lambda: {"accessTokenId": st["tok"]},
+        "UpdateAccessToken": lambda: {"accessTokenId": st["tok"], "name": r53gr_name("tok")[:32]},
+        "DeleteAccessToken": lambda: {"accessTokenId": new("tok")},
+        "ListAccessTokens": lambda: {"dnsViewId": view, "maxResults": 10},
+        "CreateCoreNetworkEndpoint": lambda: {"globalResolverId": gr, "coreNetworkArn": st["core"], "name": r53gr_name("cne"),
+                                              "ipAddresses": [{"ipv4Address": r53gr_ipv4(), "dnsLabel": "dns", "regionScope": "REGIONAL", "regions": ["us-west-2"]}]},
+        "GetCoreNetworkEndpoint": lambda: {"coreNetworkEndpointId": st["cne"]},
+        "UpdateCoreNetworkEndpoint": lambda: {"coreNetworkEndpointId": st["cne"], "updateIpAddresses": [
+            {"operation": "ADD", "ipv4Address": r53gr_ipv4(), "dnsLabel": "extra", "regionScope": "ALL"}]},
+        "DeleteCoreNetworkEndpoint": lambda: {"coreNetworkEndpointId": new("cne")},
+        "ListCoreNetworkEndpoints": lambda: {"maxResults": 10},
+        "AssociateHostedZone": lambda: {"hostedZoneId": r53gr_zone(aws_bin, endpoint_url, region, env), "resourceArn": st["view_arn"], "name": r53gr_name("hza")},
+        "GetHostedZoneAssociation": lambda: {"hostedZoneAssociationId": st["hza"]},
+        "UpdateHostedZoneAssociation": lambda: {"hostedZoneAssociationId": st["hza"], "name": r53gr_name("hza")},
+        "ListHostedZoneAssociations": lambda: {"resourceArn": st["view_arn"], "maxResults": 10},
+        "TagResource": lambda: {"resourceArn": st["gr_arn"], "tags": {"env": "coverage"}},
+        "UntagResource": lambda: {"resourceArn": st["gr_arn"], "tagKeys": ["env"]},
+        "ListTagsForResource": lambda: {"resourceArn": st["gr_arn"]},
+    }
+    if op in simple:
+        return simple[op]()
+    if op == "EnableDNSView":
+        fresh = new("view")
+        r53gr_cli(aws_bin, endpoint_url, region, env, "disable-dns-view", {"dnsViewId": fresh})
+        return {"dnsViewId": fresh}
+    if op == "DisassociateHostedZone":
+        zone = r53gr_zone(aws_bin, endpoint_url, region, env)
+        r53gr_cli(aws_bin, endpoint_url, region, env, "associate-hosted-zone",
+                  {"hostedZoneId": zone, "resourceArn": st["view_arn"], "name": r53gr_name("hza")})
+        return {"hostedZoneId": zone, "resourceArn": st["view_arn"]}
+    return payload
+
+
 def hydrate_payload_with_service_state(
     aws_bin: str,
     endpoint: Endpoint,
@@ -43314,6 +43486,8 @@ def hydrate_payload_with_service_state(
     if not isinstance(payload, dict):
         return payload
 
+    if endpoint.service == "route53globalresolver":
+        return route53globalresolver_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "mturk":
         return mturk_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "workdocs":
