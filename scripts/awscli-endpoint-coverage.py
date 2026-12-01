@@ -43079,6 +43079,7 @@ def signerdata_hydrate_payload(
         return {"signatureTimestamp": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "platformId": SGND_PLATFORM, "profileVersionArn": state["profile"], "jobArn": state["job"],
                 "certificateHashes": ["a1b2c3d4"]}
+    return payload
 
 
 BILL_PRIMARY_VIEW = "arn:aws:billing::123456789012:billingview/primary"
