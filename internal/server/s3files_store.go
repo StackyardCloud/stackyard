@@ -160,10 +160,16 @@ func (s *Server) s3fBucketAllowed(r *http.Request, bucket, prefix string) bool {
 		return false
 	}
 	caller := s.s3CallerOf(r)
+	// A Deny anywhere at or under the prefix refuses serving it.
+	if serviceS3DeniesUnder(s.s3, caller, s3fPrincipal, bucket, prefix, []string{"s3:GetObject", "s3:PutObject"}) {
+		return false
+	}
 	for _, a := range s3fBucketActions {
 		key := ""
 		if a.onKey == "prefix" {
-			key = prefix
+			// Object actions are checked on an object resource:
+			// bucket/prefix* (bucket/* for an empty prefix).
+			key = prefix + "*"
 		}
 		if !s.authorizeServiceS3As(caller, s3fPrincipal, bucket, key, a.action) {
 			return false

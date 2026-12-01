@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -111,6 +112,33 @@ func TestS3FilesStage1FileSystemsMountsAndAccessPoints(t *testing.T) {
 	}
 	if status, out := s3fCall(t, ts, http.MethodPut, "/file-systems", `{"bucket":"arn:aws:s3:::s3f-readonly","prefix":"p/","acceptBucketWarning":true,`+role+`}`); status != http.StatusNotFound {
 		t.Fatalf("write-denied bucket: %d %v", status, out)
+	}
+	// Object Denies that overlap the served prefix refuse it: bucket/* with
+	// an empty prefix, a sub-path of the prefix, and a parent of it. A Deny
+	// on a sibling path doesn't.
+	for i, c := range []struct {
+		deny, prefix string
+		refused      bool
+	}{
+		{"*", "", true},
+		{"data/secret/*", "data/", true},
+		{"data/*", "data/reports/", true},
+		{"data/secret/key.txt", "data/", true},
+		{"logs/*", "data/", false},
+		{"data/*", "", true},
+	} {
+		bucket := fmt.Sprintf("s3f-overlap-%d", i)
+		if _, err := srv.s3.CreateBucket(bucket); err != nil {
+			t.Fatal(err)
+		}
+		policy := `{"Statement":[{"Effect":"Deny","Principal":{"Service":"s3files.amazonaws.com"},"Action":"s3:GetObject","Resource":"arn:aws:s3:::` + bucket + `/` + c.deny + `"}]}`
+		if err := srv.s3.SetBucketPolicy(bucket, policy); err != nil {
+			t.Fatal(err)
+		}
+		status, out := s3fCall(t, ts, http.MethodPut, "/file-systems", `{"bucket":"arn:aws:s3:::`+bucket+`","prefix":"`+c.prefix+`","acceptBucketWarning":true,`+role+`}`)
+		if refused := status == http.StatusNotFound; refused != c.refused {
+			t.Fatalf("Deny %s serving %q: %d %v", c.deny, c.prefix, status, out)
+		}
 	}
 	fs := s3fOK(t, ts, http.StatusCreated, http.MethodPut, "/file-systems", `{"bucket":"arn:aws:s3:::s3f-versioned","prefix":"data/","clientToken":"t1",`+role+`,"tags":[{"key":"Name","value":"shared"}]}`)
 	id := fs["fileSystemId"].(string)

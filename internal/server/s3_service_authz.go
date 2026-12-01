@@ -136,3 +136,68 @@ func servicePrincipalMatches(principal any, service string) bool {
 	}
 	return false
 }
+
+// serviceS3DeniesUnder reports whether the bucket policy has a Deny, for the
+// caller or servicePrincipal, of any of actions on some object at or under
+// prefix. It is for services that serve a whole prefix (S3 Files): a Deny on
+// bucket/data/secret/* must refuse serving data/, which a check of the single
+// resource bucket/data/* can't see. Deny resources overlap the prefix when
+// their object pattern's literal head (up to the first * or ?) and the prefix
+// are one a prefix of the other; patterns without wildcards overlap when they
+// start with the prefix. The test errs towards refusing: a pattern such as
+// data/??x counts as overlapping data/ even if no key could match both.
+func serviceS3DeniesUnder(svc *s3.Service, c s3Caller, servicePrincipal, bucket, prefix string, actions []string) bool {
+	policy, err := svc.GetBucketPolicy(bucket)
+	if err != nil || strings.TrimSpace(policy) == "" {
+		return false
+	}
+	requester := c.requester
+	if requester == "" {
+		requester = "anonymous"
+	}
+	bucketARN := "arn:aws:s3:::" + bucket
+	for _, stmt := range parsePolicyStatements(policy) {
+		if !strings.EqualFold(stmt.Effect, "Deny") ||
+			!(principalMatches(stmt.Principal, requester) || servicePrincipalMatches(stmt.Principal, servicePrincipal)) {
+			continue
+		}
+		hit := false
+		for _, a := range actions {
+			hit = hit || actionMatches(stmt.Actions, a)
+		}
+		if !hit {
+			continue
+		}
+		for _, res := range stmt.Resources {
+			if s3ObjectPatternOverlaps(strings.TrimSpace(res), bucketARN, prefix) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// s3ObjectPatternOverlaps reports whether policy resource res can name an
+// object of bucketARN at or under prefix.
+func s3ObjectPatternOverlaps(res, bucketARN, prefix string) bool {
+	if res == "*" {
+		return true
+	}
+	bucketPart, objPattern, hasObject := strings.Cut(res, "/")
+	if !hasObject {
+		// IAM wildcards cross "/", so arn:aws:s3:::name* also names objects.
+		return strings.HasSuffix(res, "*") && iscGlob(res, bucketARN+"/")
+	}
+	if !iscGlob(bucketPart, bucketARN) {
+		return false
+	}
+	head := objPattern
+	wild := false
+	if i := strings.IndexAny(objPattern, "*?"); i >= 0 {
+		head, wild = objPattern[:i], true
+	}
+	if strings.HasPrefix(head, prefix) {
+		return true
+	}
+	return wild && strings.HasPrefix(prefix, head)
+}
