@@ -186,6 +186,9 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     },
     "lexv2": {"cli": "lexv2-models", "ops_file": REPO_ROOT / "internal/server/lexv2_ops.go"},
     "lexruntimev2": {"cli": "lexv2-runtime", "ops_file": REPO_ROOT / "internal/server/lexruntimev2_ops.go"},
+    "lexmodelbuildingservice": {"cli": "lex-models", "ops_file": REPO_ROOT / "internal/server/lexmodelbuildingservice_ops.go"},
+    "lexruntimeservice": {"cli": "lex-runtime", "ops_file": REPO_ROOT / "internal/server/lexruntimeservice_ops.go"},
+    "voiceid": {"cli": "voice-id", "ops_file": REPO_ROOT / "internal/server/voiceid_ops.go"},
     "pinpoint": {"cli": "pinpoint", "ops_file": REPO_ROOT / "internal/server/pinpoint_ops.go"},
     "smsvoicev2": {
         "cli": "pinpoint-sms-voice-v2",
@@ -1215,6 +1218,14 @@ SERVICE_ALIASES = {
     "awslexv2": "lexv2",
     "aws lex v2": "lexv2",
     "lexruntimev2": "lexruntimev2",
+    "lexmodelbuildingservice": "lexmodelbuildingservice",
+    "lex-models": "lexmodelbuildingservice",
+    "lexmodels": "lexmodelbuildingservice",
+    "lexruntimeservice": "lexruntimeservice",
+    "lex-runtime": "lexruntimeservice",
+    "voiceid": "voiceid",
+    "voice-id": "voiceid",
+    "amazonvoiceid": "voiceid",
     "lexv2-runtime": "lexruntimev2",
     "lexv2runtime": "lexruntimev2",
     "lex runtime v2": "lexruntimev2",
@@ -3546,6 +3557,9 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "savingsplans": {},
     "lexv2": {},
     "lexruntimev2": {},
+    "lexmodelbuildingservice": {},
+    "lexruntimeservice": {},
+    "voiceid": {},
     "pinpoint": {},
     "smsvoicev2": {},
     "socialmessaging": {},
@@ -13768,6 +13782,10 @@ def generate_cli_input_payload(
             "apiId": "api-0123456789abcdef0123456789abcdef0123456789abcdef",
             "format": "SDL",
         }, None
+    if endpoint.service == "lexruntimeservice" and endpoint.operation in LEXR1_OUTFILE_OPERATIONS:
+        # post-content and put-session stream audio back, so the CLI needs
+        # explicit flags and an outfile even to print a skeleton.
+        return {"botName": "", "botAlias": "", "userId": ""}, None
     if endpoint.service == "lexruntimev2" and endpoint.operation in LEXRUNTIMEV2_OUTFILE_OPERATIONS:
         # recognize-utterance and put-session stream an audio body, so the CLI
         # needs explicit flags and an outfile even to print a skeleton.
@@ -14682,7 +14700,8 @@ def validate_output_schema(endpoint: Endpoint, stdout_text: str) -> str | None:
             return
 
         if type_name in {"string", "character", "blob"}:
-            if not isinstance(value, str):
+            # botocore decodes jsonvalue members (base64 JSON headers) into JSON values.
+            if not isinstance(value, str) and not (getattr(shape, "serialization", None) or {}).get("jsonvalue"):
                 errors.append(f"{label}: expected string")
             return
         if type_name in {"integer", "long", "short", "byte"}:
@@ -32018,6 +32037,9 @@ def lexruntimev2_hydrate_payload(
     op = endpoint.operation
     if op == "RecognizeText":
         hydrated["text"] = LEXRUNTIMEV2_UTTERANCE
+        # The skeleton's recursive subSlotToElicit nests an object without its
+        # required name, which the CLI rejects; this turn needs no session state.
+        hydrated.pop("sessionState", None)
     if op in {"GetSession", "DeleteSession"}:
         # These need a live session: start one with a turn.
         run_aws_json(
@@ -43023,6 +43045,384 @@ def lambdamicrovms_hydrate_payload(
     return payload
 
 
+LEXM1_ROLE = "arn:aws:iam::123456789012:role/stackyard-lex"
+LEXR1_OUTFILE_OPERATIONS = {"PostContent", "PutSession"}
+LEXR1_UTTERANCE = "order a small pizza"
+
+
+def lexm1_name(prefix: str) -> str:
+    """A unique Lex V1 name: V1 names take letters and underscores only."""
+    digits = str(time.time_ns())[-12:]
+    return prefix + "".join(chr(ord("a") + int(d)) for d in digits)
+
+
+def lexm1_cli(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, body: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, "lex-models", op, env, ["--cli-input-json", json.dumps(body)])
+    return data if isinstance(data, dict) else {}
+
+
+def lexm1_wait_bot(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], name: str, version: str) -> None:
+    for _ in range(40):
+        data = lexm1_cli(aws_bin, endpoint_url, region, env, "get-bot", {"name": name, "versionOrAlias": version})
+        if data.get("status") != "BUILDING":
+            return
+        time.sleep(0.25)
+
+
+def lexm1_slot_type_body(name: str) -> dict:
+    return {"name": name, "description": "Pizza sizes", "valueSelectionStrategy": "TOP_RESOLUTION",
+            "enumerationValues": [{"value": "small", "synonyms": ["tiny"]}, {"value": "large", "synonyms": ["big"]}]}
+
+
+def lexm1_intent_body(name: str, slot_type: str) -> dict:
+    return {
+        "name": name, "description": "Order a pizza",
+        "slots": [{"name": "Size", "slotConstraint": "Required", "slotType": slot_type, "slotTypeVersion": "1", "priority": 1,
+                   "valueElicitationPrompt": {"messages": [{"contentType": "PlainText", "content": "What size?"}], "maxAttempts": 2}}],
+        "sampleUtterances": ["order a {Size} pizza", "I want a pizza"],
+        "fulfillmentActivity": {"type": "ReturnIntent"},
+    }
+
+
+def lexm1_bot_body(name: str, intent: str, version: str = "$LATEST") -> dict:
+    return {
+        "name": name, "description": "Stackyard coverage bot", "locale": "en-US", "childDirected": False,
+        "intents": [{"intentName": intent, "intentVersion": version}],
+        "clarificationPrompt": {"messages": [{"contentType": "PlainText", "content": "Sorry, say that again?"}], "maxAttempts": 2},
+        "abortStatement": {"messages": [{"contentType": "PlainText", "content": "Goodbye."}]},
+        "idleSessionTTLInSeconds": 300,
+    }
+
+
+def lexm1_channel(endpoint_url: str, region: str, env: dict[str, str], bot: str, alias: str) -> str:
+    """Associate a Slack channel through Stackyard's console-only route."""
+    name = lexm1_name("chan")
+    url = f"{endpoint_url.rstrip('/')}/_stackyard/lex-models/bots/{bot}/aliases/{alias}/channels/{name}"
+    body = json.dumps({"type": "Slack", "description": "coverage", "botConfiguration": {"clientId": "123.456", "verificationToken": "t"}}).encode()
+    headers = sigv4_sign(method="PUT", url=url, body=body, service="lex", region=region,
+                         access_key=env.get("AWS_ACCESS_KEY_ID", ""), secret_key=env.get("AWS_SECRET_ACCESS_KEY", ""),
+                         session_token=env.get("AWS_SESSION_TOKEN", ""), extra_headers={"content-type": "application/json"})
+    req = urlrequest.Request(url=url, method="PUT", data=body, headers=headers)
+    try:
+        with urlrequest.urlopen(req, timeout=20.0) as resp:
+            resp.read()
+    except (urlerror.URLError, OSError) as exc:
+        print(f"lex-models channel association failed: {exc}", file=sys.stderr)
+    return name
+
+
+def lexm1_fixture(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    """A built bot (version 1, alias, channel) with an intent and slot type."""
+    state = RUNTIME_STATE.setdefault("lexmodelbuildingservice", {})
+    if state.get("bot"):
+        return state
+    slot_type, intent, bot, alias = lexm1_name("Sizes"), lexm1_name("Order"), lexm1_name("Pizza"), lexm1_name("live")
+    lexm1_cli(aws_bin, endpoint_url, region, env, "put-slot-type", {**lexm1_slot_type_body(slot_type), "createVersion": True})
+    lexm1_cli(aws_bin, endpoint_url, region, env, "put-intent", {**lexm1_intent_body(intent, slot_type), "createVersion": True})
+    lexm1_cli(aws_bin, endpoint_url, region, env, "put-bot", lexm1_bot_body(bot, intent))
+    lexm1_wait_bot(aws_bin, endpoint_url, region, env, bot, "$LATEST")
+    lexm1_cli(aws_bin, endpoint_url, region, env, "create-bot-version", {"name": bot})
+    lexm1_cli(aws_bin, endpoint_url, region, env, "put-bot-alias", {"name": alias, "botName": bot, "botVersion": "1"})
+    state.update({"slotType": slot_type, "intent": intent, "bot": bot, "alias": alias,
+                  "channel": lexm1_channel(endpoint_url, region, env, bot, alias)})
+    return state
+
+
+def lexm1_import_payload(name: str) -> str:
+    doc = {"metadata": {"schemaVersion": "1.0", "importType": "LEX", "importFormat": "JSON"}, "resource": lexm1_slot_type_body(name)}
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr(f"{name}_Export.json", json.dumps(doc))
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def lexmodelbuildingservice_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared built bot, alias, intent and slot type; destructive operations get their own."""
+    op = endpoint.operation
+    fx = lexm1_fixture(aws_bin, endpoint_url, region, env)
+    bot, intent, slot_type, alias = fx["bot"], fx["intent"], fx["slotType"], fx["alias"]
+    cli = lambda name, body: lexm1_cli(aws_bin, endpoint_url, region, env, name, body)  # noqa: E731
+    if op == "PutBot":
+        return {**lexm1_bot_body(lexm1_name("Bot"), intent), "processBehavior": "BUILD", "tags": [{"key": "team", "value": "bots"}]}
+    if op in {"GetBot"}:
+        return {"name": bot, "versionOrAlias": "1"}
+    if op in {"GetBotVersions", "CreateBotVersion"}:
+        return {"name": bot}
+    if op == "GetBots":
+        return {"maxResults": 10}
+    if op == "DeleteBot":
+        name = lexm1_name("Gone")
+        cli("put-bot", {**lexm1_bot_body(name, intent), "processBehavior": "SAVE"})
+        return {"name": name}
+    if op == "DeleteBotVersion":
+        name = lexm1_name("Old")
+        cli("put-bot", {**lexm1_bot_body(name, intent), "processBehavior": "SAVE", "createVersion": True})
+        return {"name": name, "version": "1"}
+    if op == "PutBotAlias":
+        return {"name": lexm1_name("alias"), "botName": bot, "botVersion": "1", "description": "coverage",
+                "conversationLogs": {"iamRoleArn": LEXM1_ROLE, "logSettings": [{"logType": "TEXT", "destination": "CLOUDWATCH_LOGS",
+                                     "resourceArn": "arn:aws:logs:us-east-1:123456789012:log-group:lex"}]},
+                "tags": [{"key": "stage", "value": "live"}]}
+    if op == "GetBotAlias":
+        return {"name": alias, "botName": bot}
+    if op == "GetBotAliases":
+        return {"botName": bot}
+    if op == "DeleteBotAlias":
+        name = lexm1_name("tmp")
+        cli("put-bot-alias", {"name": name, "botName": bot, "botVersion": "1"})
+        return {"name": name, "botName": bot}
+    if op == "GetBotChannelAssociation":
+        return {"name": fx["channel"], "botName": bot, "botAlias": alias}
+    if op == "GetBotChannelAssociations":
+        return {"botName": bot, "botAlias": alias}
+    if op == "DeleteBotChannelAssociation":
+        return {"name": lexm1_channel(endpoint_url, region, env, bot, alias), "botName": bot, "botAlias": alias}
+    if op == "PutIntent":
+        return {**lexm1_intent_body(lexm1_name("Intent"), slot_type), "createVersion": True}
+    if op == "GetIntent":
+        return {"name": intent, "version": "1"}
+    if op in {"GetIntentVersions", "CreateIntentVersion"}:
+        return {"name": intent}
+    if op in {"GetIntents", "GetSlotTypes"}:
+        return {"nameContains": "", "maxResults": 20}
+    if op in {"DeleteIntent", "DeleteIntentVersion"}:
+        name = lexm1_name("Drop")
+        cli("put-intent", {**lexm1_intent_body(name, slot_type), "createVersion": True})
+        return {"name": name, "version": "1"} if op == "DeleteIntentVersion" else {"name": name}
+    if op == "PutSlotType":
+        return {**lexm1_slot_type_body(lexm1_name("Type")), "createVersion": True}
+    if op == "GetSlotType":
+        return {"name": slot_type, "version": "1"}
+    if op in {"GetSlotTypeVersions", "CreateSlotTypeVersion"}:
+        return {"name": slot_type}
+    if op in {"DeleteSlotType", "DeleteSlotTypeVersion"}:
+        name = lexm1_name("Kind")
+        cli("put-slot-type", {**lexm1_slot_type_body(name), "createVersion": True})
+        return {"name": name, "version": "1"} if op == "DeleteSlotTypeVersion" else {"name": name}
+    if op == "GetBuiltinIntent":
+        return {"signature": "AMAZON.HelpIntent"}
+    if op in {"GetBuiltinIntents", "GetBuiltinSlotTypes"}:
+        return {"locale": "en-US", "maxResults": 20}
+    if op == "GetUtterancesView":
+        return {"botName": bot, "botVersions": ["1"], "statusType": "Detected"}
+    if op == "DeleteUtterances":
+        return {"botName": bot, "userId": "coverage-user"}
+    if op == "GetExport":
+        return {"name": bot, "version": "1", "resourceType": "BOT", "exportType": "LEX"}
+    if op == "StartImport":
+        return {"payload": lexm1_import_payload(lexm1_name("Imported")), "resourceType": "SLOT_TYPE",
+                "mergeStrategy": "FAIL_ON_CONFLICT"}
+    if op == "GetImport":
+        started = cli("start-import", {"payload": lexm1_import_payload(lexm1_name("Fetched")), "resourceType": "SLOT_TYPE",
+                                       "mergeStrategy": "OVERWRITE_LATEST"})
+        return {"importId": str(started.get("importId") or "missing")}
+    if op == "StartMigration":
+        return {"v1BotName": bot, "v1BotVersion": "1", "v2BotName": f"stackyard-migrated-{time.time_ns()}",
+                "v2BotRole": LEXM1_ROLE, "migrationStrategy": "CREATE_NEW"}
+    if op == "GetMigration":
+        started = cli("start-migration", {"v1BotName": bot, "v1BotVersion": "1", "v2BotName": f"stackyard-migrated-{time.time_ns()}",
+                                          "v2BotRole": LEXM1_ROLE, "migrationStrategy": "CREATE_NEW"})
+        return {"migrationId": str(started.get("migrationId") or "missing")}
+    if op == "GetMigrations":
+        return {"sortByAttribute": "MIGRATION_DATE_TIME", "sortByOrder": "DESCENDING", "maxResults": 10}
+    arn = f"arn:aws:lex:us-east-1:123456789012:bot:{bot}"
+    if op == "TagResource":
+        return {"resourceArn": arn, "tags": [{"key": "env", "value": "coverage"}]}
+    if op == "UntagResource":
+        return {"resourceArn": arn, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": arn}
+    return payload
+
+
+def lexruntimeservice_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Conversations with the lex-models fixture bot through its alias."""
+    op = endpoint.operation
+    fx = lexm1_fixture(aws_bin, endpoint_url, region, env)
+    user = f"coverage-{op.lower()}-{time.time_ns()}"
+    target = {"botName": fx["bot"], "botAlias": fx["alias"], "userId": user}
+    if op == "PostText":
+        return {**target, "inputText": LEXR1_UTTERANCE, "sessionAttributes": {"source": "coverage"}}
+    if op == "PostContent":
+        return target
+    if op == "PutSession":
+        return {**target, "dialogAction": {"type": "Delegate", "intentName": fx["intent"]}}
+    if op in {"GetSession", "DeleteSession"}:
+        run_aws_json(aws_bin, endpoint_url, region, "lex-runtime", "post-text", env, [
+            "--bot-name", fx["bot"], "--bot-alias", fx["alias"], "--user-id", user, "--input-text", "I want a pizza"])
+        return target
+    return payload
+
+
+def run_lexr1_outfile_operation(
+    endpoint: Endpoint, base_cmd: list[str], payload: dict[str, object], env: dict[str, str]
+) -> tuple[subprocess.CompletedProcess[str], list[str], str]:
+    """post-content and put-session return an audio stream, so the CLI takes
+    explicit flags and a positional outfile."""
+    cmd = list(base_cmd)
+    for flag, key in (("--bot-name", "botName"), ("--bot-alias", "botAlias"), ("--user-id", "userId")):
+        cmd.extend([flag, str(payload_value_case_insensitive(payload, key, "") or "")])
+    with tempfile.TemporaryDirectory(prefix="stackyard-awscli-lexr1-") as tmp:
+        cmd.extend(["--accept", "text/plain; charset=utf-8"])
+        if endpoint.operation == "PostContent":
+            input_path = Path(tmp) / "input.txt"
+            input_path.write_text(LEXR1_UTTERANCE, encoding="utf-8")
+            cmd.extend(["--content-type", "text/plain; charset=utf-8", "--input-stream", str(input_path)])
+        else:
+            action = payload_value_case_insensitive(payload, "dialogAction", {"type": "ElicitIntent"})
+            cmd.extend(["--dialog-action", json.dumps(action), "--session-attributes", json.dumps({"source": "coverage"})])
+        cmd.append(str(Path(tmp) / "reply.txt"))
+        cp = run_subprocess(cmd, env)
+    return cp, cmd, ""
+
+
+VID_ROLE = "arn:aws:iam::123456789012:role/stackyard-voiceid"
+
+
+def vid_cli(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, body: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, "voice-id", op, env, ["--cli-input-json", json.dumps(body)])
+    return data if isinstance(data, dict) else {}
+
+
+def vid_put(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], bucket: str, key: str, data: str) -> str:
+    with tempfile.TemporaryDirectory(prefix="stackyard-voiceid-") as tmp:
+        path = Path(tmp) / "object"
+        path.write_text(data, encoding="utf-8")
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "put-object", env, ["--bucket", bucket, "--key", key, "--body", str(path)])
+    return f"s3://{bucket}/{key}"
+
+
+def vid_run_job(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], body: dict, kind: str) -> str:
+    """Start an enrollment or registration job and wait for it to finish."""
+    start, describe = ("start-speaker-enrollment-job", "describe-speaker-enrollment-job") if kind == "enroll" else (
+        "start-fraudster-registration-job", "describe-fraudster-registration-job")
+    job = str((vid_cli(aws_bin, endpoint_url, region, env, start, body).get("Job") or {}).get("JobId") or "")
+    for _ in range(40):
+        data = vid_cli(aws_bin, endpoint_url, region, env, describe, {"DomainId": body["DomainId"], "JobId": job})
+        if (data.get("Job") or {}).get("JobStatus") not in {"SUBMITTED", "IN_PROGRESS"}:
+            break
+        time.sleep(0.25)
+    return job
+
+
+def vid_new_domain(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], key: str) -> str:
+    data = vid_cli(aws_bin, endpoint_url, region, env, "create-domain", {
+        "Name": f"stackyard-{time.time_ns()}", "ServerSideEncryptionConfiguration": {"KmsKeyId": key}})
+    return str((data.get("Domain") or {}).get("DomainId") or "")
+
+
+def vid_fixture(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    """A domain with an enrolled speaker, three registered fraudsters, a
+    second watchlist, and job manifests in Stackyard S3."""
+    state = RUNTIME_STATE.setdefault("voiceid", {})
+    if state.get("domain"):
+        return state
+    key_data = run_aws_json(aws_bin, endpoint_url, region, "kms", "create-key", env, ["--description", "voice id coverage"])
+    key = str(((key_data or {}).get("KeyMetadata") or {}).get("KeyId") or "") if isinstance(key_data, dict) else ""
+    domain = vid_new_domain(aws_bin, endpoint_url, region, env, key)
+    bucket = f"stackyard-voiceid-{time.time_ns()}"
+    run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", bucket])
+    audio = [vid_put(aws_bin, endpoint_url, region, env, bucket, f"audio/{n}.wav", f"voice {n}") for n in range(5)]
+    speaker = f"customer{time.time_ns()}"
+    enroll = vid_put(aws_bin, endpoint_url, region, env, bucket, "enroll.json", json.dumps({"Version": "2021-09-17",
+                     "SpeakerEnrollmentRequests": [{"RequestId": "r1", "SpeakerId": speaker, "AudioSourceUri": audio[0]}]}))
+    register = vid_put(aws_bin, endpoint_url, region, env, bucket, "register.json", json.dumps({"Version": "2021-09-17",
+                       "FraudsterRegistrationRequests": [{"RequestId": f"r{i}", "AudioSourceUri": audio[i]} for i in (1, 2, 3)]}))
+    common = {"DomainId": domain, "DataAccessRoleArn": VID_ROLE, "OutputDataConfig": {"S3Uri": f"s3://{bucket}/output/"}}
+    vid_run_job(aws_bin, endpoint_url, region, env, {**common, "InputDataConfig": {"S3Uri": enroll}}, "enroll")
+    vid_run_job(aws_bin, endpoint_url, region, env, {**common, "InputDataConfig": {"S3Uri": register}}, "register")
+    fraudsters = [f.get("GeneratedFraudsterId") for f in vid_cli(aws_bin, endpoint_url, region, env, "list-fraudsters",
+                                                                {"DomainId": domain}).get("FraudsterSummaries") or []]
+    watchlist = (vid_cli(aws_bin, endpoint_url, region, env, "create-watchlist", {"DomainId": domain, "Name": "vip"}).get("Watchlist") or {})
+    jobs = {kind: vid_run_job(aws_bin, endpoint_url, region, env, {**common, "InputDataConfig": {"S3Uri": uri}}, kind)
+            for kind, uri in (("enroll", enroll), ("register", register))}
+    state.update({"key": key, "domain": domain, "bucket": bucket, "speaker": speaker, "enroll": enroll, "register": register,
+                  "fraudsters": fraudsters + ["missing", "missing", "missing"], "watchlist": str(watchlist.get("WatchlistId") or ""),
+                  "jobs": jobs, "common": common})
+    return state
+
+
+def vid_contact(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], speaker: str) -> str:
+    """A Connect chat contact whose customer is the enrolled speaker."""
+    data = run_aws_json(aws_bin, endpoint_url, region, "connect", "start-chat-contact", env, [
+        "--instance-id", "instance-000001", "--contact-flow-id", "contact-flow-000001",
+        "--participant-details", json.dumps({"DisplayName": speaker}),
+        "--initial-message", json.dumps({"ContentType": "text/plain", "Content": "Hello, I would like to check my balance."})])
+    return str((data or {}).get("ContactId") or "") if isinstance(data, dict) else ""
+
+
+def voiceid_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared domain with speakers and fraudsters; destructive operations get their own."""
+    op = endpoint.operation
+    fx = vid_fixture(aws_bin, endpoint_url, region, env)
+    domain, key = fx["domain"], fx["key"]
+    cli = lambda name, body: vid_cli(aws_bin, endpoint_url, region, env, name, body)  # noqa: E731
+    if op == "CreateDomain":
+        return {"Name": f"stackyard-{time.time_ns()}", "Description": "coverage", "ServerSideEncryptionConfiguration": {"KmsKeyId": key},
+                "Tags": [{"Key": "team", "Value": "fraud"}]}
+    if op in {"DescribeDomain", "ListSpeakers", "ListWatchlists", "ListFraudsters"}:
+        return {"DomainId": domain}
+    if op == "UpdateDomain":
+        return {"DomainId": domain, "Name": "stackyard-updated", "Description": "updated", "ServerSideEncryptionConfiguration": {"KmsKeyId": key}}
+    if op == "DeleteDomain":
+        return {"DomainId": vid_new_domain(aws_bin, endpoint_url, region, env, key)}
+    if op == "ListDomains":
+        return {"MaxResults": 10}
+    if op == "CreateWatchlist":
+        return {"DomainId": domain, "Name": f"watch-{time.time_ns()}", "Description": "coverage"}
+    if op in {"DescribeWatchlist", "UpdateWatchlist"}:
+        body = {"DomainId": domain, "WatchlistId": fx["watchlist"]}
+        return {**body, "Description": "updated"} if op == "UpdateWatchlist" else body
+    if op == "DeleteWatchlist":
+        created = cli("create-watchlist", {"DomainId": domain, "Name": f"temp-{time.time_ns()}"})
+        return {"DomainId": domain, "WatchlistId": str((created.get("Watchlist") or {}).get("WatchlistId") or "")}
+    if op == "DescribeSpeaker":
+        return {"DomainId": domain, "SpeakerId": fx["speaker"]}
+    if op == "OptOutSpeaker":
+        return {"DomainId": domain, "SpeakerId": f"optout{time.time_ns()}"}
+    if op == "DeleteSpeaker":
+        speaker = f"leaving{time.time_ns()}"
+        cli("opt-out-speaker", {"DomainId": domain, "SpeakerId": speaker})
+        return {"DomainId": domain, "SpeakerId": speaker}
+    if op == "DescribeFraudster":
+        return {"DomainId": domain, "FraudsterId": fx["fraudsters"][0]}
+    if op == "DeleteFraudster":
+        return {"DomainId": domain, "FraudsterId": fx["fraudsters"][1]}
+    if op == "AssociateFraudster":
+        return {"DomainId": domain, "FraudsterId": fx["fraudsters"][0], "WatchlistId": fx["watchlist"]}
+    if op == "DisassociateFraudster":
+        cli("associate-fraudster", {"DomainId": domain, "FraudsterId": fx["fraudsters"][2], "WatchlistId": fx["watchlist"]})
+        return {"DomainId": domain, "FraudsterId": fx["fraudsters"][2], "WatchlistId": fx["watchlist"]}
+    if op == "StartSpeakerEnrollmentJob":
+        return {**fx["common"], "JobName": "coverage", "InputDataConfig": {"S3Uri": fx["enroll"]},
+                "EnrollmentConfig": {"ExistingEnrollmentAction": "OVERWRITE", "FraudDetectionConfig": {"FraudDetectionAction": "IGNORE"}}}
+    if op == "StartFraudsterRegistrationJob":
+        return {**fx["common"], "JobName": "coverage", "InputDataConfig": {"S3Uri": fx["register"]},
+                "RegistrationConfig": {"DuplicateRegistrationAction": "SKIP", "WatchlistIds": [fx["watchlist"]]}}
+    if op == "DescribeSpeakerEnrollmentJob":
+        return {"DomainId": domain, "JobId": fx["jobs"]["enroll"]}
+    if op == "DescribeFraudsterRegistrationJob":
+        return {"DomainId": domain, "JobId": fx["jobs"]["register"]}
+    if op in {"ListSpeakerEnrollmentJobs", "ListFraudsterRegistrationJobs"}:
+        return {"DomainId": domain, "JobStatus": "COMPLETED"}
+    if op == "EvaluateSession":
+        return {"DomainId": domain, "SessionNameOrId": vid_contact(aws_bin, endpoint_url, region, env, fx["speaker"])}
+    arn = f"arn:aws:voiceid:us-east-1:123456789012:domain/{domain}"
+    if op == "TagResource":
+        return {"ResourceArn": arn, "Tags": [{"Key": "env", "Value": "coverage"}]}
+    if op == "UntagResource":
+        return {"ResourceArn": arn, "TagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"ResourceArn": arn}
+    return payload
+
+
 def hydrate_payload_with_service_state(
     aws_bin: str,
     endpoint: Endpoint,
@@ -43034,6 +43434,12 @@ def hydrate_payload_with_service_state(
     if not isinstance(payload, dict):
         return payload
 
+    if endpoint.service == "lexmodelbuildingservice":
+        return lexmodelbuildingservice_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "lexruntimeservice":
+        return lexruntimeservice_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "voiceid":
+        return voiceid_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "mturk":
         return mturk_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "workdocs":
@@ -65644,6 +66050,9 @@ def run_endpoint(
     elif endpoint.service == "appconfigdata" and endpoint.operation == "GetLatestConfiguration":
         cp, cmd, extra_output_text = run_appconfigdata_outfile_operation(endpoint, base_cmd, payload, env)
         text = "\n".join(part for part in [cp.stdout.strip(), cp.stderr.strip(), extra_output_text.strip()] if part).strip()
+    elif endpoint.service == "lexruntimeservice" and endpoint.operation in LEXR1_OUTFILE_OPERATIONS:
+        cp, cmd, extra_output_text = run_lexr1_outfile_operation(endpoint, base_cmd, payload, env)
+        text = "\n".join(part for part in [cp.stdout.strip(), cp.stderr.strip()] if part).strip()
     elif endpoint.service == "lexruntimev2" and endpoint.operation in LEXRUNTIMEV2_OUTFILE_OPERATIONS:
         cp, cmd, extra_output_text = run_lexruntimev2_outfile_operation(endpoint, base_cmd, payload, env)
         text = "\n".join(part for part in [cp.stdout.strip(), cp.stderr.strip()] if part).strip()
