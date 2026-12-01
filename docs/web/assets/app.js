@@ -878,6 +878,30 @@ const SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/codeguru-security/docker-compose.yml"
   },
   {
+    id: "backupsearch",
+    name: "Backup Search",
+    category: "storage",
+    summary: "Emulate AWS Backup Search jobs over indexed S3 and EBS recovery points from Stackyard Backup, with item filters, progress, stop, and CSV exports to Stackyard S3.",
+    docsHref: "../../../index.html#backupsearch",
+    exampleHref: "../../../../examples/aws/backup-search/docker-compose.yml"
+  },
+  {
+    id: "s3files",
+    name: "S3 Files",
+    category: "storage",
+    summary: "Emulate Amazon S3 Files file systems over Stackyard S3 buckets, with mount targets in EC2 subnets and security groups, access points, policies and synchronization rules.",
+    docsHref: "../../../index.html#s3files",
+    exampleHref: "../../../../examples/aws/s3-files/docker-compose.yml"
+  },
+  {
+    id: "endusermessaging",
+    name: "End User Messaging",
+    category: "integration",
+    summary: "Emulate AWS End User Messaging brand profiles, registrations in Stackyard SMS Voice v2, and one-time-code verifications over SMS, voice and WhatsApp senders.",
+    docsHref: "../../../index.html#endusermessaging",
+    exampleHref: "../../../../examples/aws/end-user-messaging/docker-compose.yml"
+  },
+  {
     id: "lambdacore",
     name: "Lambda Core",
     category: "compute",

@@ -591,6 +591,9 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "backupgateway": {"cli": "backup-gateway", "ops_file": REPO_ROOT / "internal/server/backupgateway_ops.go"},
     "pi": {"cli": "pi", "ops_file": REPO_ROOT / "internal/server/pi_ops.go"},
     "codegurusecurity": {"cli": "codeguru-security", "ops_file": REPO_ROOT / "internal/server/codegurusecurity_ops.go"},
+    "backupsearch": {"cli": "backupsearch", "ops_file": REPO_ROOT / "internal/server/backupsearch_ops.go"},
+    "s3files": {"cli": "s3files", "ops_file": REPO_ROOT / "internal/server/s3files_ops.go"},
+    "endusermessaging": {"cli": "endusermessaging", "ops_file": REPO_ROOT / "internal/server/endusermessaging_ops.go"},
     "lambdacore": {"cli": "lambda-core", "ops_file": REPO_ROOT / "internal/server/lambdacore_ops.go"},
     "lambdaweb": {"cli": "lambda-web", "ops_file": REPO_ROOT / "internal/server/lambdaweb_ops.go"},
     "lambdamicrovms": {"cli": "lambda-microvms", "ops_file": REPO_ROOT / "internal/server/lambdamicrovms_ops.go"},
@@ -2436,6 +2439,12 @@ SERVICE_ALIASES = {
     "amazonconnectcontactlens": "connectcontactlens",
     "budgets": "budgets",
     "codegurusecurity": "codegurusecurity",
+    "backupsearch": "backupsearch",
+    "backup-search": "backupsearch",
+    "s3files": "s3files",
+    "s3-files": "s3files",
+    "endusermessaging": "endusermessaging",
+    "end-user-messaging": "endusermessaging",
     "codeguru-security": "codegurusecurity",
     "lambdacore": "lambdacore",
     "lambda-core": "lambdacore",
@@ -3464,6 +3473,9 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "connectcontactlens": {},
     "budgets": {},
     "codegurusecurity": {},
+    "backupsearch": {},
+    "s3files": {},
+    "endusermessaging": {},
     "lambdacore": {},
     "lambdaweb": {},
     "lambdamicrovms": {},
@@ -43023,6 +43035,303 @@ def lambdamicrovms_hydrate_payload(
     return payload
 
 
+BKS_ROLE = "arn:aws:iam::123456789012:role/stackyard-backup-search"
+
+
+def bks_backed_up_bucket(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """A bucket with a few objects and a completed, indexed AWS Backup recovery point of it."""
+    bucket = f"stackyard-bks-{time.time_ns()}"
+    run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", bucket])
+    for key in ("docs/readme.txt", "docs/report.csv", "logs/app.log"):
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "put-object", env, ["--bucket", bucket, "--key", key])
+    vault = f"stackyard-bks-{time.time_ns()}"
+    run_aws_json(aws_bin, endpoint_url, region, "backup", "create-backup-vault", env, ["--backup-vault-name", vault])
+    job = run_aws_json(aws_bin, endpoint_url, region, "backup", "start-backup-job", env, [
+        "--backup-vault-name", vault, "--resource-arn", f"arn:aws:s3:::{bucket}", "--iam-role-arn", BKS_ROLE, "--index", "ENABLED",
+    ])
+    job_id = str((job or {}).get("BackupJobId") or "") if isinstance(job, dict) else ""
+    for _ in range(3):  # each read advances the backup job one state
+        run_aws_json(aws_bin, endpoint_url, region, "backup", "describe-backup-job", env, ["--backup-job-id", job_id])
+    return bucket
+
+
+def bks_start(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], bucket: str) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "backupsearch", "start-search-job", env, ["--cli-input-json", json.dumps({
+        "Name": f"stackyard-search-{time.time_ns()}",
+        "SearchScope": {"BackupResourceTypes": ["S3"], "SourceResourceArns": [f"arn:aws:s3:::{bucket}"]},
+    })])
+    return str((data or {}).get("SearchJobIdentifier") or "") if isinstance(data, dict) else ""
+
+
+def bks_wait(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], job: str) -> None:
+    for _ in range(60):
+        data = run_aws_json(aws_bin, endpoint_url, region, "backupsearch", "get-search-job", env, ["--search-job-identifier", job])
+        if isinstance(data, dict) and data.get("Status") != "RUNNING":
+            return
+        time.sleep(0.25)
+
+
+def bks_export_spec(bucket: str) -> dict:
+    return {"s3ExportSpecification": {"DestinationBucket": bucket, "DestinationPrefix": "exports/"}}
+
+
+def backupsearch_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A completed search over a backed-up bucket, and an export of it; StopSearchJob gets a running job."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("backupsearch", {})
+    if not state.get("job"):
+        bucket = bks_backed_up_bucket(aws_bin, endpoint_url, region, env)
+        job = bks_start(aws_bin, endpoint_url, region, env, bucket)
+        bks_wait(aws_bin, endpoint_url, region, env, job)
+        export = run_aws_json(aws_bin, endpoint_url, region, "backupsearch", "start-search-result-export-job", env, ["--cli-input-json", json.dumps({
+            "SearchJobIdentifier": job, "ExportSpecification": bks_export_spec(bucket), "RoleArn": BKS_ROLE,
+        })])
+        state.update(bucket=bucket, job=job, export=str((export or {}).get("ExportJobIdentifier") or "") if isinstance(export, dict) else "")
+    bucket, job, export = str(state["bucket"]), str(state["job"]), str(state["export"])
+    arn = f"arn:aws:backup-search:us-east-1:123456789012:search-job/{job}"
+    if op == "StartSearchJob":
+        return {"Name": f"stackyard-search-{time.time_ns()}", "ClientToken": str(uuid.uuid4()), "Tags": {"team": "backup"},
+                "SearchScope": {"BackupResourceTypes": ["S3"], "SourceResourceArns": [f"arn:aws:s3:::{bucket}"]},
+                "ItemFilters": {"S3ItemFilters": [{"ObjectKeys": [{"Value": "docs/", "Operator": "BEGINS_WITH"}]}]}}
+    if op == "StopSearchJob":
+        return {"SearchJobIdentifier": bks_start(aws_bin, endpoint_url, region, env, bucket)}
+    if op in {"GetSearchJob", "ListSearchJobBackups", "ListSearchJobResults"}:
+        return {"SearchJobIdentifier": job}
+    if op == "ListSearchJobs":
+        return {"MaxResults": 50}
+    if op == "StartSearchResultExportJob":
+        return {"SearchJobIdentifier": job, "ExportSpecification": bks_export_spec(bucket), "RoleArn": BKS_ROLE, "Tags": {"team": "backup"}}
+    if op == "GetSearchResultExportJob":
+        return {"ExportJobIdentifier": export}
+    if op == "ListSearchResultExportJobs":
+        return {"SearchJobIdentifier": job}
+    if op == "TagResource":
+        return {"ResourceArn": arn, "Tags": {"env": "coverage"}}
+    if op == "UntagResource":
+        return {"ResourceArn": arn, "TagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"ResourceArn": arn}
+    return payload
+
+
+S3F_ROLE = "arn:aws:iam::123456789012:role/stackyard-s3files"
+S3F_POLICY = json.dumps({"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"AWS": "*"}, "Action": "s3files:ClientMount", "Resource": "*"}]})
+
+
+def s3f_new_fs(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], bucket: str) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "s3files", "create-file-system", env, [
+        "--bucket", f"arn:aws:s3:::{bucket}", "--prefix", f"cov-{time.time_ns()}/", "--role-arn", S3F_ROLE,
+    ])
+    return str((data or {}).get("fileSystemId") or "") if isinstance(data, dict) else ""
+
+
+def s3f_new_mount(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], fs: str, subnet: str) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "s3files", "create-mount-target", env, ["--file-system-id", fs, "--subnet-id", subnet])
+    return str((data or {}).get("mountTargetId") or "") if isinstance(data, dict) else ""
+
+
+def s3f_new_access_point(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], fs: str) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "s3files", "create-access-point", env, ["--file-system-id", fs])
+    return str((data or {}).get("accessPointId") or "") if isinstance(data, dict) else ""
+
+
+def s3f_network(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> tuple[str, str]:
+    """A VPC subnet and security group in the EC2 store."""
+    vpc = run_aws_json(aws_bin, endpoint_url, region, "ec2", "create-vpc", env, ["--cidr-block", "10.42.0.0/16"])
+    vpc_id = str(((vpc or {}).get("Vpc") or {}).get("VpcId") or "") if isinstance(vpc, dict) else ""
+    subnet = run_aws_json(aws_bin, endpoint_url, region, "ec2", "create-subnet", env, [
+        "--vpc-id", vpc_id, "--cidr-block", "10.42.1.0/24", "--availability-zone", "us-east-1a",
+    ])
+    subnet_id = str(((subnet or {}).get("Subnet") or {}).get("SubnetId") or "") if isinstance(subnet, dict) else ""
+    group = run_aws_json(aws_bin, endpoint_url, region, "ec2", "create-security-group", env, [
+        "--group-name", f"stackyard-s3files-{time.time_ns()}", "--description", "S3 Files mount targets", "--vpc-id", vpc_id,
+    ])
+    return subnet_id, str((group or {}).get("GroupId") or "") if isinstance(group, dict) else ""
+
+
+def s3files_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A file system on a versioned bucket with a mount target, access point and policy; deletes get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("s3files", {})
+    if not state.get("fs"):
+        bucket = f"stackyard-s3f-{time.time_ns()}"
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", bucket])
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "put-bucket-versioning", env, [
+            "--bucket", bucket, "--versioning-configuration", "Status=Enabled",
+        ])
+        subnet, group = s3f_network(aws_bin, endpoint_url, region, env)
+        fs = s3f_new_fs(aws_bin, endpoint_url, region, env, bucket)
+        run_aws_json(aws_bin, endpoint_url, region, "s3files", "put-file-system-policy", env, ["--file-system-id", fs, "--policy", S3F_POLICY])
+        state.update(bucket=bucket, subnet=subnet, group=group, fs=fs,
+                     mount=s3f_new_mount(aws_bin, endpoint_url, region, env, fs, subnet),
+                     ap=s3f_new_access_point(aws_bin, endpoint_url, region, env, fs))
+    bucket, subnet, group, fs = str(state["bucket"]), str(state["subnet"]), str(state["group"]), str(state["fs"])
+    if op == "CreateFileSystem":
+        return {"bucket": f"arn:aws:s3:::{bucket}", "prefix": f"cov-{time.time_ns()}/", "roleArn": S3F_ROLE,
+                "clientToken": str(uuid.uuid4()), "tags": [{"key": "Name", "value": "coverage"}]}
+    if op == "DeleteFileSystem":
+        return {"fileSystemId": s3f_new_fs(aws_bin, endpoint_url, region, env, bucket), "forceDelete": True}
+    if op in {"GetFileSystem", "GetFileSystemPolicy", "GetSynchronizationConfiguration"}:
+        return {"fileSystemId": fs}
+    if op == "ListFileSystems":
+        return {"bucket": f"arn:aws:s3:::{bucket}"}
+    if op == "PutFileSystemPolicy":
+        return {"fileSystemId": fs, "policy": S3F_POLICY}
+    if op == "DeleteFileSystemPolicy":
+        own = s3f_new_fs(aws_bin, endpoint_url, region, env, bucket)
+        run_aws_json(aws_bin, endpoint_url, region, "s3files", "put-file-system-policy", env, ["--file-system-id", own, "--policy", S3F_POLICY])
+        return {"fileSystemId": own}
+    if op == "PutSynchronizationConfiguration":
+        return {"fileSystemId": fs, "importDataRules": [{"prefix": "", "trigger": "ON_FILE_ACCESS", "sizeLessThan": 1048576}],
+                "expirationDataRules": [{"daysAfterLastAccess": 14}]}
+    if op == "CreateMountTarget":
+        return {"fileSystemId": s3f_new_fs(aws_bin, endpoint_url, region, env, bucket), "subnetId": subnet, "securityGroups": [group]}
+    if op == "DeleteMountTarget":
+        own = s3f_new_fs(aws_bin, endpoint_url, region, env, bucket)
+        return {"mountTargetId": s3f_new_mount(aws_bin, endpoint_url, region, env, own, subnet)}
+    if op == "GetMountTarget":
+        return {"mountTargetId": str(state["mount"])}
+    if op == "UpdateMountTarget":
+        return {"mountTargetId": str(state["mount"]), "securityGroups": [group]}
+    if op == "ListMountTargets":
+        return {"fileSystemId": fs}
+    if op == "CreateAccessPoint":
+        return {"fileSystemId": fs, "clientToken": str(uuid.uuid4()), "posixUser": {"uid": 1000, "gid": 1000},
+                "rootDirectory": {"path": "/coverage", "creationPermissions": {"ownerUid": 1000, "ownerGid": 1000, "permissions": "755"}}}
+    if op == "DeleteAccessPoint":
+        return {"accessPointId": s3f_new_access_point(aws_bin, endpoint_url, region, env, fs)}
+    if op == "GetAccessPoint":
+        return {"accessPointId": str(state["ap"])}
+    if op == "ListAccessPoints":
+        return {"fileSystemId": fs}
+    if op == "TagResource":
+        return {"resourceId": fs, "tags": [{"key": "env", "value": "coverage"}]}
+    if op == "UntagResource":
+        return {"resourceId": fs, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceId": fs}
+    return payload
+
+
+EUM_PNG = base64.b64encode(bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+    "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082"
+)).decode()
+
+
+def eum_code(verification_id: str, length: int = 6) -> str:
+    """The NUMERIC code a verification sends (see endusermessaging_notify.go)."""
+    digest = hashlib.sha256(f"eum-code:{verification_id}".encode()).digest()
+    return "".join(str(b % 10) for b in digest[:length])
+
+
+def eum_new_brand(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "endusermessaging", "create-brand-profile", env, [
+        "--brand-profile-name", f"stackyard-brand-{time.time_ns()}",
+    ])
+    return str((data or {}).get("brandProfileId") or "") if isinstance(data, dict) else ""
+
+
+def eum_add_attribute(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], brand: str, name: str) -> None:
+    run_aws_json(aws_bin, endpoint_url, region, "endusermessaging", "create-brand-profile-attributes", env, ["--cli-input-json", json.dumps({
+        "brandProfileId": brand, "attributes": [{"attributeName": name, "attributeType": "TEXT", "attributeValue": "Stackyard Inc."}],
+    })])
+
+
+def eum_new_config(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "endusermessaging", "create-notify-code-configuration", env, [
+        "--notify-code-configuration-name", f"stackyard-otp-{time.time_ns()}",
+    ])
+    return str(((data or {}).get("notifyCodeConfiguration") or {}).get("notifyCodeConfigurationId") or "") if isinstance(data, dict) else ""
+
+
+def endusermessaging_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A brand profile with attributes and a registration job, a notify code configuration and a sent code."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("endusermessaging", {})
+    if not state.get("brand"):
+        brand = eum_new_brand(aws_bin, endpoint_url, region, env)
+        run_aws_json(aws_bin, endpoint_url, region, "endusermessaging", "create-brand-profile-attributes", env, ["--cli-input-json", json.dumps({
+            "brandProfileId": brand, "attributes": [
+                {"attributeName": "company-name", "attributeType": "TEXT", "attributeValue": "Stackyard Inc.", "category": "company"},
+                {"attributeName": "logo", "attributeType": "IMAGE", "attachmentBody": EUM_PNG, "description": "Brand logo"},
+            ],
+        })])
+        jobs = run_aws_json(aws_bin, endpoint_url, region, "endusermessaging", "create-registrations-from-brand-profile", env, [
+            "--brand-profile-id", brand, "--registration-types", "US_TEN_DLC_BRAND_REGISTRATION",
+        ])
+        results = (jobs.get("results") if isinstance(jobs, dict) else None) or [{}]
+        state.update(brand=brand, job=str(results[0].get("jobId") or ""), config=eum_new_config(aws_bin, endpoint_url, region, env))
+    brand, config = str(state["brand"]), str(state["config"])
+    arn = f"arn:aws:end-user-messaging:us-east-1:123456789012:brand-profile/{brand}"
+    if op == "CreateBrandProfile":
+        return {"brandProfileName": f"stackyard-brand-{time.time_ns()}", "clientToken": str(uuid.uuid4()), "tags": [{"key": "team", "value": "messaging"}]}
+    if op == "CreateBrandProfileAttributes":
+        return {"brandProfileId": brand, "attributes": [{"attributeName": f"attr-{time.time_ns()}", "attributeType": "TEXT", "attributeValue": "value"}]}
+    if op == "CreateBrandProfileFromRegistration":
+        return {"registrationId": "reg-000001", "brandProfileName": f"stackyard-brand-{time.time_ns()}", "smartMatch": True}
+    if op == "CreateNotifyCodeConfiguration":
+        return {"notifyCodeConfigurationName": f"stackyard-otp-{time.time_ns()}",
+                "codeConfigurationParameters": {"codeType": "NUMERIC", "codeLength": 6, "validityPeriodMinutes": 5, "maxAttempts": 3},
+                "channelParameters": {"text": {"inlineTemplateBody": "Your code is {{code}}"}}}
+    if op == "CreateRegistrationsFromBrandProfile":
+        return {"brandProfileId": brand, "registrationTypes": ["US_TEN_DLC_BRAND_REGISTRATION"]}
+    if op == "DeleteBrandProfile":
+        return {"brandProfileId": eum_new_brand(aws_bin, endpoint_url, region, env)}
+    if op == "DeleteBrandProfileAttribute":
+        name = f"attr-{time.time_ns()}"
+        eum_add_attribute(aws_bin, endpoint_url, region, env, brand, name)
+        return {"brandProfileId": brand, "attributeName": name}
+    if op == "DeleteNotifyCodeConfiguration":
+        return {"notifyCodeConfigurationId": eum_new_config(aws_bin, endpoint_url, region, env)}
+    if op in {"GetBrandProfile", "ListBrandProfileAttributes", "ListRegistrationsFromBrandProfile"}:
+        return {"brandProfileId": brand}
+    if op == "GetBrandProfileAttribute":
+        return {"brandProfileId": brand, "attributeName": "company-name"}
+    if op == "UpdateBrandProfileAttribute":
+        return {"brandProfileId": brand, "attributeName": "company-name", "attributeValue": "Stackyard Corp.", "description": "Legal name"}
+    if op == "GetJob":
+        return {"jobId": str(state["job"])}
+    if op == "ListJobs":
+        return {"brandProfileId": brand}
+    if op in {"GetNotifyCodeConfiguration"}:
+        return {"notifyCodeConfigurationId": config}
+    if op == "UpdateNotifyCodeConfiguration":
+        return {"notifyCodeConfigurationId": config, "codeConfigurationParameters": {"codeLength": 6}}
+    if op in {"ListBrandProfiles", "ListNotifyCodeConfigurations"}:
+        return {"maxResults": 50}
+    if op == "UpdateBrandProfile":
+        return {"brandProfileId": brand, "deletionProtectionEnabled": False}
+    if op == "UpdateBrandProfileFromRegistration":
+        return {"brandProfileId": brand, "registrationId": "reg-000001", "onAttributeConflict": "PRESERVE"}
+    if op == "UpdateRegistrationsFromBrandProfile":
+        return {"brandProfileId": brand, "registrationIds": ["reg-000001"]}
+    if op == "SendNotifyCodeVerification":
+        return {"channel": "TEXT", "destinationIdentity": "+12065550199", "originationIdentity": "pn-000001",
+                "notifyCodeConfiguration": config, "configurationSetName": "stackyard-sms-config-set", "referenceId": f"ref-{time.time_ns()}"}
+    if op == "ValidateNotifyCodeVerification":
+        ref = f"ref-{time.time_ns()}"
+        sent = run_aws_json(aws_bin, endpoint_url, region, "endusermessaging", "send-notify-code-verification", env, [
+            "--channel", "TEXT", "--destination-identity", "+12065550198", "--origination-identity", "pn-000001",
+            "--notify-code-configuration", config, "--reference-id", ref,
+        ])
+        verification = str((sent or {}).get("verificationId") or "") if isinstance(sent, dict) else ""
+        return {"destinationIdentity": "+12065550198", "referenceId": ref, "code": eum_code(verification)}
+    if op == "TagResource":
+        return {"resourceArn": arn, "tags": [{"key": "env", "value": "coverage"}]}
+    if op == "UntagResource":
+        return {"resourceArn": arn, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": arn}
+    return payload
+
+
 def hydrate_payload_with_service_state(
     aws_bin: str,
     endpoint: Endpoint,
@@ -43121,6 +43430,12 @@ def hydrate_payload_with_service_state(
         return freetier_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "taxsettings":
         return taxsettings_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "backupsearch":
+        return backupsearch_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "s3files":
+        return s3files_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "endusermessaging":
+        return endusermessaging_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "codegurusecurity":
         return codegurusecurity_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "lambdacore":

@@ -133,6 +133,9 @@
         <a href="#codebuild">CodeBuild</a>
         <a href="#codecatalyst">CodeCatalyst</a>
         <a href="#codegurusecurity">CodeGuru Security</a>
+        <a href="#backupsearch">Backup Search</a>
+        <a href="#s3files">S3 Files</a>
+        <a href="#endusermessaging">End User Messaging</a>
         <a href="#lambdacore">Lambda Core</a>
         <a href="#lambdaweb">Lambda Web</a>
         <a href="#lambdamicrovms">Lambda MicroVMs</a>
@@ -7001,6 +7004,150 @@
         <summary>Examples</summary>
         <ul>
         <li><code>codegurusecurity</code>: <code>docker compose -f examples/aws/codeguru-security/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="backupsearch" class="service">
+
+        <div class="service-header">
+        <h2>AWS Backup Search</h2>
+        <p>SigV4 signed with service <code>backup-search</code>. REST JSON API (<code>/search-jobs</code>, <code>/export-search-jobs</code>, <code>/tags/{ResourceArn}</code>); only requests signed for backup-search are claimed, so AWS Backup and Backup gateway keep their traffic. StartSearchJob searches the completed, indexed S3 and EBS recovery points in the Backup store that the scope selects (resource type, creation window, source and recovery point ARNs, recovery point tags). S3 items are the bucket's objects as of the backup (key, size, ETag, version); Stackyard keeps no file-level EBS data, so an EBS recovery point holds a fixed set of system files whose sizes derive from the volume ID. Item filters are ORed, a filter's attributes ANDed and an attribute's conditions ORed, with all string, size and time operators. Jobs run for five seconds (RUNNING, with recovery points and items scanned so far), then COMPLETED; StopSearchJob moves a running job to STOPPING and STOPPED. StartSearchResultExportJob takes a completed job and writes its results as <code>&lt;prefix&gt;&lt;searchJobId&gt;/&lt;exportJobId&gt;/results.csv</code> to a Stackyard bucket, authorized for the caller and the <code>backup-search.amazonaws.com</code> principal (a denying bucket policy fails the export). Client tokens are idempotent; up to 1,000 search and export jobs, 10,000 results and 100,000 scanned items per job, and 50 tags. All 12 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: backup-search</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Backup Search operations in the AWS CLI 2.42.1 model. See <code>internal/server/backupsearch_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetSearchJob</code></td></tr>
+        <tr><td><code>GetSearchResultExportJob</code></td></tr>
+        <tr><td><code>ListSearchJobBackups</code></td></tr>
+        <tr><td><code>ListSearchJobResults</code></td></tr>
+        <tr><td><code>ListSearchJobs</code></td></tr>
+        <tr><td><code>ListSearchResultExportJobs</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>StartSearchJob</code></td></tr>
+        <tr><td><code>StartSearchResultExportJob</code></td></tr>
+        <tr><td><code>StopSearchJob</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>backupsearch</code>: <code>docker compose -f examples/aws/backup-search/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="s3files" class="service">
+
+        <div class="service-header">
+        <h2>Amazon S3 Files</h2>
+        <p>SigV4 signed with service <code>s3files</code>. REST JSON API (<code>/file-systems</code>, <code>/mount-targets</code>, <code>/access-points</code>, <code>/resource-tags/{resourceId}</code>); only requests signed for s3files are claimed, so S3 (including path-style buckets with the same names), S3 Control, EFS and FSx keep their traffic. CreateFileSystem needs the bucket in Stackyard S3 (ResourceNotFoundException otherwise) and, unless <code>acceptBucketWarning</code> is set, bucket versioning enabled; one file system per bucket and prefix (ConflictException), idempotent client tokens. File systems and mount targets are <code>creating</code> briefly, then <code>available</code>. CreateMountTarget checks the subnet and security groups in the EC2 store (groups must be in the subnet's VPC; the VPC default group when none are given), allows one mount target per Availability Zone and one VPC per file system, and checks or assigns an IPv4 address in the subnet's CIDR. Access points take a POSIX user and a root directory path (absolute, at most four components). File system policies must be JSON with a Statement; synchronization configuration has default import and expiration rules and optimistic concurrency through latestVersionNumber. DeleteFileSystem refuses while mount targets or access points exist unless <code>forceDelete</code> is set. Up to 1,000 file systems, mount targets and access points, and 50 tags each. All 21 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: s3files</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon S3 Files operations in the AWS CLI 2.42.1 model. See <code>internal/server/s3files_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateAccessPoint</code></td></tr>
+        <tr><td><code>CreateFileSystem</code></td></tr>
+        <tr><td><code>CreateMountTarget</code></td></tr>
+        <tr><td><code>DeleteAccessPoint</code></td></tr>
+        <tr><td><code>DeleteFileSystem</code></td></tr>
+        <tr><td><code>DeleteFileSystemPolicy</code></td></tr>
+        <tr><td><code>DeleteMountTarget</code></td></tr>
+        <tr><td><code>GetAccessPoint</code></td></tr>
+        <tr><td><code>GetFileSystem</code></td></tr>
+        <tr><td><code>GetFileSystemPolicy</code></td></tr>
+        <tr><td><code>GetMountTarget</code></td></tr>
+        <tr><td><code>GetSynchronizationConfiguration</code></td></tr>
+        <tr><td><code>ListAccessPoints</code></td></tr>
+        <tr><td><code>ListFileSystems</code></td></tr>
+        <tr><td><code>ListMountTargets</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>PutFileSystemPolicy</code></td></tr>
+        <tr><td><code>PutSynchronizationConfiguration</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateMountTarget</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>s3files</code>: <code>docker compose -f examples/aws/s3-files/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="endusermessaging" class="service">
+
+        <div class="service-header">
+        <h2>AWS End User Messaging</h2>
+        <p>SigV4 signed with service <code>end-user-messaging</code>. REST JSON API under <code>/v1</code>; only requests signed for end-user-messaging are claimed, so SMS Voice v2, Pinpoint SMS Voice, Social Messaging and Pinpoint keep their traffic. Brand profiles have unique names, deletion protection and up to 100 attributes: TEXT attributes take a value, IMAGE attributes a PNG, JPEG or GIF and DOCUMENT attributes a PDF of up to 5 MiB, downloadable from a <code>/_stackyard/end-user-messaging/media/{token}</code> URL. CreateRegistrationsFromBrandProfile creates draft registrations in the SMS Voice v2 store; UpdateRegistrationsFromBrandProfile and the from-registration operations read registrations there and import their type and country as attributes (REPLACE or PRESERVE on conflict). Each of these records a job that is PROCESSING for a second, then SUCCESS. SendNotifyCodeVerification checks the origination identity (an SMS Voice v2 phone number, pool or, for TEXT, sender ID; a Social Messaging phone number and template for WHATSAPP; voice needs a VOICE-capable number) and the configuration set, and sends a code shaped by the notify code configuration and overrides. The code is derived from the verification ID (SHA-256 of <code>eum-code:</code> plus the ID, one byte per character), standing in for the message a phone would receive. ValidateNotifyCodeVerification checks the newest pending code for the destination and reference ID, honouring expiry and maxAttempts. All 27 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: end-user-messaging</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS End User Messaging operations in the AWS CLI 2.42.1 model. See <code>internal/server/endusermessaging_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateBrandProfile</code></td></tr>
+        <tr><td><code>CreateBrandProfileAttributes</code></td></tr>
+        <tr><td><code>CreateBrandProfileFromRegistration</code></td></tr>
+        <tr><td><code>CreateNotifyCodeConfiguration</code></td></tr>
+        <tr><td><code>CreateRegistrationsFromBrandProfile</code></td></tr>
+        <tr><td><code>DeleteBrandProfile</code></td></tr>
+        <tr><td><code>DeleteBrandProfileAttribute</code></td></tr>
+        <tr><td><code>DeleteNotifyCodeConfiguration</code></td></tr>
+        <tr><td><code>GetBrandProfile</code></td></tr>
+        <tr><td><code>GetBrandProfileAttribute</code></td></tr>
+        <tr><td><code>GetJob</code></td></tr>
+        <tr><td><code>GetNotifyCodeConfiguration</code></td></tr>
+        <tr><td><code>ListBrandProfileAttributes</code></td></tr>
+        <tr><td><code>ListBrandProfiles</code></td></tr>
+        <tr><td><code>ListJobs</code></td></tr>
+        <tr><td><code>ListNotifyCodeConfigurations</code></td></tr>
+        <tr><td><code>ListRegistrationsFromBrandProfile</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>SendNotifyCodeVerification</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateBrandProfile</code></td></tr>
+        <tr><td><code>UpdateBrandProfileAttribute</code></td></tr>
+        <tr><td><code>UpdateBrandProfileFromRegistration</code></td></tr>
+        <tr><td><code>UpdateNotifyCodeConfiguration</code></td></tr>
+        <tr><td><code>UpdateRegistrationsFromBrandProfile</code></td></tr>
+        <tr><td><code>ValidateNotifyCodeVerification</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>endusermessaging</code>: <code>docker compose -f examples/aws/end-user-messaging/docker-compose.yml up --build</code></li>
         </ul>
         </details>
         </section>
