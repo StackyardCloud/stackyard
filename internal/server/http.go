@@ -239,8 +239,18 @@ type Server struct {
 	budgets                                             *budStore
 	costOptimizationHub                                 *cohStore
 	invoicing                                           *invcStore
+	billing                                             *billStore
+	pricingPlanManager                                  *ppmStore
+	costAndUsageReports                                 *curStore
 	cloud9                                              *c9Store
 	codeGuruSecurity                                    *cgsStore
+	accountAccess                                       *aaccStore
+	iamToolbox                                          *iamtbStore
+	signin                                              *sginStore
+	supportAuthZ                                        *sauthzStore
+	lcore                                               *lcoreStore
+	lweb                                                *lwebStore
+	lmvm                                                *lmvmStore
 	bcmDataExports                                      *bcmdeStore
 	applicationCostProfiler                             *acpStore
 	bcmDashboards                                       *bcmdStore
@@ -856,8 +866,18 @@ func New(cfg Config) *Server {
 		budgets:                       newBudgetsStore(),
 		costOptimizationHub:           newCostOptimizationHubStore(),
 		invoicing:                     newInvoicingStore(),
+		billing:                       newBillingStore(),
+		pricingPlanManager:            newPricingPlanManagerStore(),
+		costAndUsageReports:           newCostAndUsageReportStore(),
 		cloud9:                        newCloud9Store(),
 		codeGuruSecurity:              newCodeGuruSecurityStore(),
+		accountAccess:                 newAccountAccessStore(),
+		iamToolbox:                    newIAMToolboxStore(),
+		signin:                        newSigninStore(),
+		supportAuthZ:                  newSupportAuthZStore(),
+		lcore:                         newLcoreStore(),
+		lweb:                          newLwebStore(),
+		lmvm:                          newLmvmStore(),
 		bcmDataExports:                newBCMDataExportsStore(),
 		applicationCostProfiler:       newApplicationCostProfilerStore(),
 		bcmDashboards:                 newBCMDashboardsStore(),
@@ -1281,6 +1301,10 @@ func New(cfg Config) *Server {
 	mux.HandleFunc("GET /_stackyard/connectparticipant/attachments/{id}", s.handleConnectParticipantDownload)
 	mux.HandleFunc("PUT /_stackyard/codegurusecurity/uploads/{id}", s.handleCodeGuruSecurityUpload)
 	mux.HandleFunc("GET /_stackyard/invoicing/invoices/{file}", s.handleInvoicingPDF)
+	mux.HandleFunc("POST /_stackyard/account-access/tenants/{tenantId}/tokens", s.handleAccountAccessRuntimeSignIn)
+	mux.HandleFunc("POST /_stackyard/signin/authorize", s.handleSigninAuthorize)
+	mux.HandleFunc("POST /_stackyard/supportauthz/permit-requests", s.handleSupportAuthZPermitRequest)
+	mux.HandleFunc("GET /_stackyard/pricing/price-lists/{file}", s.handlePricingPriceListFile)
 	mux.HandleFunc("GET /_stackyard/apigatewaymanagementapi/connections/{connectionId}/messages", s.handleAPIGatewayManagementMessages)
 	mux.HandleFunc("POST /_stackyard/iot-data/connections", s.handleIoTDataConnect)
 	mux.HandleFunc("GET /_stackyard/iot-data/connections/{clientId}/messages", s.handleIoTDataMessages)
@@ -1529,7 +1553,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 		"status":    "ok",
 		"timestamp": time.Now().UTC(),
 		"providers": s.enabledProviders,
-		"services":  []string{"acm", "apigateway", "apigatewayv2", "apigatewaymanagementapi", "applicationautoscaling", "appconfig", "appconfigdata", "amplify", "amplifyadminui", "amplifyuibuilder", "novaact", "appflow", "datapipeline", "b2bi", "backup", "backupgateway", "awscostmanagement", "applicationcostprofiler", "bcmdashboards", "bcmdataexports", "bcmpricingcalculator", "billingconductor", "budgets", "costoptimizationhub", "invoicing", "freetier", "taxsettings", "appfabric", "artifact", "discovery", "apprunner", "blockchain", "braket", "chime", "chimesdkmeetings", "chimesdkmessaging", "chimesdkmediapipelines", "connect", "connectcases", "connectcontactlens", "connectparticipant", "cleanrooms", "cleanroomsml", "dataexchange", "databrew", "dax", "datasync", "devicefarm", "fis", "firehose", "forecast", "forecastquery", "frauddetector", "lookoutequipment", "machinelearning", "flink", "kinesis", "kendra", "kendraranking", "odb", "imagebuilder", "entityresolution", "elementalinference", "rekognition", "textract", "transcribe", "transcribestreaming", "xray", "wellarchitected", "wickr", "translate", "verifiedpermissions", "workdocs", "workmail", "workspaces", "workspacesappstream2", "workspacesthinclient", "workspacesweb", "sagemaker", "sagemakergeospatial", "sagemakerruntime", "sagemakerfeaturestoreruntime", "sagemakermetrics", "sagemakeredge", "simspaceweaver", "savingsplans", "tnb", "pi", "pcaconnectorad", "personalize", "personalizeevents", "personalizeruntime", "pinpoint", "pinpointemail", "pinpointsmsvoice", "pipes", "repostspace", "polly", "quicksight", "smsvoicev2", "socialmessaging", "supplychain", "kinesisvideostreams", "kinesisvideomedia", "kinesisvideoarchivedmedia", "kinesisvideosignaling", "kinesisvideowebrtcstorage", "lexv2", "lexruntimev2", "location", "geomaps", "geoplaces", "georoutes", "mailmanager", "finspace", "finspacemanagement", "gameliftstreams", "diagnostictools", "emr", "emrcontainers", "emrserverless", "msk", "mskv1", "mskconnect", "mq", "mturk", "mwaa", "mwaaserverless", "codecatalyst", "bedrockagentcorecontrol", "bedrockagentcoredata", "appsync", "appmesh", "vpclattice", "globalaccelerator", "rtbfabric", "applicationsignals", "arczonalshift", "arcregionswitch", "recoveryreadiness", "recoverycluster", "routingcontrol", "athena", "augmentedai", "autoscalingplans", "batch", "bedrock", "bedrockagent", "bedrockagentruntime", "bedrockruntime", "cloud9", "cloudcontrolapi", "controlcatalog", "controltower", "cloudformation", "cloudfront", "cloudfrontkeyvaluestore", "route53", "route53profiles", "route53domains", "route53resolver", "directconnect", "cloudmap", "cloudhsm", "cloudsearch", "cloudsearchdomain", "cloudtrail", "cloudtraildata", "cloudwatch", "cloudwatchapplicationinsights", "cloudwatchinvestigations", "cloudwatchlogs", "cloudwatchobservabilityadmin", "cloudwatchrum", "cloudwatchsynthetics", "clouddirectory", "cognito", "cognitouserpools", "cognitosync", "codeartifact", "codeconnections", "codestarconnections", "codebuild", "config", "detective", "dms", "docdb", "docdbelastic", "drs", "accessanalyzer", "auditmanager", "rolesanywhere", "iam", "sts", "singlesignon", "singlesignonportal", "singlesignonoidc", "identitystore", "ivs", "ivschat", "ivschatmessaging", "ivsmultitrack", "ivsrealtime", "mediapackage", "mediapackagevod", "mediastore", "mediastoredata", "mediaconnect", "groundstation", "mediatailor", "deadline", "evs", "fms", "guardduty", "macie", "securityhub", "securityir", "securitylake", "wafregional", "wafv2", "shieldadvanced", "paymentcryptography", "paymentcryptographydata", "inspector", "inspectorscan", "inspectorv2", "m2", "mgn", "migrationhub", "migrationhuborchestrator", "migrationhubstrategy", "migrationhubrefactorspaces", "qbusiness", "grafana", "prometheus", "mpa", "proton", "qdeveloper", "resiliencehub", "recyclebin", "resourcegroups", "resourcegroupstaggingapi", "resourceexplorer2", "codeguru", "codeguruprofiler", "codegurusecurity", "codecommit", "codedeploy", "codepipeline", "codestarnotifications", "comprehend", "comprehendmedical", "computeoptimizer", "devopsguru", "dynamodb", "dynamodbstreams", "dsql", "rdsdata", "ebs", "ec2", "ec2autoscaling", "ec2instanceconnect", "ecs", "ecr", "ecrpublic", "efs", "eks", "eksauth", "elasticbeanstalk", "elasticsearchservice", "elasticloadbalancing", "elasticloadbalancingv2", "eventbridge", "fsx", "glacier", "glue", "snowball", "snowdevicemanagement", "storagegateway", "health", "healthimaging", "healthlake", "incidentmanager", "internetmonitor", "iot", "iotdataplane", "iotjobsdataplane", "iotdeviceadvisor", "iotsecuretunneling", "iotthingsgraph", "iotmi", "launchwizard", "managedservicescm", "iotfleetwise", "lakeformation", "iotevents", "iotgreengrass", "iotsitewise", "iottwinmaker", "iotwireless", "keyspaces", "keyspacesstreams", "kms", "lambda", "licensemanager", "licensemanagerlinuxsubscriptions", "licensemanagerusersubscriptions", "lightsail", "marketplace", "marketplacediscovery", "marketplacecommerceanalytics", "partnercentralselling", "partnercentralbenefits", "partnercentralchannel", "memorydb", "networkfirewall", "networkflowmonitor", "networkmanager", "networkmonitor", "neptune", "neptuneanalytics", "neptunedata", "oam", "omics", "opensearch", "osis", "opensearchserverless", "organizations", "outposts", "quicksetup", "ram", "servicecatalogappregistry", "servicecatalog", "serverlessrepo", "servicequotas", "support", "supportapp", "ssmsap", "ssmguiconnect", "systemsmanager", "transfer", "stepfunctions", "trustedadvisor", "usernotifications", "notificationscontacts", "privateca", "pcaconnectorscep", "rds", "redshiftserverless", "redshiftdata", "s3", "scheduler", "schemas", "secretsmanager", "ses", "sesv2", "signer", "sns", "sqs", "swf", "timestreamquery", "timestreamwrite", "account"},
+		"services":  []string{"acm", "apigateway", "apigatewayv2", "apigatewaymanagementapi", "applicationautoscaling", "appconfig", "appconfigdata", "amplify", "amplifyadminui", "amplifyuibuilder", "novaact", "appflow", "datapipeline", "b2bi", "backup", "backupgateway", "awscostmanagement", "applicationcostprofiler", "bcmdashboards", "bcmdataexports", "bcmpricingcalculator", "bcmrecommendedactions", "billing", "billingconductor", "budgets", "costoptimizationhub", "costandusagereportservice", "invoicing", "freetier", "pricing", "pricingplanmanager", "taxsettings", "appfabric", "artifact", "discovery", "apprunner", "blockchain", "braket", "chime", "chimesdkmeetings", "chimesdkmessaging", "chimesdkmediapipelines", "connect", "connectcases", "connectcontactlens", "connectparticipant", "cleanrooms", "cleanroomsml", "dataexchange", "databrew", "dax", "datasync", "devicefarm", "fis", "firehose", "forecast", "forecastquery", "frauddetector", "lookoutequipment", "machinelearning", "flink", "kinesis", "kendra", "kendraranking", "odb", "imagebuilder", "entityresolution", "elementalinference", "rekognition", "textract", "transcribe", "transcribestreaming", "xray", "wellarchitected", "wickr", "translate", "verifiedpermissions", "workdocs", "workmail", "workspaces", "workspacesappstream2", "workspacesthinclient", "workspacesweb", "sagemaker", "sagemakergeospatial", "sagemakerruntime", "sagemakerfeaturestoreruntime", "sagemakermetrics", "sagemakeredge", "simspaceweaver", "savingsplans", "tnb", "pi", "pcaconnectorad", "personalize", "personalizeevents", "personalizeruntime", "pinpoint", "pinpointemail", "pinpointsmsvoice", "pipes", "repostspace", "polly", "quicksight", "smsvoicev2", "socialmessaging", "supplychain", "kinesisvideostreams", "kinesisvideomedia", "kinesisvideoarchivedmedia", "kinesisvideosignaling", "kinesisvideowebrtcstorage", "lexv2", "lexruntimev2", "location", "geomaps", "geoplaces", "georoutes", "mailmanager", "finspace", "finspacemanagement", "gameliftstreams", "diagnostictools", "emr", "emrcontainers", "emrserverless", "msk", "mskv1", "mskconnect", "mq", "mturk", "mwaa", "mwaaserverless", "codecatalyst", "bedrockagentcorecontrol", "bedrockagentcoredata", "appsync", "appmesh", "vpclattice", "globalaccelerator", "rtbfabric", "applicationsignals", "arczonalshift", "arcregionswitch", "recoveryreadiness", "recoverycluster", "routingcontrol", "athena", "augmentedai", "autoscalingplans", "batch", "bedrock", "bedrockagent", "bedrockagentruntime", "bedrockruntime", "cloud9", "cloudcontrolapi", "controlcatalog", "controltower", "cloudformation", "cloudfront", "cloudfrontkeyvaluestore", "route53", "route53profiles", "route53domains", "route53resolver", "directconnect", "cloudmap", "cloudhsm", "cloudsearch", "cloudsearchdomain", "cloudtrail", "cloudtraildata", "cloudwatch", "cloudwatchapplicationinsights", "cloudwatchinvestigations", "cloudwatchlogs", "cloudwatchobservabilityadmin", "cloudwatchrum", "cloudwatchsynthetics", "clouddirectory", "cognito", "cognitouserpools", "cognitosync", "codeartifact", "codeconnections", "codestarconnections", "codebuild", "config", "detective", "dms", "docdb", "docdbelastic", "drs", "accessanalyzer", "auditmanager", "rolesanywhere", "iam", "iamtoolbox", "sts", "signin", "accountaccess", "accountaccessruntime", "supportauthz", "singlesignon", "singlesignonportal", "singlesignonoidc", "identitystore", "ivs", "ivschat", "ivschatmessaging", "ivsmultitrack", "ivsrealtime", "mediapackage", "mediapackagevod", "mediastore", "mediastoredata", "mediaconnect", "groundstation", "mediatailor", "deadline", "evs", "fms", "guardduty", "macie", "securityhub", "securityir", "securitylake", "wafregional", "wafv2", "shieldadvanced", "paymentcryptography", "paymentcryptographydata", "inspector", "inspectorscan", "inspectorv2", "m2", "mgn", "migrationhub", "migrationhuborchestrator", "migrationhubstrategy", "migrationhubrefactorspaces", "qbusiness", "grafana", "prometheus", "mpa", "proton", "qdeveloper", "resiliencehub", "recyclebin", "resourcegroups", "resourcegroupstaggingapi", "resourceexplorer2", "codeguru", "codeguruprofiler", "codegurusecurity", "codecommit", "codedeploy", "codepipeline", "codestarnotifications", "comprehend", "comprehendmedical", "computeoptimizer", "devopsguru", "dynamodb", "dynamodbstreams", "dsql", "rdsdata", "ebs", "ec2", "ec2autoscaling", "ec2instanceconnect", "ecs", "ecr", "ecrpublic", "efs", "eks", "eksauth", "elasticbeanstalk", "elasticsearchservice", "elasticloadbalancing", "elasticloadbalancingv2", "eventbridge", "fsx", "glacier", "glue", "snowball", "snowdevicemanagement", "storagegateway", "health", "healthimaging", "healthlake", "incidentmanager", "internetmonitor", "iot", "iotdataplane", "iotjobsdataplane", "iotdeviceadvisor", "iotsecuretunneling", "iotthingsgraph", "iotmi", "launchwizard", "managedservicescm", "iotfleetwise", "lakeformation", "iotevents", "iotgreengrass", "iotsitewise", "iottwinmaker", "iotwireless", "keyspaces", "keyspacesstreams", "kms", "lambda", "lambdacore", "lambdaweb", "lambdamicrovms", "licensemanager", "licensemanagerlinuxsubscriptions", "licensemanagerusersubscriptions", "lightsail", "marketplace", "marketplacediscovery", "marketplacecommerceanalytics", "partnercentralselling", "partnercentralbenefits", "partnercentralchannel", "memorydb", "networkfirewall", "networkflowmonitor", "networkmanager", "networkmonitor", "neptune", "neptuneanalytics", "neptunedata", "oam", "omics", "opensearch", "osis", "opensearchserverless", "organizations", "outposts", "quicksetup", "ram", "servicecatalogappregistry", "servicecatalog", "serverlessrepo", "servicequotas", "support", "supportapp", "ssmsap", "ssmguiconnect", "systemsmanager", "transfer", "stepfunctions", "trustedadvisor", "usernotifications", "notificationscontacts", "privateca", "pcaconnectorscep", "rds", "redshiftserverless", "redshiftdata", "s3", "scheduler", "schemas", "secretsmanager", "ses", "sesv2", "signer", "signerdata", "sns", "sqs", "swf", "timestreamquery", "timestreamwrite", "account"},
 	})
 }
 
@@ -3052,7 +3076,49 @@ func (s *Server) handleS3AWSRouter(w http.ResponseWriter, r *http.Request) {
 	if s.handleInvoicingJSONRouter(w, r) {
 		return
 	}
+	// Billing, Price List, Cost and Usage Reports, Recommended Actions and
+	// Pricing Plan Manager claim only requests signed for them (or unsigned
+	// to their hosts), ahead of the cost-management router, which also lists
+	// the billing, pricing and cur signing names.
+	if s.handleBillingJSONRouter(w, r) {
+		return
+	}
+	if s.handlePricingJSONRouter(w, r) {
+		return
+	}
+	if s.handleCostAndUsageReportJSONRouter(w, r) {
+		return
+	}
+	if s.handleBCMRecommendedActionsJSONRouter(w, r) {
+		return
+	}
+	if s.handlePricingPlanManagerRESTRouter(w, r) {
+		return
+	}
 	if s.handleCodeGuruSecurityRESTRouter(w, r) {
+		return
+	}
+	// The identity batch claims requests by signing name and path: Account
+	// Access Runtime takes GET /access* (bearer or account-access) ahead of
+	// the Account Access control plane; IAM Toolbox takes only its
+	// /authorization-details paths ahead of the IAM query router; Signer Data
+	// takes only data-signer.* requests ahead of the Signer router.
+	if s.handleAccountAccessRuntimeRESTRouter(w, r) {
+		return
+	}
+	if s.handleAccountAccessRESTRouter(w, r) {
+		return
+	}
+	if s.handleIAMToolboxRESTRouter(w, r) {
+		return
+	}
+	if s.handleSigninRESTRouter(w, r) {
+		return
+	}
+	if s.handleSupportAuthZRESTRouter(w, r) {
+		return
+	}
+	if s.handleSignerDataRESTRouter(w, r) {
 		return
 	}
 	// Location's standalone Maps, Places and Routes APIs claim only requests
@@ -3267,6 +3333,17 @@ func (s *Server) handleS3AWSRouter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.handleLightsailJSONRouter(w, r) {
+		return
+	}
+	// Lambda Core, Lambda Web and Lambda MicroVMs sign as lambda; they claim
+	// only their own version-prefixed paths, so they go ahead of Lambda.
+	if s.handleLambdaCoreRESTRouter(w, r) {
+		return
+	}
+	if s.handleLambdaWebRESTRouter(w, r) {
+		return
+	}
+	if s.handleLambdaMicrovmsRESTRouter(w, r) {
 		return
 	}
 	if s.handleLambdaRESTRouter(w, r) {
