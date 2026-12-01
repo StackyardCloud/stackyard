@@ -133,6 +133,9 @@
         <a href="#codebuild">CodeBuild</a>
         <a href="#codecatalyst">CodeCatalyst</a>
         <a href="#codegurusecurity">CodeGuru Security</a>
+        <a href="#lambdacore">Lambda Core</a>
+        <a href="#lambdaweb">Lambda Web</a>
+        <a href="#lambdamicrovms">Lambda MicroVMs</a>
         <a href="#codeguru">CodeGuru Reviewer</a>
         <a href="#codeguru-profiler">CodeGuru Profiler</a>
         <a href="#codedeploy">CodeDeploy</a>
@@ -6815,6 +6818,156 @@
         </details>
         </section>
 
+        <section id="lambdacore" class="service">
+
+        <div class="service-header">
+        <h2>AWS Lambda Core</h2>
+        <p>SigV4 signed with service <code>lambda</code>, like Lambda. REST JSON API under <code>/2026-04-04/network-connectors</code> and <code>/2026-10-01/runtimes</code>, version prefixes Lambda never uses, so Lambda keeps all of its traffic. Network connectors need a VPC egress configuration with at least one subnet; every create or update publishes a numbered version that is PENDING for a second and then ACTIVE (the previous one turns INACTIVE); an update while one is in progress is a ResourceConflictException. Connectors are found by name, ID or (versioned) ARN, honour <code>ClientToken</code>, are tagged through Lambda's <code>/2017-03-31/tags</code> path, and are checked when Lambda Web revisions and MicroVMs reference them (including <code>AssociatedComputeResourceTypes</code>). Up to 50 connectors and 100 versions each. Runtime versions resolve their <code>ImageUri</code> in Stackyard ECR to a digest and platforms (an image index gives one platform per architecture); <code>DryRun</code> checks without creating. Aliases point at a version; a version an alias points at, or a runtime with aliases, can't be deleted. A delete with <code>x-amzn-runtime-recovery-window-in-days</code> leaves the runtime, version or alias PENDING_DELETION until RestoreRuntime or the end of the window. All 22 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: lambda</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Lambda Core operations in the AWS CLI 2.42.1 model. See <code>internal/server/lambdacore_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateNetworkConnector</code></td></tr>
+        <tr><td><code>CreateRuntime</code></td></tr>
+        <tr><td><code>CreateRuntimeAlias</code></td></tr>
+        <tr><td><code>CreateRuntimeVersion</code></td></tr>
+        <tr><td><code>DeleteNetworkConnector</code></td></tr>
+        <tr><td><code>DeleteRuntime</code></td></tr>
+        <tr><td><code>DeleteRuntimeAlias</code></td></tr>
+        <tr><td><code>DeleteRuntimeVersion</code></td></tr>
+        <tr><td><code>GetNetworkConnector</code></td></tr>
+        <tr><td><code>GetRuntime</code></td></tr>
+        <tr><td><code>GetRuntimeAlias</code></td></tr>
+        <tr><td><code>GetRuntimeVersion</code></td></tr>
+        <tr><td><code>ListNetworkConnectorVersions</code></td></tr>
+        <tr><td><code>ListNetworkConnectors</code></td></tr>
+        <tr><td><code>ListRuntimeAliases</code></td></tr>
+        <tr><td><code>ListRuntimeVersions</code></td></tr>
+        <tr><td><code>ListRuntimes</code></td></tr>
+        <tr><td><code>RestoreRuntime</code></td></tr>
+        <tr><td><code>UpdateNetworkConnector</code></td></tr>
+        <tr><td><code>UpdateRuntime</code></td></tr>
+        <tr><td><code>UpdateRuntimeAlias</code></td></tr>
+        <tr><td><code>UpdateRuntimeVersion</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>lambdacore</code>: <code>docker compose -f examples/aws/lambda-core/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="lambdaweb" class="service">
+
+        <div class="service-header">
+        <h2>Lambda Web</h2>
+        <p>SigV4 signed with service <code>lambda</code>. REST JSON API under <code>/2025-03-07/</code> (web-functions, resource-policy, tags, web-account-settings). Web functions share the function namespace with Lambda, so a name a Lambda function already uses is a ConflictException. Revisions build from an S3 object that must exist in Stackyard S3, and an <code>egressNetworkConnectorArn</code> must name a usable Lambda Core connector. Functions, revisions and endpoints are Pending for a second, then Active; deletes show Deleting, then the resource is gone. Endpoints (HomeRegion, MultiRegion or PerRegion) either follow the latest revision (<code>LatestRevision</code>) or take up to two revision weights adding up to 100; a revision that receives traffic can't be deleted. Throttle rate limits are capped across the account. Resource policies carry a revision ID for optimistic locking. Lists take filters and UUID-form page tokens. Up to 100 functions, 100 revisions and 10 endpoints per function. All 20 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: lambda</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Lambda Web operations in the AWS CLI 2.42.1 model. See <code>internal/server/lambdaweb_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateWebFunction</code></td></tr>
+        <tr><td><code>CreateWebFunctionEndpoint</code></td></tr>
+        <tr><td><code>CreateWebFunctionRevision</code></td></tr>
+        <tr><td><code>DeleteResourcePolicy</code></td></tr>
+        <tr><td><code>DeleteWebFunction</code></td></tr>
+        <tr><td><code>DeleteWebFunctionEndpoint</code></td></tr>
+        <tr><td><code>DeleteWebFunctionRevision</code></td></tr>
+        <tr><td><code>GetResourcePolicy</code></td></tr>
+        <tr><td><code>GetWebAccountSettings</code></td></tr>
+        <tr><td><code>GetWebFunction</code></td></tr>
+        <tr><td><code>GetWebFunctionEndpoint</code></td></tr>
+        <tr><td><code>GetWebFunctionRevision</code></td></tr>
+        <tr><td><code>ListTags</code></td></tr>
+        <tr><td><code>ListWebFunctionEndpoints</code></td></tr>
+        <tr><td><code>ListWebFunctionRevisions</code></td></tr>
+        <tr><td><code>ListWebFunctions</code></td></tr>
+        <tr><td><code>PutResourcePolicy</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateWebFunctionEndpoint</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>lambdaweb</code>: <code>docker compose -f examples/aws/lambda-web/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="lambdamicrovms" class="service">
+
+        <div class="service-header">
+        <h2>Lambda MicroVMs</h2>
+        <p>SigV4 signed with service <code>lambda</code>. REST JSON API under <code>/2025-09-09/</code>; tags use Lambda's <code>/2017-03-31/tags/{arn}</code> path and are claimed only for <code>microvm-image</code> and <code>network-connector</code> ARNs, so every other tag request stays with Lambda. Images build from a code artifact in Stackyard ECR (or an <code>s3://</code> object in Stackyard S3) on a managed base image or one of the account's images; each create or update adds a version that builds for a second (one build per CPU architecture) and then succeeds. Egress network connectors are checked in Lambda Core. MicroVMs run from a built, ACTIVE image version: PENDING, then RUNNING; they suspend and resume, follow their idle policy (suspend after <code>maxIdleDurationSeconds</code>, terminate after <code>suspendedDurationSeconds</code>, auto-resume on a token request) and end TERMINATED at <code>maximumDurationInSeconds</code>. Auth and shell tokens are random, expire within an hour and are only returned by the two token operations. An image or version a live microVM uses can't be deleted. Up to 100 images, 50 versions each and 50 live microVMs. All 24 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: lambda</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Lambda MicroVMs operations in the AWS CLI 2.42.1 model. See <code>internal/server/lambdamicrovms_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateMicrovmAuthToken</code></td></tr>
+        <tr><td><code>CreateMicrovmImage</code></td></tr>
+        <tr><td><code>CreateMicrovmShellAuthToken</code></td></tr>
+        <tr><td><code>DeleteMicrovmImage</code></td></tr>
+        <tr><td><code>DeleteMicrovmImageVersion</code></td></tr>
+        <tr><td><code>GetMicrovm</code></td></tr>
+        <tr><td><code>GetMicrovmImage</code></td></tr>
+        <tr><td><code>GetMicrovmImageBuild</code></td></tr>
+        <tr><td><code>GetMicrovmImageVersion</code></td></tr>
+        <tr><td><code>ListManagedMicrovmImageVersions</code></td></tr>
+        <tr><td><code>ListManagedMicrovmImages</code></td></tr>
+        <tr><td><code>ListMicrovmImageBuilds</code></td></tr>
+        <tr><td><code>ListMicrovmImageVersions</code></td></tr>
+        <tr><td><code>ListMicrovmImages</code></td></tr>
+        <tr><td><code>ListMicrovms</code></td></tr>
+        <tr><td><code>ListTags</code></td></tr>
+        <tr><td><code>ResumeMicrovm</code></td></tr>
+        <tr><td><code>RunMicrovm</code></td></tr>
+        <tr><td><code>SuspendMicrovm</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>TerminateMicrovm</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateMicrovmImage</code></td></tr>
+        <tr><td><code>UpdateMicrovmImageVersion</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>lambdamicrovms</code>: <code>docker compose -f examples/aws/lambda-microvms/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
         <section id="codegurusecurity" class="service">
 
         <div class="service-header">

@@ -919,6 +919,30 @@ window.AWS_SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/codeguru-security/docker-compose.yml"
   },
   {
+    id: "lambdacore",
+    name: "Lambda Core",
+    category: "compute",
+    summary: "Emulate Lambda Core VPC egress network connectors with numbered versions, and custom runtimes whose versions resolve container images in Stackyard ECR, with aliases and recoverable deletes.",
+    docsHref: "../../../index.html#lambdacore",
+    exampleHref: "../../../../examples/aws/lambda-core/docker-compose.yml"
+  },
+  {
+    id: "lambdaweb",
+    name: "Lambda Web",
+    category: "compute",
+    summary: "Emulate Lambda Web functions built from code in Stackyard S3, with immutable revisions, endpoints that follow the latest revision or split traffic between two, resource policies and tags.",
+    docsHref: "../../../index.html#lambdaweb",
+    exampleHref: "../../../../examples/aws/lambda-web/docker-compose.yml"
+  },
+  {
+    id: "lambdamicrovms",
+    name: "Lambda MicroVMs",
+    category: "compute",
+    summary: "Emulate Lambda MicroVMs images built from Stackyard ECR or S3 code on managed or custom base images, and microVMs that run, suspend, resume, idle out and terminate, with short-lived auth and shell tokens.",
+    docsHref: "../../../index.html#lambdamicrovms",
+    exampleHref: "../../../../examples/aws/lambda-microvms/docker-compose.yml"
+  },
+  {
     id: "comprehend",
     name: "Comprehend",
     category: "integration",

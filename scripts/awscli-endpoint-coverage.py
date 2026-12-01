@@ -591,6 +591,9 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "backupgateway": {"cli": "backup-gateway", "ops_file": REPO_ROOT / "internal/server/backupgateway_ops.go"},
     "pi": {"cli": "pi", "ops_file": REPO_ROOT / "internal/server/pi_ops.go"},
     "codegurusecurity": {"cli": "codeguru-security", "ops_file": REPO_ROOT / "internal/server/codegurusecurity_ops.go"},
+    "lambdacore": {"cli": "lambda-core", "ops_file": REPO_ROOT / "internal/server/lambdacore_ops.go"},
+    "lambdaweb": {"cli": "lambda-web", "ops_file": REPO_ROOT / "internal/server/lambdaweb_ops.go"},
+    "lambdamicrovms": {"cli": "lambda-microvms", "ops_file": REPO_ROOT / "internal/server/lambdamicrovms_ops.go"},
     "cloud9": {"cli": "cloud9", "ops_file": REPO_ROOT / "internal/server/cloud9_ops.go"},
     "invoicing": {"cli": "invoicing", "ops_file": REPO_ROOT / "internal/server/invoicing_ops.go"},
     "billing": {"cli": "billing", "ops_file": REPO_ROOT / "internal/server/billing_ops.go"},
@@ -2439,6 +2442,12 @@ SERVICE_ALIASES = {
     "budgets": "budgets",
     "codegurusecurity": "codegurusecurity",
     "codeguru-security": "codegurusecurity",
+    "lambdacore": "lambdacore",
+    "lambda-core": "lambdacore",
+    "lambdaweb": "lambdaweb",
+    "lambda-web": "lambdaweb",
+    "lambdamicrovms": "lambdamicrovms",
+    "lambda-microvms": "lambdamicrovms",
     "cloud9": "cloud9",
     "awscloud9": "cloud9",
     "invoicing": "invoicing",
@@ -3471,6 +3480,9 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "connectcontactlens": {},
     "budgets": {},
     "codegurusecurity": {},
+    "lambdacore": {},
+    "lambdaweb": {},
+    "lambdamicrovms": {},
     "cloud9": {},
     "invoicing": {},
     "billing": {},
@@ -42950,6 +42962,348 @@ def bcmrecommendedactions_hydrate_payload(
     """Actions are derived from other billing state; list every one in a single page."""
     if endpoint.operation == "ListRecommendedActions":
         return {"maxResults": 100, "filter": {"actions": [{"key": "SEVERITY", "matchOption": "NOT_EQUALS", "values": ["UNKNOWN"]}]}}
+
+
+LX_REGISTRY = "123456789012.dkr.ecr.us-east-1.amazonaws.com"
+LX_ROLE = "arn:aws:iam::123456789012:role/stackyard-lambda"
+LX_MANAGED_IMAGE = "arn:aws:lambda:us-east-1:aws:microvm-image:amazonlinux-2023"
+
+
+def lx_wait(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], cli: str, op: str, args: list[str], ready) -> dict:
+    """Poll a get operation until ready(data) holds (the services settle in about a second)."""
+    data: dict = {}
+    for _ in range(30):
+        got = run_aws_json(aws_bin, endpoint_url, region, cli, op, env, args)
+        data = got if isinstance(got, dict) else {}
+        if ready(data):
+            break
+        time.sleep(0.25)
+    return data
+
+
+def lx_ecr_image(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """An image in Stackyard ECR for runtime versions and microVM images."""
+    state = RUNTIME_STATE.setdefault("lambdacore", {})
+    if state.get("image"):
+        return str(state["image"])
+    repo = f"stackyard-lx-{time.time_ns()}"
+    run_aws_json(aws_bin, endpoint_url, region, "ecr", "create-repository", env, ["--repository-name", repo])
+    manifest = json.dumps({
+        "schemaVersion": 2, "mediaType": "application/vnd.oci.image.index.v1+json",
+        "manifests": [{"digest": "sha256:" + "a" * 64, "platform": {"architecture": "amd64", "os": "linux"}}],
+    })
+    run_aws_json(aws_bin, endpoint_url, region, "ecr", "put-image", env, [
+        "--repository-name", repo, "--image-tag", "v1", "--image-manifest", manifest,
+        "--image-manifest-media-type", "application/vnd.oci.image.index.v1+json",
+    ])
+    state["image"] = f"{LX_REGISTRY}/{repo}:v1"
+    return str(state["image"])
+
+
+def lcore_connector(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], types: list[str] | None = None) -> str:
+    name = f"stackyard-nc-{time.time_ns()}"
+    egress: dict = {"SubnetIds": ["subnet-0stackyard"], "SecurityGroupIds": ["sg-0stackyard"]}
+    if types:
+        egress["AssociatedComputeResourceTypes"] = types
+    body = json.dumps({"Name": name, "Configuration": {"VpcEgressConfiguration": egress}})
+    for _ in range(3):
+        # Retried: a helper call can fail on a busy machine before reaching Stackyard.
+        if run_aws_json(aws_bin, endpoint_url, region, "lambda-core", "create-network-connector", env, ["--cli-input-json", body]):
+            break
+        time.sleep(0.5)
+    lx_wait(aws_bin, endpoint_url, region, env, "lambda-core", "get-network-connector", ["--identifier", name],
+            lambda d: d.get("State") == "ACTIVE")
+    return name
+
+
+def lcore_runtime(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    name = f"stackyard-rt-{time.time_ns()}"
+    run_aws_json(aws_bin, endpoint_url, region, "lambda-core", "create-runtime", env, ["--name", name])
+    return name
+
+
+def lcore_version(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], runtime: str) -> str:
+    name = f"v{time.time_ns()}"
+    run_aws_json(aws_bin, endpoint_url, region, "lambda-core", "create-runtime-version", env, [
+        "--runtime-name", runtime, "--name", name, "--image-uri", lx_ecr_image(aws_bin, endpoint_url, region, env),
+    ])
+    return name
+
+
+def lcore_alias(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], runtime: str, version: str) -> str:
+    name = f"a{time.time_ns()}"
+    run_aws_json(aws_bin, endpoint_url, region, "lambda-core", "create-runtime-alias", env, [
+        "--runtime-name", runtime, "--name", name, "--runtime-version", version,
+    ])
+    return name
+
+
+def lambdacore_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared connector and runtime (version + alias); deletes, updates and restores get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("lambdacore", {})
+    if not state.get("connector"):
+        state["connector"] = lcore_connector(aws_bin, endpoint_url, region, env)
+    if not state.get("runtime"):
+        runtime = lcore_runtime(aws_bin, endpoint_url, region, env)
+        version = lcore_version(aws_bin, endpoint_url, region, env, runtime)
+        state.update(runtime=runtime, version=version, alias=lcore_alias(aws_bin, endpoint_url, region, env, runtime, version))
+    connector, runtime, version, alias = (str(state[k]) for k in ("connector", "runtime", "version", "alias"))
+    config = {"VpcEgressConfiguration": {"SubnetIds": ["subnet-0stackyard"], "NetworkProtocol": "IPv4",
+                                         "ElasticIpConfiguration": {"Type": "None"}}}
+    if op == "CreateNetworkConnector":
+        return {"Name": f"stackyard-nc-{time.time_ns()}", "Configuration": config, "ClientToken": str(uuid.uuid4()),
+                "Tags": {"team": "platform"}}
+    if op in {"GetNetworkConnector", "ListNetworkConnectorVersions"}:
+        return {"Identifier": connector}
+    if op == "ListNetworkConnectors":
+        return {"MaxItems": 50}
+    if op == "UpdateNetworkConnector":
+        return {"Identifier": lcore_connector(aws_bin, endpoint_url, region, env), "Configuration": config,
+                "OperatorRole": LX_ROLE}
+    if op == "DeleteNetworkConnector":
+        return {"Identifier": lcore_connector(aws_bin, endpoint_url, region, env)}
+    if op == "CreateRuntime":
+        return {"Name": f"stackyard-rt-{time.time_ns()}", "Description": "Stackyard coverage", "Tags": {"team": "platform"},
+                "ReleaseLifecycle": {"ReleaseState": "PREVIEW", "DeprecationDate": "2030-01-01"}}
+    if op in {"GetRuntime", "ListRuntimeVersions", "ListRuntimeAliases"}:
+        return {"RuntimeName": runtime}
+    if op == "ListRuntimes":
+        return {"MaxResults": 50}
+    if op == "UpdateRuntime":
+        return {"RuntimeName": runtime, "Description": "updated by Stackyard coverage", "LicenseInfo": "MIT"}
+    if op == "DeleteRuntime":
+        return {"RuntimeName": lcore_runtime(aws_bin, endpoint_url, region, env)}
+    if op == "RestoreRuntime":
+        own = lcore_runtime(aws_bin, endpoint_url, region, env)
+        run_aws_json(aws_bin, endpoint_url, region, "lambda-core", "delete-runtime", env,
+                     ["--runtime-name", own, "--recovery-window-in-days", "7"])
+        return {"RuntimeName": own}
+    if op == "CreateRuntimeVersion":
+        return {"RuntimeName": runtime, "Name": f"v{time.time_ns()}", "ImageUri": lx_ecr_image(aws_bin, endpoint_url, region, env),
+                "ReleaseNotes": "Stackyard coverage"}
+    if op == "GetRuntimeVersion":
+        return {"RuntimeName": runtime, "Name": version}
+    if op == "UpdateRuntimeVersion":
+        return {"RuntimeName": runtime, "Name": version, "ReleaseNotes": "updated by Stackyard coverage"}
+    if op == "DeleteRuntimeVersion":
+        return {"RuntimeName": runtime, "Name": lcore_version(aws_bin, endpoint_url, region, env, runtime)}
+    if op == "CreateRuntimeAlias":
+        return {"RuntimeName": runtime, "Name": f"a{time.time_ns()}", "RuntimeVersion": version, "Description": "coverage"}
+    if op == "GetRuntimeAlias":
+        return {"RuntimeName": runtime, "Name": alias}
+    if op == "UpdateRuntimeAlias":
+        return {"RuntimeName": runtime, "Name": alias, "RuntimeVersion": version, "Description": "updated"}
+    if op == "DeleteRuntimeAlias":
+        return {"RuntimeName": runtime, "Name": lcore_alias(aws_bin, endpoint_url, region, env, runtime, version)}
+    return payload
+
+
+LWEB_BUCKET = "stackyard-lambda-web-code"
+
+
+def lweb_revision_config() -> dict:
+    return {"description": "Stackyard coverage",
+            "buildConfig": {"codeConfig": {"s3Object": {"bucket": LWEB_BUCKET, "key": "app.zip"}},
+                            "runtimeConfig": {"runtime": "nodejs22.x"}},
+            "serviceConfig": {"executionRoleArn": LX_ROLE, "timeoutSeconds": 30,
+                              "environmentVariables": {"STAGE": "coverage"}}}
+
+
+def lweb_seed_code(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> None:
+    state = RUNTIME_STATE.setdefault("lambdaweb", {})
+    if state.get("code"):
+        return
+    run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", LWEB_BUCKET])
+    with tempfile.NamedTemporaryFile(prefix="stackyard-lweb-", suffix=".zip") as tmp:
+        tmp.write(b"PK\x05\x06" + b"\x00" * 18)
+        tmp.flush()
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "put-object", env,
+                     ["--bucket", LWEB_BUCKET, "--key", "app.zip", "--body", tmp.name])
+    state["code"] = True
+
+
+def lweb_function(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], endpoint: bool) -> str:
+    name = f"stackyard-web-{time.time_ns()}"
+    body: dict = {"functionName": name, "revisionConfig": lweb_revision_config()}
+    if endpoint:
+        body["endpointConfig"] = {"endpointName": "public", "endpointType": "HomeRegion", "authType": "IamAuth"}
+    run_aws_json(aws_bin, endpoint_url, region, "lambda-web", "create-web-function", env, ["--cli-input-json", json.dumps(body)])
+    return name
+
+
+def lweb_first_revision(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], name: str) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "lambda-web", "list-web-function-revisions", env, ["--function-name", name])
+    revisions = (data.get("revisions") if isinstance(data, dict) else None) or [{}]
+    return str(revisions[-1].get("revisionId") or "missing")
+
+
+def lweb_endpoint(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], name: str) -> str:
+    ep = f"ep-{time.time_ns()}"
+    run_aws_json(aws_bin, endpoint_url, region, "lambda-web", "create-web-function-endpoint", env, [
+        "--function-name", name, "--endpoint-name", ep, "--endpoint-type", "HomeRegion", "--auth-type", "ApplicationManaged",
+    ])
+    return ep
+
+
+def lweb_put_policy(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], arn: str) -> None:
+    run_aws_json(aws_bin, endpoint_url, region, "lambda-web", "put-resource-policy", env, [
+        "--resource-arn", arn, "--policy", json.dumps({"Version": "2012-10-17", "Statement": [
+            {"Effect": "Allow", "Principal": {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "lambda:InvokeWebFunction"}]}),
+    ])
+
+
+def lambdaweb_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared web function (code in Stackyard S3, one revision, one endpoint); deletes get their own."""
+    op = endpoint.operation
+    lweb_seed_code(aws_bin, endpoint_url, region, env)
+    state = RUNTIME_STATE.setdefault("lambdaweb", {})
+    if not state.get("function"):
+        state["function"] = lweb_function(aws_bin, endpoint_url, region, env, True)
+    shared = str(state["function"])
+    arn = f"arn:aws:lambda:us-east-1:123456789012:web-function/{shared}"
+    if op == "CreateWebFunction":
+        return {"functionName": f"stackyard-web-{time.time_ns()}", "revisionConfig": lweb_revision_config(),
+                "endpointConfig": {"endpointName": "public", "endpointType": "HomeRegion", "authType": "IamAuth",
+                                   "scalingConfig": {"maxEnvironments": 10}, "throttleConfig": {"rateLimit": 100}},
+                "tags": {"team": "web"}}
+    if op in {"GetWebFunction", "ListWebFunctionEndpoints", "ListWebFunctionRevisions"}:
+        return {"functionName": shared}
+    if op == "ListWebFunctions":
+        return {"maxResults": 50}
+    if op == "DeleteWebFunction":
+        return {"functionName": lweb_function(aws_bin, endpoint_url, region, env, False)}
+    if op == "CreateWebFunctionRevision":
+        return {"functionName": shared, **lweb_revision_config()}
+    if op == "GetWebFunctionRevision":
+        return {"functionName": shared, "revisionId": lweb_first_revision(aws_bin, endpoint_url, region, env, shared)}
+    if op == "DeleteWebFunctionRevision":
+        own = lweb_function(aws_bin, endpoint_url, region, env, False)
+        return {"functionName": own, "revisionId": lweb_first_revision(aws_bin, endpoint_url, region, env, own)}
+    if op == "CreateWebFunctionEndpoint":
+        return {"functionName": shared, "endpointName": f"ep-{time.time_ns()}", "endpointType": "PerRegion",
+                "authType": "IamAuth", "regions": ["us-east-1", "us-west-2"], "throttleConfig": {"rateLimit": 50}}
+    if op == "GetWebFunctionEndpoint":
+        return {"functionName": shared, "endpointName": "public"}
+    if op == "UpdateWebFunctionEndpoint":
+        return {"functionName": shared, "endpointName": lweb_endpoint(aws_bin, endpoint_url, region, env, shared),
+                "description": "updated by Stackyard coverage", "throttleConfig": {"rateLimit": 25}}
+    if op == "DeleteWebFunctionEndpoint":
+        return {"functionName": shared, "endpointName": lweb_endpoint(aws_bin, endpoint_url, region, env, shared)}
+    if op == "PutResourcePolicy":
+        return {"resourceArn": arn, "policy": json.dumps({"Version": "2012-10-17", "Statement": [
+            {"Effect": "Allow", "Principal": "*", "Action": "lambda:InvokeWebFunction"}]})}
+    if op in {"GetResourcePolicy", "DeleteResourcePolicy"}:
+        lweb_put_policy(aws_bin, endpoint_url, region, env, arn)
+        return {"resourceArn": arn}
+    if op == "TagResource":
+        return {"resource": arn, "tags": {"env": "coverage"}}
+    if op == "UntagResource":
+        return {"resource": arn, "tagKeys": ["env"]}
+    if op == "ListTags":
+        return {"resource": arn}
+    if op == "GetWebAccountSettings":
+        return {}
+    return payload
+
+
+def lmvm_image_body(name: str, uri: str) -> dict:
+    return {"name": name, "baseImageArn": LX_MANAGED_IMAGE, "buildRoleArn": LX_ROLE, "description": "Stackyard coverage",
+            "codeArtifact": {"uri": uri}, "cpuConfigurations": [{"architecture": "X86_64"}, {"architecture": "ARM_64"}],
+            "resources": [{"minimumMemoryInMiB": 512}], "environmentVariables": {"STAGE": "coverage"},
+            "hooks": {"port": 8080, "microvmHooks": {"run": "ENABLED", "runTimeoutInSeconds": 30}}}
+
+
+def lmvm_image(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    name = f"stackyard-img-{time.time_ns()}"
+    body = lmvm_image_body(name, lx_ecr_image(aws_bin, endpoint_url, region, env))
+    run_aws_json(aws_bin, endpoint_url, region, "lambda-microvms", "create-microvm-image", env, ["--cli-input-json", json.dumps(body)])
+    lx_wait(aws_bin, endpoint_url, region, env, "lambda-microvms", "get-microvm-image", ["--image-identifier", name],
+            lambda d: bool(d.get("latestActiveImageVersion")))
+    return name
+
+
+def lmvm_run(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], image: str, want: str = "RUNNING") -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "lambda-microvms", "run-microvm", env, [
+        "--image-identifier", image, "--maximum-duration-in-seconds", "900",
+    ])
+    vm = str((data or {}).get("microvmId") or "missing") if isinstance(data, dict) else "missing"
+    lx_wait(aws_bin, endpoint_url, region, env, "lambda-microvms", "get-microvm", ["--microvm-identifier", vm],
+            lambda d: d.get("state") == "RUNNING")
+    if want == "SUSPENDED":
+        run_aws_json(aws_bin, endpoint_url, region, "lambda-microvms", "suspend-microvm", env, ["--microvm-identifier", vm])
+        lx_wait(aws_bin, endpoint_url, region, env, "lambda-microvms", "get-microvm", ["--microvm-identifier", vm],
+                lambda d: d.get("state") == "SUSPENDED")
+    return vm
+
+
+def lambdamicrovms_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared built image and running microVM; deletes and state changes get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("lambdamicrovms", {})
+    if not state.get("image"):
+        state["image"] = lmvm_image(aws_bin, endpoint_url, region, env)
+    image = str(state["image"])
+    if not state.get("vm") and op in {"GetMicrovm", "CreateMicrovmAuthToken", "CreateMicrovmShellAuthToken"}:
+        state["vm"] = lmvm_run(aws_bin, endpoint_url, region, env, image)
+    arn = f"arn:aws:lambda:us-east-1:123456789012:microvm-image:{image}"
+    if op == "CreateMicrovmImage":
+        body = lmvm_image_body(f"stackyard-img-{time.time_ns()}", lx_ecr_image(aws_bin, endpoint_url, region, env))
+        return {**body, "clientToken": str(uuid.uuid4()), "tags": {"team": "vm"}}
+    if op == "UpdateMicrovmImage":
+        body = lmvm_image_body(image, lx_ecr_image(aws_bin, endpoint_url, region, env))
+        body.pop("name")
+        return {**body, "imageIdentifier": image, "description": "updated by Stackyard coverage"}
+    if op in {"GetMicrovmImage", "ListMicrovmImageVersions"}:
+        return {"imageIdentifier": image}
+    if op == "ListMicrovmImages":
+        return {"maxResults": 50}
+    if op == "DeleteMicrovmImage":
+        return {"imageIdentifier": lmvm_image(aws_bin, endpoint_url, region, env)}
+    if op == "DeleteMicrovmImageVersion":
+        return {"imageIdentifier": lmvm_image(aws_bin, endpoint_url, region, env), "imageVersion": "1"}
+    if op in {"GetMicrovmImageVersion", "ListMicrovmImageBuilds"}:
+        return {"imageIdentifier": image, "imageVersion": "1"}
+    if op == "UpdateMicrovmImageVersion":
+        return {"imageIdentifier": image, "imageVersion": "1", "status": "ACTIVE"}
+    if op == "GetMicrovmImageBuild":
+        data = run_aws_json(aws_bin, endpoint_url, region, "lambda-microvms", "list-microvm-image-builds", env,
+                            ["--image-identifier", image, "--image-version", "1"])
+        builds = (data.get("items") if isinstance(data, dict) else None) or [{}]
+        return {"imageIdentifier": image, "imageVersion": "1", "buildId": str(builds[0].get("buildId") or "missing")}
+    if op == "ListManagedMicrovmImages":
+        return {"maxResults": 10}
+    if op == "ListManagedMicrovmImageVersions":
+        return {"imageIdentifier": LX_MANAGED_IMAGE}
+    if op == "RunMicrovm":
+        return {"imageIdentifier": image, "imageVersion": "1", "executionRoleArn": LX_ROLE, "maximumDurationInSeconds": 900,
+                "idlePolicy": {"maxIdleDurationSeconds": 600, "suspendedDurationSeconds": 3600, "autoResumeEnabled": True},
+                "clientToken": str(uuid.uuid4())}
+    if op == "ListMicrovms":
+        return {"imageIdentifier": image}
+    if op == "GetMicrovm":
+        return {"microvmIdentifier": state["vm"]}
+    if op in {"SuspendMicrovm", "TerminateMicrovm"}:
+        return {"microvmIdentifier": lmvm_run(aws_bin, endpoint_url, region, env, image)}
+    if op == "ResumeMicrovm":
+        return {"microvmIdentifier": lmvm_run(aws_bin, endpoint_url, region, env, image, "SUSPENDED")}
+    if op == "CreateMicrovmAuthToken":
+        return {"microvmIdentifier": state["vm"], "expirationInMinutes": 15,
+                "allowedPorts": [{"port": 8080}, {"range": {"startPort": 9000, "endPort": 9010}}]}
+    if op == "CreateMicrovmShellAuthToken":
+        return {"microvmIdentifier": state["vm"], "expirationInMinutes": 15}
+    if op == "TagResource":
+        return {"Resource": arn, "Tags": {"env": "coverage"}}
+    if op == "UntagResource":
+        return {"Resource": arn, "TagKeys": ["env"]}
+    if op == "ListTags":
+        return {"Resource": arn}
     return payload
 
 
@@ -43053,6 +43407,12 @@ def hydrate_payload_with_service_state(
         return taxsettings_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "codegurusecurity":
         return codegurusecurity_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "lambdacore":
+        return lambdacore_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "lambdaweb":
+        return lambdaweb_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "lambdamicrovms":
+        return lambdamicrovms_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "cloud9":
         return cloud9_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "billing":
@@ -61386,9 +61746,11 @@ def hydrate_payload_with_service_state(
             _replace_payload({"repositoryName": unique_repo_name})
             return hydrated
         if op == "CreatePullThroughCacheRule":
+            # A prefix of its own: the shared rule may already exist when the
+            # contract and io runs share one server.
             _replace_payload(
                 {
-                    "ecrRepositoryPrefix": str(state["pull_through_prefix"]),
+                    "ecrRepositoryPrefix": f"stackyard-ptc-{time.time_ns() % 10**9}",
                     "upstreamRegistryUrl": "public.ecr.aws",
                 }
             )
