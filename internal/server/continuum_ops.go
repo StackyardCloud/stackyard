@@ -1,0 +1,40 @@
+package server
+
+// AWS Continuum operations, from the AWS CLI 2.42.1 model
+// (botocore/data/continuum/2022-07-26/service-2.json), mirrored at
+// https://github.com/aws/aws-cli/blob/v2/awscli/botocore/data/continuum/2022-07-26/service-2.json
+var ctmOperations = []ctmOp{
+	{Name: "AssociateCollector", Method: "POST", URI: "/environments/{environmentId}/collectors", Status: 201},
+	{Name: "CreateCodeFinding", Method: "POST", URI: "/environments/{environmentId}/code-findings", Status: 201},
+	{Name: "CreateCodeScan", Method: "POST", URI: "/environments/{environmentId}/code-scans", Status: 201},
+	{Name: "CreateCollector", Method: "POST", URI: "/collectors", Status: 201},
+	{Name: "CreateEnvironment", Method: "POST", URI: "/environments", Status: 201},
+	{Name: "CreateIntegration", Method: "POST", URI: "/integrations", Status: 201},
+	{Name: "DeleteCollector", Method: "DELETE", URI: "/collectors/{collectorId}", Status: 204},
+	{Name: "DeleteEnvironment", Method: "DELETE", URI: "/environments/{environmentId}", Status: 204},
+	{Name: "DeleteIntegration", Method: "DELETE", URI: "/integrations/{integrationId}", Status: 204},
+	{Name: "DisassociateCollector", Method: "POST", URI: "/environments/{environmentId}/collectors/disassociate", Status: 204},
+	{Name: "GetCodeFinding", Method: "GET", URI: "/environments/{environmentId}/code-findings/{findingId}", Status: 200},
+	{Name: "GetCodeIssue", Method: "GET", URI: "/environments/{environmentId}/code-issues/{issueId}", Status: 200},
+	{Name: "GetCodeIssueArtifact", Method: "GET", URI: "/environments/{environmentId}/code-issues/{issueId}/artifacts/{artifactId}", Status: 200},
+	{Name: "GetCodeScan", Method: "GET", URI: "/environments/{environmentId}/code-scans/{scanRunId}", Status: 200},
+	{Name: "GetCollector", Method: "GET", URI: "/collectors/{collectorId}", Status: 200},
+	{Name: "GetCollectorDataAccessAuthorization", Method: "GET", URI: "/collectors/{collectorId}/data-access-authorization", Status: 200},
+	{Name: "GetEnvironment", Method: "GET", URI: "/environments/{environmentId}", Status: 200},
+	{Name: "GetIntegration", Method: "GET", URI: "/integrations/{integrationId}", Status: 200},
+	{Name: "GetResourcePolicy", Method: "GET", URI: "/resourcepolicy", Status: 200},
+	{Name: "ListAssociatedCollectors", Method: "GET", URI: "/environments/{environmentId}/collectors", Status: 200},
+	{Name: "ListAssociatedEnvironments", Method: "GET", URI: "/collectors/{collectorId}/environments", Status: 200},
+	{Name: "ListCodeFindings", Method: "GET", URI: "/environments/{environmentId}/code-findings", Status: 200},
+	{Name: "ListCodeIssueArtifacts", Method: "GET", URI: "/environments/{environmentId}/code-issues/{issueId}/artifacts", Status: 200},
+	{Name: "ListCodeIssues", Method: "GET", URI: "/environments/{environmentId}/code-issues", Status: 200},
+	{Name: "ListCodeScans", Method: "GET", URI: "/environments/{environmentId}/code-scans", Status: 200},
+	{Name: "ListCollectors", Method: "GET", URI: "/collectors", Status: 200},
+	{Name: "ListEnvironments", Method: "GET", URI: "/environments", Status: 200},
+	{Name: "ListIntegrations", Method: "GET", URI: "/integrations", Status: 200},
+	{Name: "PutResourcePolicy", Method: "PUT", URI: "/resourcepolicy", Status: 200},
+	{Name: "StartIntegrationAuthorization", Method: "POST", URI: "/integration-authorizations", Status: 201},
+	{Name: "UpdateCollector", Method: "PATCH", URI: "/collectors/{collectorId}", Status: 200},
+	{Name: "UpdateEnvironment", Method: "PATCH", URI: "/environments/{environmentId}", Status: 200},
+	{Name: "UpdateIntegration", Method: "PATCH", URI: "/integrations/{integrationId}", Status: 200},
+}

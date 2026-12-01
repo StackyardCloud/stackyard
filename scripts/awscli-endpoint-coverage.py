@@ -591,6 +591,11 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "backupgateway": {"cli": "backup-gateway", "ops_file": REPO_ROOT / "internal/server/backupgateway_ops.go"},
     "pi": {"cli": "pi", "ops_file": REPO_ROOT / "internal/server/pi_ops.go"},
     "codegurusecurity": {"cli": "codeguru-security", "ops_file": REPO_ROOT / "internal/server/codegurusecurity_ops.go"},
+    "continuum": {"cli": "continuum", "ops_file": REPO_ROOT / "internal/server/continuum_ops.go"},
+    "networksecuritymanager": {
+        "cli": "network-security-manager",
+        "ops_file": REPO_ROOT / "internal/server/networksecuritymanager_ops.go",
+    },
     "lambdacore": {"cli": "lambda-core", "ops_file": REPO_ROOT / "internal/server/lambdacore_ops.go"},
     "lambdaweb": {"cli": "lambda-web", "ops_file": REPO_ROOT / "internal/server/lambdaweb_ops.go"},
     "lambdamicrovms": {"cli": "lambda-microvms", "ops_file": REPO_ROOT / "internal/server/lambdamicrovms_ops.go"},
@@ -2442,6 +2447,10 @@ SERVICE_ALIASES = {
     "budgets": "budgets",
     "codegurusecurity": "codegurusecurity",
     "codeguru-security": "codegurusecurity",
+    "continuum": "continuum",
+    "awscontinuum": "continuum",
+    "networksecuritymanager": "networksecuritymanager",
+    "network-security-manager": "networksecuritymanager",
     "lambdacore": "lambdacore",
     "lambda-core": "lambdacore",
     "lambdaweb": "lambdaweb",
@@ -3480,6 +3489,8 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "connectcontactlens": {},
     "budgets": {},
     "codegurusecurity": {},
+    "continuum": {},
+    "networksecuritymanager": {},
     "lambdacore": {},
     "lambdaweb": {},
     "lambdamicrovms": {},
@@ -43303,6 +43314,289 @@ def lambdamicrovms_hydrate_payload(
     return payload
 
 
+CTM_COLLECTOR_TOKEN = "stackyard-coverage-collector"
+CTM_ROLE = "arn:aws:iam::123456789012:role/stackyard-continuum"
+
+
+def ctm_call(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, body: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, "continuum", op, env, ["--cli-input-json", json.dumps(body)])
+    return data if isinstance(data, dict) else {}
+
+
+def ctm_collector(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    """The account's one collector, created (or returned) under a fixed client token."""
+    data = ctm_call(aws_bin, endpoint_url, region, env, "create-collector", {"clientToken": CTM_COLLECTOR_TOKEN})
+    if data.get("collectorId"):
+        return data
+    listed = run_aws_json(aws_bin, endpoint_url, region, "continuum", "list-collectors", env)
+    items = (listed or {}).get("items") if isinstance(listed, dict) else None
+    return (items or [{}])[0]
+
+
+def ctm_sources(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    """A CodeCommit repository holding sample code, a GitHub integration standing in for it, and an S3 integration."""
+    state = RUNTIME_STATE.setdefault("continuum", {})
+    if state.get("sources"):
+        return state["sources"]
+    tag = time.time_ns()
+    repo, bucket = f"stackyard-ctm-{tag}", f"stackyard-ctm-{tag}"
+    run_aws_json(aws_bin, endpoint_url, region, "codecommit", "create-repository", env, ["--repository-name", repo])
+    run_aws_json(aws_bin, endpoint_url, region, "codecommit", "put-file", env, [
+        "--repository-name", repo, "--branch-name", "main", "--file-path", "app/main.py",
+        "--file-content", base64.b64encode(CGS_SAMPLE_SOURCE.encode()).decode(),
+    ])
+    run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", bucket])
+    auth = ctm_call(aws_bin, endpoint_url, region, env, "start-integration-authorization", {"providerType": "GITHUB"})
+    github = ctm_call(aws_bin, endpoint_url, region, env, "create-integration", {
+        "name": f"stackyard-github-{tag}",
+        "providerConfiguration": {"github": {"authorization": {"authorizationCode": "coverage", "state": str(auth.get("state") or "")},
+                                             "organizationName": "stackyard"}},
+    })
+    s3 = ctm_call(aws_bin, endpoint_url, region, env, "create-integration", {
+        "name": f"stackyard-s3-{tag}",
+        "providerConfiguration": {"s3": {"bucket": bucket, "roleArn": CTM_ROLE, "externalId": "coverage"}},
+    })
+    state["sources"] = {"repo": repo, "bucket": bucket, "github": str(github.get("integrationId") or ""), "s3": str(s3.get("integrationId") or "")}
+    return state["sources"]
+
+
+def ctm_env_body(src: dict) -> dict:
+    return {"name": f"stackyard-env-{time.time_ns()}", "configuration": {"codeConfiguration": {
+        "sourceConfiguration": {
+            "s3Sources": [{"integrationId": src["s3"], "codePrefix": "src/"}],
+            "repositorySources": [{"integrationId": src["github"], "repository": f"stackyard/{src['repo']}", "defaultBranch": "main"}],
+        },
+        "environmentConfiguration": {"scanFrequency": "P7D", "patchCreationPolicy": "ENABLED", "network": {"allowedDomains": ["example.com"]}},
+    }}}
+
+
+def ctm_new_env(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    src = ctm_sources(aws_bin, endpoint_url, region, env)
+    return str(ctm_call(aws_bin, endpoint_url, region, env, "create-environment", ctm_env_body(src)).get("environmentId") or "")
+
+
+def ctm_scanned_env(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    """An environment with a finished scan, its findings and at least one issue."""
+    state = RUNTIME_STATE.setdefault("continuum", {})
+    if state.get("scanned"):
+        return state["scanned"]
+    env_id = ctm_new_env(aws_bin, endpoint_url, region, env)
+    scan = ctm_call(aws_bin, endpoint_url, region, env, "create-code-scan", {"environmentId": env_id})
+    run_id = str((scan.get("scan") or {}).get("scanRunId") or "")
+    issues: list = []
+    for _ in range(60):
+        listed = ctm_call(aws_bin, endpoint_url, region, env, "list-code-issues", {"environmentId": env_id})
+        issues = listed.get("items") or []
+        if issues:
+            break
+        time.sleep(0.25)
+    issue = str((issues or [{}])[0].get("issueId") or "missing")
+    findings = ctm_call(aws_bin, endpoint_url, region, env, "list-code-findings", {"environmentId": env_id}).get("items") or [{}]
+    arts = ctm_call(aws_bin, endpoint_url, region, env, "list-code-issue-artifacts", {"environmentId": env_id, "issueId": issue}).get("items") or [{}]
+    state["scanned"] = {"env": env_id, "scan": run_id, "issue": issue, "finding": str(findings[0].get("findingId") or "missing"),
+                        "artifact": str(arts[0].get("artifactId") or "missing")}
+    return state["scanned"]
+
+
+def continuum_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Sources in Stackyard CodeCommit and S3, a scanned environment; destructive operations get their own resources."""
+    op = endpoint.operation
+    src = ctm_sources(aws_bin, endpoint_url, region, env)
+    shared = ctm_scanned_env(aws_bin, endpoint_url, region, env)
+    env_id = shared["env"]
+    env_arn = f"arn:aws:continuum:us-east-1:123456789012:environments/{env_id}"
+    if op == "CreateCollector":
+        return {"type": "AWS_COLLECTOR", "clientToken": CTM_COLLECTOR_TOKEN,
+                "kubernetesClusterRole": {"roleArn": CTM_ROLE, "externalId": "coverage"}}
+    if op in {"GetCollector", "ListAssociatedEnvironments"}:
+        return {"collectorId": str(ctm_collector(aws_bin, endpoint_url, region, env).get("collectorId") or "")}
+    if op == "UpdateCollector":
+        return {"collectorId": str(ctm_collector(aws_bin, endpoint_url, region, env).get("collectorId") or ""), "name": "coverage collector",
+                "kubernetesClusterRole": {"set": {"roleArn": CTM_ROLE, "externalId": "rotated"}}}
+    if op == "DeleteCollector":
+        col = ctm_collector(aws_bin, endpoint_url, region, env)
+        for listed in (ctm_call(aws_bin, endpoint_url, region, env, "list-associated-environments",
+                                {"collectorId": str(col.get("collectorId") or "")}).get("associatedEnvironments") or []):
+            ctm_call(aws_bin, endpoint_url, region, env, "disassociate-collector",
+                     {"environmentId": listed.get("environmentId"), "collectorArn": col.get("collectorArn")})
+        return {"collectorId": str(col.get("collectorId") or "")}
+    if op == "GetCollectorDataAccessAuthorization":
+        return {"collectorId": str(ctm_collector(aws_bin, endpoint_url, region, env).get("collectorId") or ""), "accountId": "123456789012"}
+    if op == "AssociateCollector":
+        col = ctm_collector(aws_bin, endpoint_url, region, env)
+        return {"environmentId": ctm_new_env(aws_bin, endpoint_url, region, env), "collectorArn": str(col.get("collectorArn") or ""),
+                "collectorDataAccessRoleArn": CTM_ROLE}
+    if op == "DisassociateCollector":
+        col = ctm_collector(aws_bin, endpoint_url, region, env)
+        fresh = ctm_new_env(aws_bin, endpoint_url, region, env)
+        ctm_call(aws_bin, endpoint_url, region, env, "associate-collector",
+                 {"environmentId": fresh, "collectorArn": col.get("collectorArn"), "collectorDataAccessRoleArn": CTM_ROLE})
+        return {"environmentId": fresh, "collectorArn": str(col.get("collectorArn") or "")}
+    if op == "ListAssociatedCollectors":
+        return {"environmentId": env_id, "maxResults": 10}
+    if op == "CreateEnvironment":
+        return ctm_env_body(src)
+    if op == "DeleteEnvironment":
+        return {"environmentId": ctm_new_env(aws_bin, endpoint_url, region, env)}
+    if op == "GetEnvironment":
+        return {"environmentId": env_id}
+    if op == "UpdateEnvironment":
+        return {"environmentId": env_id, "configuration": {"codeConfiguration": {"environmentConfiguration": {
+            "scanFrequency": "P1D", "patchCreationPolicy": "ENABLED"}}}}
+    if op in {"ListEnvironments", "ListIntegrations"}:
+        return {"maxResults": 50}
+    if op == "CreateIntegration":
+        return {"name": f"stackyard-s3-{time.time_ns()}", "clientToken": f"ctm-{time.time_ns()}",
+                "providerConfiguration": {"s3": {"bucket": src["bucket"], "roleArn": CTM_ROLE, "externalId": "coverage"}}}
+    if op == "DeleteIntegration":
+        made = ctm_call(aws_bin, endpoint_url, region, env, "create-integration", {
+            "name": f"stackyard-s3-{time.time_ns()}", "providerConfiguration": {"s3": {"bucket": src["bucket"], "roleArn": CTM_ROLE, "externalId": "x1"}}})
+        return {"integrationId": str(made.get("integrationId") or "")}
+    if op == "GetIntegration":
+        return {"integrationId": src["github"]}
+    if op == "UpdateIntegration":
+        return {"integrationId": src["s3"], "providerConfiguration": {"s3": {"roleArn": CTM_ROLE + "-updated", "externalId": "rotated"}}}
+    if op == "StartIntegrationAuthorization":
+        return {"providerType": "GITHUB", "name": "coverage"}
+    if op == "CreateCodeScan":
+        return {"environmentId": ctm_new_env(aws_bin, endpoint_url, region, env), "clientToken": f"scan-{time.time_ns()}"}
+    if op == "GetCodeScan":
+        return {"environmentId": env_id, "scanRunId": shared["scan"]}
+    if op in {"ListCodeScans", "ListCodeFindings", "ListCodeIssues"}:
+        return {"environmentId": env_id, "maxResults": 50}
+    if op == "CreateCodeFinding":
+        return {"environmentId": env_id, "clientToken": f"finding-{time.time_ns()}", "ocsfDocument": {
+            "class_uid": 2002, "severity_id": 4, "metadata": {"version": "1.1.0", "product": {"name": "scanner", "vendor_name": "Stackyard"}},
+            "finding_info": {"uid": f"ext-{time.time_ns()}", "title": "SQL injection in login handler", "desc": "User input reaches a SQL query."},
+            "vulnerabilities": [{"title": "SQL injection", "cwe": {"uid": "CWE-89"},
+                                 "affected_code": [{"file": {"path": "app/login.py"}, "start_line": 12, "end_line": 14}]}],
+        }}
+    if op == "GetCodeFinding":
+        return {"environmentId": env_id, "findingId": shared["finding"]}
+    if op == "GetCodeIssue":
+        return {"environmentId": env_id, "issueId": shared["issue"]}
+    if op == "ListCodeIssueArtifacts":
+        return {"environmentId": env_id, "issueId": shared["issue"]}
+    if op == "GetCodeIssueArtifact":
+        return {"environmentId": env_id, "issueId": shared["issue"], "artifactId": shared["artifact"]}
+    if op == "PutResourcePolicy":
+        return {"arn": env_arn, "policy": json.dumps({"Version": "2012-10-17", "Statement": []})}
+    if op == "GetResourcePolicy":
+        ctm_call(aws_bin, endpoint_url, region, env, "put-resource-policy", {"arn": env_arn, "policy": "{\"Version\":\"2012-10-17\"}"})
+        return {"arn": env_arn}
+    return payload
+
+
+NSM_RULE_CONFIG = {"Name": "block-sqli", "Capacity": 50, "Rules": [{"Name": "SQLi", "Priority": 0}],
+                   "VisibilityConfig": {"SampledRequestsEnabled": True, "CloudWatchMetricsEnabled": True, "MetricName": "sqli"}}
+
+
+def nsm_call(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, body: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, "network-security-manager", op, env, ["--cli-input-json", json.dumps(body)])
+    return data if isinstance(data, dict) else {}
+
+
+def nsm_create(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], kind: str, body: dict) -> dict:
+    return nsm_call(aws_bin, endpoint_url, region, env, f"create-{kind}", {**body, f"{kind}Name": f"stackyard-{kind}-{time.time_ns()}"})
+
+
+def nsm_bodies(kind: str, shared: dict) -> dict:
+    """Create input (without the name) for one entity of kind."""
+    if kind == "rule":
+        return {"firewallType": "WAF", "ruleType": "INSPECTION", "configuration": NSM_RULE_CONFIG}
+    if kind == "template":
+        return {"firewallType": "WAF", "associatedRuleList": [{"ruleIdentifier": shared["rule"]}]}
+    if kind == "policy":
+        return {"firewallType": "WAF", "priority": 10, "associatedTemplateAndRuleList": [{"templateIdentifier": shared["template"]}],
+                "policyConfiguration": {"remediationEnabled": False, "resourcesCleanUp": True,
+                                        "wafConfig": {"existingCustomerWebACLResolution": "NO_REMEDIATION", "conflictResolution": "MERGE_WHERE_APPLICABLE"}}}
+    if kind == "scope":
+        return {"scopeConfiguration": {"resourceScopes": {"AWS::EC2::VPC": {"includeAll": True}}}}
+    return {"deploymentConfiguration": {"enableCrossAccountVisibility": False},
+            "associatedPolicyList": [{"policyIdentifier": shared["igwpolicy"]}], "associatedScopeList": [{"scopeIdentifier": shared["scope"]}]}
+
+
+def nsm_shared(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    state = RUNTIME_STATE.setdefault("networksecuritymanager", {})
+    if state.get("shared"):
+        return state["shared"]
+    shared: dict = {}
+    for kind in ("rule", "template", "policy", "scope"):
+        made = nsm_create(aws_bin, endpoint_url, region, env, kind, nsm_bodies(kind, shared))
+        shared[kind] = str(made.get(f"{kind}Id") or "missing")
+        shared[f"{kind}Arn"] = str(made.get(f"{kind}Arn") or "")
+    igwrule = nsm_create(aws_bin, endpoint_url, region, env, "rule", {
+        "firewallType": "IGW_FIREWALL", "ruleType": "INSPECTION", "configuration": {"RulesString": "drop tcp any any -> any 23 (sid:1;)"}})
+    igw = nsm_create(aws_bin, endpoint_url, region, env, "policy", {
+        "firewallType": "IGW_FIREWALL", "priority": 5, "associatedTemplateAndRuleList": [{"ruleIdentifier": str(igwrule.get("ruleId") or "")}],
+        "policyConfiguration": {"remediationEnabled": True, "resourcesCleanUp": True, "igwFirewallConfig": {"defaultSubnetConnectivity": "flexible"}}})
+    shared["igwpolicy"] = str(igw.get("policyId") or "missing")
+    dep = nsm_create(aws_bin, endpoint_url, region, env, "deployment", nsm_bodies("deployment", shared))
+    shared["deployment"] = str(dep.get("deploymentId") or "missing")
+    vpcs = run_aws_json(aws_bin, endpoint_url, region, "ec2", "describe-vpcs", env)
+    vpc = ((vpcs or {}).get("Vpcs") or [{}])[0].get("VpcId", "vpc-missing") if isinstance(vpcs, dict) else "vpc-missing"
+    shared["vpcArn"] = f"arn:aws:ec2:us-east-1:123456789012:vpc/{vpc}"
+    state["shared"] = shared
+    return shared
+
+
+def networksecuritymanager_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Shared published rule, template, policies, scope and deployment; destructive operations and snapshots get their own."""
+    op = endpoint.operation
+    shared = nsm_shared(aws_bin, endpoint_url, region, env)
+    for kind in ("Rule", "Template", "Policy", "Scope", "Deployment"):
+        low = kind.lower()
+        ident = f"{low}Identifier"
+        if op == f"Create{kind}":
+            return {**nsm_bodies(low, shared), f"{low}Name": f"stackyard-{low}-{time.time_ns()}",
+                    "clientToken": f"nsm-{time.time_ns()}", "isPublished": True, "tags": {"team": "netsec"}}
+        if op in {f"Create{kind}Snapshot", f"Delete{kind}"}:
+            made = nsm_create(aws_bin, endpoint_url, region, env, low, nsm_bodies(low, shared))
+            return {ident: str(made.get(f"{low}Id") or "missing")}
+        if op in {f"Get{kind}", f"List{kind}Snapshots"}:
+            return {ident: shared[low]}
+        if op == f"Update{kind}":
+            cur = nsm_call(aws_bin, endpoint_url, region, env, f"get-{low}", {ident: shared[low]})
+            return {ident: shared[low], "updateToken": str(cur.get("updateToken") or ""), "isPublished": True,
+                    f"{low}Description": f"updated {time.time_ns()}"}
+    if op in {"ListRules", "ListPolicies", "ListScopes", "ListDeployments"}:
+        return {"maxResults": 50, "status": "ACTIVE"}
+    if op == "ListTemplates":
+        return {"maxResults": 50, "templateOwner": "CUSTOMER"}
+    if op == "ListResourceSynchronizationStatuses":
+        return {"deploymentIdentifier": shared["deployment"]}
+    if op == "ListAggregateResourceSynchronizationStatuses":
+        return {"maxResults": 50}
+    if op == "ListEntityCoverages":
+        return {"entityArn": f"arn:aws:network-security-manager:us-east-1:123456789012:policy/{shared['igwpolicy']}"}
+    if op == "ListProtectedResourceCoverages":
+        return {"resourceArn": shared["vpcArn"], "entityType": "Policy"}
+    if op == "ListResourceAssociations":
+        return {"resourceIdentifier": shared["ruleArn"]}
+    if op == "PutAdminAccount":
+        return {"accountId": f"{time.time_ns() % 10**12:012d}", "priority": 1,
+                "adminScope": {"scopeFilter": {"includeAll": {}}, "firewallTypeScope": {"allFirewallTypesEnabled": True}}}
+    if op in {"GetAdminAccount", "DeleteAdminAccount"}:
+        acct = f"{time.time_ns() % 10**12:012d}"
+        nsm_call(aws_bin, endpoint_url, region, env, "put-admin-account", {"accountId": acct, "priority": 2})
+        return {"accountId": acct}
+    if op == "ListAdminAccounts":
+        return {"maxResults": 50}
+    if op == "GenerateRuleConfiguration":
+        return {"prompt": "Block SQL injection and rate limit to 500 requests", "ruleFirewallType": "WAF", "ruleType": "INSPECTION"}
+    if op == "TagResource":
+        return {"resourceArn": shared["ruleArn"], "tags": {"env": "coverage"}}
+    if op == "UntagResource":
+        return {"resourceArn": shared["ruleArn"], "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": shared["ruleArn"]}
+    return payload
+
+
 def hydrate_payload_with_service_state(
     aws_bin: str,
     endpoint: Endpoint,
@@ -43403,6 +43697,10 @@ def hydrate_payload_with_service_state(
         return taxsettings_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "codegurusecurity":
         return codegurusecurity_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "continuum":
+        return continuum_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "networksecuritymanager":
+        return networksecuritymanager_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "lambdacore":
         return lambdacore_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "lambdaweb":

@@ -918,6 +918,22 @@ const SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/codeguru-security/docker-compose.yml"
   },
   {
+    id: "continuum",
+    name: "Continuum",
+    category: "integration",
+    summary: "Emulate Continuum environments over Stackyard CodeCommit and S3 sources, code scans with deterministic findings from built-in rules, triage into issues with evidence and patch artifacts, collectors, integrations and resource policies.",
+    docsHref: "../../../index.html#continuum",
+    exampleHref: "../../../../examples/aws/continuum/docker-compose.yml"
+  },
+  {
+    id: "networksecuritymanager",
+    name: "Network Security Manager",
+    category: "integration",
+    summary: "Emulate Network Security Manager rules, templates, policies, scopes and deployments with drafts, update tokens and immutable snapshots; published deployments create Network Firewall policies and report VPC coverage and sync status.",
+    docsHref: "../../../index.html#networksecuritymanager",
+    exampleHref: "../../../../examples/aws/network-security-manager/docker-compose.yml"
+  },
+  {
     id: "lambdacore",
     name: "Lambda Core",
     category: "compute",
