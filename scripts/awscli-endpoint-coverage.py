@@ -475,6 +475,7 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "mpa": {"cli": "mpa", "ops_file": REPO_ROOT / "internal/server/mpa_ops.go"},
     "proton": {"cli": "proton", "ops_file": REPO_ROOT / "internal/server/proton_ops.go"},
     "resiliencehub": {"cli": "resiliencehub", "ops_file": REPO_ROOT / "internal/server/resiliencehub_ops.go"},
+    "resiliencehubv2": {"cli": "resiliencehubv2", "ops_file": REPO_ROOT / "internal/server/resiliencehubv2_ops.go"},
     "resourcegroups": {"cli": "resource-groups", "ops_file": REPO_ROOT / "internal/server/resourcegroups_ops.go"},
     "resourcegroupstaggingapi": {
         "cli": "resourcegroupstaggingapi",
@@ -2211,6 +2212,8 @@ SERVICE_ALIASES = {
     "resilience-hub": "resiliencehub",
     "awsresiliencehub": "resiliencehub",
     "amazonresiliencehub": "resiliencehub",
+    "resiliencehubv2": "resiliencehubv2",
+    "resilience-hub-v2": "resiliencehubv2",
     "resourcegroups": "resourcegroups",
     "resource-groups": "resourcegroups",
     "resource groups": "resourcegroups",
@@ -3651,6 +3654,7 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "mpa": {},
     "proton": {},
     "resiliencehub": {},
+    "resiliencehubv2": {},
     "resourcegroups": {},
     "resourcegroupstaggingapi": {},
     "resourceexplorer2": {},
@@ -43082,6 +43086,214 @@ def signerdata_hydrate_payload(
     return payload
 
 
+# ---- Resilience Hub V2 ----
+
+RH2_V1_APP = "arn:aws:resiliencehub:us-east-1:123456789012:app/stackyard-app"
+RH2_V1_POLICY = "arn:aws:resiliencehub:us-east-1:123456789012:resiliency-policy/stackyard-policy"
+RH2_TEMPLATE = "arn:aws:resiliencehub:us-east-1:aws:test-template/ec2-stop-instances"
+RH2_ALARM = "arn:aws:cloudwatch:us-east-1:123456789012:alarm:stackyard-alarm"
+RH2_BUCKET = "stackyard-rh2-reports"
+
+
+def rh2_call(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, body: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, "resiliencehubv2", op, env, ["--cli-input-json", json.dumps(body)])
+    return data if isinstance(data, dict) else {}
+
+
+def rh2_name(prefix: str) -> str:
+    return f"{prefix}{time.time_ns() % 10**12}"
+
+
+def rh2_service(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], state: dict) -> str:
+    """A service with an EC2 instance and a DynamoDB table, reports to S3."""
+    body = {"name": rh2_name("svc"), "regions": [region], "permissionModel": {"invokerRoleName": "rh-role"},
+            "policyArn": state["policy"], "dependencyDiscovery": "ENABLED",
+            "associatedSystems": [{"systemArn": state["system"], "userJourneyIds": [state["journey"]]}],
+            "reportConfiguration": {"reportOutputs": [{"s3": {"bucketPath": RH2_BUCKET + "/reports", "bucketOwner": "123456789012"}}]}}
+    arn = str(rh2_call(aws_bin, endpoint_url, region, env, "create-service", body).get("service", {}).get("serviceArn") or "")
+    fn = rh2_call(aws_bin, endpoint_url, region, env, "create-service-function",
+                  {"serviceArn": arn, "name": "api", "criticality": "PRIMARY"}).get("serviceFunction", {}).get("serviceFunctionId", "")
+    rh2_call(aws_bin, endpoint_url, region, env, "create-service-function-resources",
+             {"serviceArn": arn, "serviceFunctionId": fn, "resources": state["resources"]})
+    state.setdefault("functions", {})[arn] = fn
+    return arn
+
+
+def rh2_test(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], svc: str) -> str:
+    data = rh2_call(aws_bin, endpoint_url, region, env, "create-test", {"serviceArn": svc, "testTemplateArn": RH2_TEMPLATE})
+    test = str(data.get("test", {}).get("testId") or "")
+    rh2_call(aws_bin, endpoint_url, region, env, "put-test-sources", {
+        "serviceArn": svc, "testId": test, "testSources": [{"successCriteriaAlarm": {"alarmArn": RH2_ALARM}}]})
+    return test
+
+
+def rh2_setup(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    """Shared fixtures: a system, journey, policy and service whose assessment,
+    insights and test run have finished."""
+    state = RUNTIME_STATE.setdefault("resiliencehubv2", {})
+    if state.get("service"):
+        return state
+    run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", RH2_BUCKET])
+    inst = run_aws_json(aws_bin, endpoint_url, region, "ec2", "run-instances", env,
+                        ["--image-id", "ami-12345678", "--instance-type", "t3.micro", "--count", "1"]) or {}
+    iid = str(((inst.get("Instances") or [{}])[0]).get("InstanceId") or "i-00000001")
+    table = rh2_name("rh2tbl")
+    run_aws_json(aws_bin, endpoint_url, region, "dynamodb", "create-table", env, [
+        "--table-name", table, "--attribute-definitions", "AttributeName=id,AttributeType=S",
+        "--key-schema", "AttributeName=id,KeyType=HASH", "--billing-mode", "PAY_PER_REQUEST"])
+    state["resources"] = [f"arn:aws:ec2:{region}:123456789012:instance/{iid}", f"arn:aws:dynamodb:{region}:123456789012:table/{table}"]
+    state["system"] = str(rh2_call(aws_bin, endpoint_url, region, env, "create-system", {"name": rh2_name("sys")}).get("system", {}).get("systemArn") or "")
+    state["journey"] = str(rh2_call(aws_bin, endpoint_url, region, env, "create-user-journey",
+                                    {"systemArn": state["system"], "name": "checkout"}).get("userJourney", {}).get("userJourneyId") or "")
+    state["policy"] = str(rh2_call(aws_bin, endpoint_url, region, env, "create-policy", {
+        "name": rh2_name("pol"), "availabilitySlo": {"target": 99.9}, "multiAz": {"rtoInMinutes": 30, "rpoInMinutes": 5},
+        "multiRegion": {"rtoInMinutes": 60, "rpoInMinutes": 15}}).get("policy", {}).get("policyArn") or "")
+    svc = rh2_service(aws_bin, endpoint_url, region, env, state)
+    state["service"] = svc
+    state["test"] = rh2_test(aws_bin, endpoint_url, region, env, svc)
+    rh2_call(aws_bin, endpoint_url, region, env, "start-failure-mode-assessment", {"serviceArn": svc})
+    rh2_call(aws_bin, endpoint_url, region, env, "start-dependency-insights", {"serviceArn": svc})
+    state["run"] = str(rh2_call(aws_bin, endpoint_url, region, env, "start-test-run", {"serviceArn": svc, "testId": state["test"]}).get("testRunId") or "")
+    time.sleep(3.5)
+    findings = rh2_call(aws_bin, endpoint_url, region, env, "list-failure-mode-findings", {"serviceArn": svc}).get("findingsSummary") or [{}]
+    state["finding"] = str(findings[0].get("findingId") or "")
+    deps = rh2_call(aws_bin, endpoint_url, region, env, "list-dependencies", {"serviceArn": svc}).get("dependencySummaries") or [{}]
+    state["dependency"] = str(deps[0].get("dependencyId") or "")
+    return state
+
+
+def rh2_drop_named(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], kind: str, name: str) -> None:
+    """Delete an earlier import, so importing the same v1 resource again doesn't conflict."""
+    if kind == "service":
+        for svc in rh2_call(aws_bin, endpoint_url, region, env, "list-services", {}).get("serviceSummaries") or []:
+            if svc.get("name") == name:
+                rh2_call(aws_bin, endpoint_url, region, env, "delete-service", {"serviceArn": svc.get("serviceArn")})
+    else:
+        for pol in rh2_call(aws_bin, endpoint_url, region, env, "list-policies", {}).get("policySummaries") or []:
+            if pol.get("name") == name:
+                rh2_call(aws_bin, endpoint_url, region, env, "delete-policy", {"policyArn": pol.get("policyArn")})
+
+
+def rh2_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Resilience Hub V2 fixtures; destructive and start operations get resources of their own."""
+    op = endpoint.operation
+    st = rh2_setup(aws_bin, endpoint_url, region, env)
+    sysarn, svc, test, run = st["system"], st["service"], st["test"], st["run"]
+    svc_ops = {"GetService", "ListServiceEvents", "ListServiceFunctions", "ListResources", "ListServiceTopologyEdges",
+               "ListInputSources", "ListAssertions", "ListFailureModeAssessments", "ListFailureModeFindings", "ListDependencies",
+               "GetDependencyInsights", "ListTests", "ListTestRuns", "ListReports"}
+    if op in svc_ops:
+        return {"serviceArn": svc}
+    if op in {"GetSystem", "ListSystemEvents", "ListUserJourneys"}:
+        return {"systemArn": sysarn}
+    if op in {"GetPolicy", "ListPolicyEvents"}:
+        return {"policyArn": st["policy"]}
+    if op in {"ListSystems", "ListPolicies", "ListServices", "ListTestTemplates"}:
+        return {"maxResults": 50}
+    if op == "CreateSystem":
+        return {"name": rh2_name("sys"), "description": "coverage", "tags": {"team": "sre"}}
+    if op == "UpdateSystem":
+        return {"systemArn": sysarn, "description": "updated", "sharingEnabled": False}
+    if op == "DeleteSystem":
+        return {"systemArn": rh2_call(aws_bin, endpoint_url, region, env, "create-system", {"name": rh2_name("sys")}).get("system", {}).get("systemArn")}
+    if op == "CreateUserJourney":
+        return {"systemArn": sysarn, "name": rh2_name("uj"), "policyArn": st["policy"]}
+    if op in {"GetUserJourney", "UpdateUserJourney"}:
+        extra = {"description": "updated"} if op == "UpdateUserJourney" else {}
+        return {"systemArn": sysarn, "userJourneyId": st["journey"], **extra}
+    if op == "DeleteUserJourney":
+        uj = rh2_call(aws_bin, endpoint_url, region, env, "create-user-journey", {"systemArn": sysarn, "name": rh2_name("uj")})
+        return {"systemArn": sysarn, "userJourneyId": uj.get("userJourney", {}).get("userJourneyId")}
+    if op == "CreatePolicy":
+        return {"name": rh2_name("pol"), "availabilitySlo": {"target": 99.5}, "dataRecovery": {"timeBetweenBackupsInMinutes": 60}}
+    if op == "UpdatePolicy":
+        return {"policyArn": st["policy"], "description": "updated", "multiAz": {"rtoInMinutes": 20, "rpoInMinutes": 5}}
+    if op == "DeletePolicy":
+        return {"policyArn": rh2_call(aws_bin, endpoint_url, region, env, "create-policy", {"name": rh2_name("pol")}).get("policy", {}).get("policyArn")}
+    if op == "ImportPolicy":
+        rh2_drop_named(aws_bin, endpoint_url, region, env, "policy", "stackyard-policy")
+        return {"v1PolicyArn": RH2_V1_POLICY, "multiAzDisasterRecoveryApproach": "WARM_STANDBY"}
+    if op == "ImportApp":
+        rh2_drop_named(aws_bin, endpoint_url, region, env, "service", "stackyard-app")
+        return {"v1AppArn": RH2_V1_APP}
+    if op == "CreateService":
+        return {"name": rh2_name("svc"), "regions": [region], "permissionModel": {"invokerRoleName": "rh-role"}}
+    if op == "UpdateService":
+        return {"serviceArn": svc, "description": "updated", "regions": [region]}
+    if op == "DeleteService":
+        return {"serviceArn": rh2_call(aws_bin, endpoint_url, region, env, "create-service", {
+            "name": rh2_name("svc"), "regions": [region], "permissionModel": {"invokerRoleName": "rh-role"}}).get("service", {}).get("serviceArn")}
+    fn = st["functions"][svc]
+    if op == "CreateServiceFunction":
+        return {"serviceArn": svc, "name": rh2_name("fn"), "criticality": "SUPPLEMENTAL"}
+    if op == "UpdateServiceFunction":
+        return {"serviceArn": svc, "serviceFunctionId": fn, "description": "updated"}
+    if op == "DeleteServiceFunction":
+        new = rh2_call(aws_bin, endpoint_url, region, env, "create-service-function", {"serviceArn": svc, "name": rh2_name("fn"), "criticality": "PRIMARY"})
+        return {"serviceArn": svc, "serviceFunctionId": new.get("serviceFunction", {}).get("serviceFunctionId")}
+    if op in {"CreateServiceFunctionResources", "DeleteServiceFunctionResources"}:
+        arn = f"arn:aws:lambda:{region}:123456789012:function:{rh2_name('fn')}"
+        if op == "DeleteServiceFunctionResources":
+            rh2_call(aws_bin, endpoint_url, region, env, "create-service-function-resources", {"serviceArn": svc, "serviceFunctionId": fn, "resources": [arn]})
+        return {"serviceArn": svc, "serviceFunctionId": fn, "resources": [arn]}
+    if op in {"CreateInputSource", "DeleteInputSource"}:
+        cfg = {"resourceTags": [{"key": "app", "values": [rh2_name("v")]}]}
+        if op == "CreateInputSource":
+            return {"serviceArn": svc, "resourceConfiguration": cfg}
+        src = rh2_call(aws_bin, endpoint_url, region, env, "create-input-source", {"serviceArn": svc, "resourceConfiguration": cfg})
+        return {"serviceArn": svc, "inputSourceId": src.get("inputSourceId")}
+    if op == "CreateAssertion":
+        return {"serviceArn": svc, "text": f"Checkout survives an AZ loss ({rh2_name('a')})"}
+    if op in {"UpdateAssertion", "DeleteAssertion"}:
+        a = rh2_call(aws_bin, endpoint_url, region, env, "create-assertion", {"serviceArn": svc, "text": f"Orders persist ({rh2_name('a')})"})
+        extra = {"text": "Orders persist across Regions"} if op == "UpdateAssertion" else {}
+        return {"serviceArn": svc, "assertionId": a.get("assertion", {}).get("assertionId"), **extra}
+    if op == "StartFailureModeAssessment":
+        return {"serviceArn": rh2_service(aws_bin, endpoint_url, region, env, st)}
+    if op in {"GetFailureModeFinding", "UpdateFailureModeFinding"}:
+        extra = {"status": "OPEN", "comment": "tracked"} if op == "UpdateFailureModeFinding" else {}
+        return {"serviceArn": svc, "findingId": st["finding"], **extra}
+    if op == "UpdateDependency":
+        return {"serviceArn": svc, "dependencyId": st["dependency"], "criticality": "HARD", "comment": "coverage"}
+    if op == "StartDependencyInsights":
+        return {"serviceArn": rh2_service(aws_bin, endpoint_url, region, env, st)}
+    if op == "GetTestTemplate":
+        return {"testTemplateArn": RH2_TEMPLATE}
+    if op == "CreateTest":
+        return {"serviceArn": svc, "testTemplateArn": RH2_TEMPLATE, "parameters": {"durationMinutes": ["2"]}}
+    if op in {"GetTest", "ListTestSources"}:
+        return {"serviceArn": svc, "testId": test}
+    if op == "UpdateTest":
+        return {"serviceArn": svc, "testId": test, "roleName": "rh-fis-role"}
+    if op == "DeleteTest":
+        return {"serviceArn": svc, "testId": rh2_test(aws_bin, endpoint_url, region, env, svc)}
+    if op in {"PutTestSources", "DeleteTestSources"}:
+        sources = [{"observabilityAlarm": {"alarmArn": f"arn:aws:cloudwatch:{region}:123456789012:alarm:{rh2_name('obs')}"}}]
+        if op == "DeleteTestSources":
+            rh2_call(aws_bin, endpoint_url, region, env, "put-test-sources", {"serviceArn": svc, "testId": test, "testSources": sources})
+        return {"serviceArn": svc, "testId": test, "testSources": sources}
+    if op == "StartTestRun":
+        return {"serviceArn": svc, "testId": rh2_test(aws_bin, endpoint_url, region, env, svc)}
+    if op == "StopTestRun":
+        new = rh2_call(aws_bin, endpoint_url, region, env, "start-test-run", {"serviceArn": svc, "testId": rh2_test(aws_bin, endpoint_url, region, env, svc)})
+        return {"serviceArn": svc, "testRunId": new.get("testRunId")}
+    if op in {"GetTestRun", "ListTestRunEvents", "ListTestRunSources", "ListTestRunDependencies", "ListResolvedTestRunTargetResources"}:
+        return {"serviceArn": svc, "testRunId": run}
+    if op == "ListTestRunSourceEvents":
+        return {"serviceArn": svc, "testRunId": run, "sourceArn": RH2_ALARM}
+    if op == "CreateReport":
+        return {"serviceArn": svc, "reportType": "FAILURE_MODE"}
+    if op == "TagResource":
+        return {"resourceArn": sysarn, "tags": {"env": "coverage"}}
+    if op == "UntagResource":
+        return {"resourceArn": sysarn, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": sysarn}
+    return payload
+
+
 BILL_PRIMARY_VIEW = "arn:aws:billing::123456789012:billingview/primary"
 BILL_CONTRACT = "arn:aws:billing::123456789012:contract/ppa-0001"
 
@@ -43795,6 +44007,8 @@ def hydrate_payload_with_service_state(
         return lambdamicrovms_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "cloud9":
         return cloud9_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "resiliencehubv2":
+        return rh2_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "accountaccess":
         return accountaccess_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "iamtoolbox":

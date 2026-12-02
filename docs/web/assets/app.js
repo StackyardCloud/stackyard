@@ -1790,6 +1790,14 @@ const SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/resilience-hub/docker-compose.yml"
   },
   {
+    id: "resiliencehubv2",
+    name: "Resilience Hub V2",
+    category: "integration",
+    summary: "Emulate AWS Resilience Hub V2: systems, user journeys, policies and services whose findings, dependencies and fault-injection test targets are derived from Stackyard EC2, RDS, Lambda and DynamoDB resources, with S3 reports and import from Resilience Hub.",
+    docsHref: "../../../index.html#resiliencehubv2",
+    exampleHref: "../../../../examples/aws/resiliencehubv2/docker-compose.yml"
+  },
+  {
     id: "datasync",
     name: "AWS DataSync",
     category: "storage",
