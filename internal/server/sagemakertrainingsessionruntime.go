@@ -332,6 +332,8 @@ func (st *smtsrStore) train(uid, name, token, kind string, cfg map[string]any, d
 }
 
 // smtsrGenLen is how many tokens a sample generates.
+const smtsrMaxSamples = 1000 // SampleConfig.numSamples max in the model
+
 func smtsrGenLen(params map[string]any) int {
 	maxTokens, _ := fcNum(params, "maxTokens")
 	seed, _ := fcNum(params, "seed")
@@ -406,8 +408,15 @@ func (st *smtsrStore) sampleOp(uid, base, name, kind string, cfg map[string]any,
 		temp, hasTemp := fcNum(params, "temperature")
 		seed, _ := fcNum(params, "seed")
 		length := smtsrGenLen(params)
-		seqs := make([]any, 0, int(n))
-		for i := 0; i < int(n); i++ {
+		samples := 1
+		if n > 1 { // the model allows 1-1000 samples
+			samples = smtsrMaxSamples
+			if n < smtsrMaxSamples {
+				samples = int(n)
+			}
+		}
+		seqs := make([]any, 0, samples)
+		for i := 0; i < samples; i++ {
 			variant := strconv.Itoa(i)
 			if hasTemp && temp == 0 {
 				variant = "greedy"
@@ -426,10 +435,16 @@ func (st *smtsrStore) sampleOp(uid, base, name, kind string, cfg map[string]any,
 			res["promptLogprobs"] = logprobs()
 		}
 		if k, _ := fcNum(cfg, "topkPromptLogprobs"); k > 0 {
+			// Already validated against smtsrMaxTopK above; clamped again here so
+			// the allocation size is visibly bounded.
+			topk := smtsrMaxTopK
+			if k < smtsrMaxTopK {
+				topk = int(k)
+			}
 			top := make([]any, 0, len(prompt))
 			for i := range prompt {
-				row := make([]any, 0, int(k))
-				for j := 0; j < int(k); j++ {
+				row := make([]any, 0, topk)
+				for j := 0; j < topk; j++ {
 					h := smtsrHash(weights, "topk", strconv.Itoa(i), strconv.Itoa(j))
 					row = append(row, map[string]any{"tokenId": int(h * smtsrVocabulary), "logprob": -float64(j) - h})
 				}
