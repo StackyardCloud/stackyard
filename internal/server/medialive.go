@@ -2,6 +2,8 @@ package server
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -9,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/stackyard/stackyard/internal/awsmodels"
 )
@@ -21,15 +24,19 @@ import (
 // released.
 
 const (
-	mlvMaxBody     = 1 << 20
-	mlvMaxStored   = 64 << 20
-	mlvMaxPerKind  = 100
-	mlvMaxTags     = 50
-	mlvMaxSchedule = 500
-	mlvMaxPrograms = 20
-	mlvMaxRefs     = 20 // input attachments, destinations, nodes and similar lists
-	mlvAccount     = "123456789012"
-	mlvRegion      = "us-east-1"
+	mlvMaxBody      = 1 << 20
+	mlvMaxStored    = 64 << 20
+	mlvMaxPerKind   = 100
+	mlvMaxTags      = 50
+	mlvMaxSchedule  = 500
+	mlvMaxPrograms  = 20
+	mlvMaxRefs      = 20 // input attachments, destinations, nodes and similar lists
+	mlvMaxTagKey    = 128
+	mlvMaxTagValue  = 256
+	mlvMaxRequestID = 256
+	mlvMaxTokens    = 10000
+	mlvAccount      = "123456789012"
+	mlvRegion       = "us-east-1"
 )
 
 type mlvErr struct {
@@ -90,6 +97,7 @@ type mlvRes struct {
 	dryRun                bool      // signal maps: last deployment was a dry run
 	deployed              string    // signal maps: last successful deployment status
 	changed               bool      // signal maps: monitor changes pending deployment
+	tokens                []string  // request-token keys that name this resource
 }
 
 func (r *mlvRes) state() string {
@@ -120,16 +128,17 @@ type mlvStore struct {
 	retain   time.Duration
 	items    map[string]*mlvRes // kind/parent/id
 	byArn    map[string]*mlvRes
-	tokens   map[string]string // op + requestId -> item key
+	tokens   map[string]string // sha256(op, requestId) -> item key
 	seq      int64
-	stored   int
+	stored   int // bytes held in documents, tags and schedules
 	account  map[string]any
 	schedule map[string][]any // channel id -> schedule actions
+	schedSz  map[string]int   // channel id -> bytes its schedule holds
 }
 
 func newMediaLiveStore() *mlvStore {
 	return &mlvStore{settle: time.Second, retain: time.Minute, items: map[string]*mlvRes{}, byArn: map[string]*mlvRes{},
-		tokens: map[string]string{}, account: map[string]any{}, schedule: map[string][]any{}}
+		tokens: map[string]string{}, account: map[string]any{}, schedule: map[string][]any{}, schedSz: map[string]int{}}
 }
 
 func mlvKey(kind, parent, id string) string { return kind + "/" + parent + "/" + id }
@@ -160,9 +169,23 @@ func (st *mlvStore) drop(key string, r *mlvRes) {
 	delete(st.items, key)
 	delete(st.byArn, r.arn)
 	st.stored -= r.size
-	if r.kind == "channel" {
-		delete(st.schedule, r.id)
+	for _, t := range r.tokens {
+		delete(st.tokens, t)
 	}
+	if r.kind == "channel" {
+		st.setSchedule(r.id, nil, 0)
+	}
+}
+
+// setSchedule stores a channel's schedule and moves its bytes in st.stored.
+func (st *mlvStore) setSchedule(id string, actions []any, size int) {
+	st.stored += size - st.schedSz[id]
+	if len(actions) == 0 {
+		delete(st.schedule, id)
+		delete(st.schedSz, id)
+		return
+	}
+	st.schedule[id], st.schedSz[id] = actions, size
 }
 
 // get finds a resource of kind (deleted ones too: Describe still shows them).
@@ -217,7 +240,7 @@ func (st *mlvStore) add(kind, parent, id, arn string, doc map[string]any, tags m
 	if st.count(kind) >= mlvMaxPerKind {
 		return nil, mlvBad("limit exceeded: an account can have at most %d %ss", mlvMaxPerKind, strings.ToLower(mlvKindNames[kind]))
 	}
-	size := mlvSize(doc)
+	size := mlvSize(doc) + mlvTagsSize(tags)
 	if st.stored+size > mlvMaxStored {
 		return nil, mlvBad("limit exceeded: MediaLive storage is full")
 	}
@@ -233,18 +256,49 @@ func (st *mlvStore) add(kind, parent, id, arn string, doc map[string]any, tags m
 
 // replace swaps a resource's document, re-checking the byte cap.
 func (st *mlvStore) replace(r *mlvRes, doc map[string]any) *mlvErr {
-	size := mlvSize(doc)
+	if err := st.resize(r, mlvSize(doc)+mlvTagsSize(r.tags)); err != nil {
+		return err
+	}
+	r.doc, r.modified = doc, time.Now().UTC()
+	return nil
+}
+
+// setTags swaps a resource's tags, re-checking the byte cap.
+func (st *mlvStore) setTags(r *mlvRes, tags map[string]string) *mlvErr {
+	if err := st.resize(r, mlvSize(r.doc)+mlvTagsSize(tags)); err != nil {
+		return err
+	}
+	r.tags = tags
+	return nil
+}
+
+func (st *mlvStore) resize(r *mlvRes, size int) *mlvErr {
 	if st.stored-r.size+size > mlvMaxStored {
 		return mlvBad("limit exceeded: MediaLive storage is full")
 	}
 	st.stored += size - r.size
-	r.doc, r.size, r.modified = doc, size, time.Now().UTC()
+	r.size = size
 	return nil
 }
 
-func mlvSize(doc map[string]any) int {
-	raw, _ := json.Marshal(doc)
+func mlvSize(v any) int {
+	raw, _ := json.Marshal(v)
 	return len(raw) + 256
+}
+
+func mlvTagsSize(tags map[string]string) int {
+	n := 0
+	for k, v := range tags {
+		n += len(k) + len(v) + 8
+	}
+	return n
+}
+
+// mlvTokenKey hashes an operation and requestId into a token key, so stored
+// keys stay a fixed size whatever the caller sends.
+func mlvTokenKey(op, requestID string) string {
+	sum := sha256.Sum256([]byte(op + "\x00" + requestID))
+	return hex.EncodeToString(sum[:])
 }
 
 // token returns the resource an earlier create with this requestId made.
@@ -252,12 +306,14 @@ func (st *mlvStore) token(op, requestID string) *mlvRes {
 	if requestID == "" {
 		return nil
 	}
-	return st.items[st.tokens[op+"\x00"+requestID]]
+	return st.items[st.tokens[mlvTokenKey(op, requestID)]]
 }
 
 func (st *mlvStore) remember(op, requestID string, r *mlvRes) {
-	if requestID != "" && len(st.tokens) < 10000 {
-		st.tokens[op+"\x00"+requestID] = mlvKey(r.kind, r.parent, r.id)
+	if requestID != "" && len(st.tokens) < mlvMaxTokens {
+		key := mlvTokenKey(op, requestID)
+		st.tokens[key] = mlvKey(r.kind, r.parent, r.id)
+		r.tokens = append(r.tokens, key)
 	}
 }
 
@@ -320,7 +376,8 @@ func mlvMerge(cur, upd map[string]any, keys ...string) map[string]any {
 	return out
 }
 
-// mlvTagsIn validates a tag map (at most 50, no aws: keys).
+// mlvTagsIn validates a tag map: at most 50 tags, keys of 1 to 128 and
+// values of at most 256 characters, no aws: keys.
 func mlvTagsIn(raw map[string]any) (map[string]string, *mlvErr) {
 	if len(raw) > mlvMaxTags {
 		return nil, mlvBad("a resource can have at most %d tags", mlvMaxTags)
@@ -331,6 +388,12 @@ func mlvTagsIn(raw map[string]any) (map[string]string, *mlvErr) {
 			return nil, mlvBad("tag keys may not start with aws:")
 		}
 		s, _ := v.(string)
+		if n := utf8.RuneCountInString(k); n < 1 || n > mlvMaxTagKey {
+			return nil, mlvBad("tag keys are 1 to %d characters", mlvMaxTagKey)
+		}
+		if utf8.RuneCountInString(s) > mlvMaxTagValue {
+			return nil, mlvBad("tag values are at most %d characters", mlvMaxTagValue)
+		}
 		out[k] = s
 	}
 	return out, nil
@@ -417,6 +480,10 @@ func (s *Server) handleMediaLiveRESTRouter(w http.ResponseWriter, r *http.Reques
 		respondMlvError(w, &mlvErr{status: derr.status, code: "BadRequestException", msg: derr.msg})
 		return true
 	}
+	if len(rjdStr(in, "requestId")) > mlvMaxRequestID {
+		respondMlvError(w, mlvBad("requestId is at most %d characters", mlvMaxRequestID))
+		return true
+	}
 	if op == "DescribeInputDeviceThumbnail" {
 		if accept := r.Header.Get("Accept"); accept != "" && !strings.Contains(accept, "image/jpeg") && !strings.Contains(accept, "*/*") {
 			respondMlvError(w, mlvBad("thumbnails are only available as image/jpeg"))
@@ -496,7 +563,9 @@ func (s *Server) mlvCreateTags(req mlvRequest) (map[string]any, *mlvErr) {
 	if len(merged) > mlvMaxTags {
 		return nil, mlvBad("a resource can have at most %d tags", mlvMaxTags)
 	}
-	r.tags = merged
+	if err := st.setTags(r, merged); err != nil {
+		return nil, err
+	}
 	return map[string]any{}, nil
 }
 
@@ -517,7 +586,7 @@ func (s *Server) mlvDeleteTags(req mlvRequest) (map[string]any, *mlvErr) {
 			kept[k] = v
 		}
 	}
-	r.tags = kept
+	_ = st.setTags(r, kept) // fewer tags never exceed the cap
 	return map[string]any{}, nil
 }
 

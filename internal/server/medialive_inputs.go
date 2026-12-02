@@ -562,7 +562,9 @@ func (s *Server) mlvUpdateISG(req mlvRequest) (map[string]any, *mlvErr) {
 		}
 	}
 	if _, ok := req.in["tags"]; ok {
-		r.tags = tags
+		if err := st.setTags(r, tags); err != nil {
+			return nil, err
+		}
 	}
 	r.begin("state", "UPDATING", "IDLE", time.Now().Add(st.settle))
 	return map[string]any{"securityGroup": st.shapeISG(r)}, nil

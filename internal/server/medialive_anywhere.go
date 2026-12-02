@@ -3,6 +3,8 @@ package server
 import (
 	"fmt"
 	"net"
+	"regexp"
+	"strings"
 	"time"
 )
 
@@ -191,6 +193,9 @@ func (st *mlvStore) shapeCluster(r *mlvRes) map[string]any {
 func (s *Server) mlvCreateCluster(req mlvRequest) (map[string]any, *mlvErr) {
 	st := s.mediaLive
 	defer st.lock()()
+	if arn := rjdStr(req.in, "instanceRoleArn"); arn != "" && !mlvIAMRoleArn.MatchString(arn) {
+		return nil, mlvBad("instanceRoleArn must be an IAM role ARN")
+	}
 	ns := rjdMap(req.in, "networkSettings")
 	if err := st.clusterNetwork(ns); err != nil {
 		return nil, err
@@ -469,13 +474,35 @@ func (s *Server) mlvNodeScript(req mlvRequest) (map[string]any, *mlvErr) {
 	if err := mlvNodeMappings(cluster, rjdList(req.in, "nodeInterfaceMappings")); err != nil {
 		return nil, err
 	}
-	role := rjdStr(req.in, "role")
+	name, role := rjdStr(req.in, "name"), rjdStr(req.in, "role")
 	if role == "" {
 		role = "ACTIVE"
 	}
-	script := fmt.Sprintf("#!/bin/bash\n# MediaLive Anywhere node registration (Stackyard)\nset -euo pipefail\nmedialive-anywhere-register --region %s --cluster-id %s --node-name %q --role %s\n",
-		mlvRegion, cluster.id, rjdStr(req.in, "name"), role)
+	if !mlvNodeName.MatchString(name) {
+		return nil, mlvBad("node names are 1 to 128 letters, digits, '.', '_' or '-'")
+	}
+	if role != "ACTIVE" && role != "BACKUP" {
+		return nil, mlvBad("role must be ACTIVE or BACKUP")
+	}
+	// Every caller-derived value is validated above and single-quoted here.
+	script := "#!/bin/bash\n# MediaLive Anywhere node registration (Stackyard)\nset -euo pipefail\n" +
+		"medialive-anywhere-register --region " + mlvShellQuote(mlvRegion) + " --cluster-id " + mlvShellQuote(cluster.id) +
+		" --node-name " + mlvShellQuote(name) + " --role " + mlvShellQuote(role) + "\n"
 	return map[string]any{"nodeRegistrationScript": script}, nil
+}
+
+// mlvNodeName is what a node name may hold in a registration script (the
+// model gives no pattern).
+var mlvNodeName = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
+
+// mlvIAMRoleArn matches an IAM role ARN (role paths allowed).
+var mlvIAMRoleArn = regexp.MustCompile(`^arn:aws[a-z-]*:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]{1,512}$`)
+
+// mlvShellQuote single-quotes v for a POSIX shell: inside single quotes
+// nothing is special, and each single quote becomes close-quote, backslash,
+// quote, open-quote.
+func mlvShellQuote(v string) string {
+	return "'" + strings.ReplaceAll(v, "'", `'\''`) + "'"
 }
 
 // Channel placement groups.

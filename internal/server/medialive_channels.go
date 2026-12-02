@@ -33,6 +33,12 @@ var mlvVersions = []any{
 	map[string]any{"version": "1.0", "expirationDate": "2027-06-30T00:00:00Z"},
 }
 
+// Schedule action caps: name length and encoded size of one action.
+const (
+	mlvMaxActionName  = 256
+	mlvMaxActionBytes = 16 << 10
+)
+
 var mlvHHMM = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 
 // mlvKeyMask replaces HLS static encryption keys on read.
@@ -589,13 +595,26 @@ func (s *Server) mlvBatchUpdateSchedule(req mlvRequest) (map[string]any, *mlvErr
 		byName[rjdStr(am, "actionName")] = true
 		next = append(next, a)
 	}
-	st.schedule[r.id] = next
+	size := 0
+	for _, a := range next {
+		size += mlvSize(a)
+	}
+	if st.stored-st.schedSz[r.id]+size > mlvMaxStored {
+		return nil, mlvBad("limit exceeded: MediaLive storage is full")
+	}
+	st.setSchedule(r.id, next, size)
 	return map[string]any{"creates": map[string]any{"scheduleActions": append([]any{}, creates...)},
 		"deletes": map[string]any{"scheduleActions": deleted}}, nil
 }
 
 func mlvCheckAction(path string, a map[string]any, names, attachments map[string]bool) *mlvErr {
 	name := rjdStr(a, "actionName")
+	if name == "" || len(name) > mlvMaxActionName {
+		return mlvInvalid(path+".actionName", "action names are 1 to %d characters", mlvMaxActionName)
+	}
+	if mlvSize(a) > mlvMaxActionBytes {
+		return mlvInvalid(path, "a schedule action holds at most %d bytes", mlvMaxActionBytes)
+	}
 	if names[name] {
 		return mlvInvalid(path+".actionName", "schedule action %q already exists", name)
 	}
@@ -650,7 +669,7 @@ func (s *Server) mlvDeleteSchedule(req mlvRequest) (map[string]any, *mlvErr) {
 	if err != nil {
 		return nil, err
 	}
-	delete(st.schedule, r.id)
+	st.setSchedule(r.id, nil, 0)
 	return map[string]any{}, nil
 }
 
