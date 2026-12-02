@@ -605,6 +605,8 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
         "cli": "compute-optimizer-automation",
         "ops_file": REPO_ROOT / "internal/server/computeoptimizerautomation_ops.go",
     },
+    "cloudwatchomni": {"cli": "cloudwatchomni", "ops_file": REPO_ROOT / "internal/server/cloudwatchomni_ops.go"},
+    "eventbridgev2": {"cli": "eventsv2", "ops_file": REPO_ROOT / "internal/server/eventbridgev2_ops.go"},
     "marketplacediscovery": {"cli": "marketplace-discovery", "ops_file": REPO_ROOT / "internal/server/marketplacediscovery_ops.go"},
     "marketplacecommerceanalytics": {
         "cli": "marketplacecommerceanalytics",
@@ -2480,6 +2482,10 @@ SERVICE_ALIASES = {
     "workspaces-instances": "workspacesinstances",
     "computeoptimizerautomation": "computeoptimizerautomation",
     "compute-optimizer-automation": "computeoptimizerautomation",
+    "cloudwatchomni": "cloudwatchomni",
+    "cloudwatch-omni": "cloudwatchomni",
+    "eventbridgev2": "eventbridgev2",
+    "eventsv2": "eventbridgev2",
     "marketplacediscovery": "marketplacediscovery",
     "marketplace-discovery": "marketplacediscovery",
     "marketplacecommerceanalytics": "marketplacecommerceanalytics",
@@ -3534,6 +3540,8 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "interconnect": {},
     "workspacesinstances": {},
     "computeoptimizerautomation": {},
+    "cloudwatchomni": {},
+    "eventbridgev2": {},
     "marketplacediscovery": {},
     "marketplacecommerceanalytics": {},
     "partnercentralbenefits": {},
@@ -43009,6 +43017,286 @@ def computeoptimizerautomation_hydrate_payload(
     return payload
 
 
+CWO_GROUP = "/stackyard/omni-coverage"
+
+
+def cwo_cli(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], operation: str, body: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, "cloudwatchomni", operation, env, ["--cli-input-json", json.dumps(body)])
+    return data if isinstance(data, dict) else {}
+
+
+def cwo_new_domain(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], org: bool = False) -> str:
+    body = {"name": f"cov-{time.time_ns()}", "identityProviders": ["IAM", "IDC"],
+            "identityProviderConfiguration": {"identityCenterConfiguration": {
+                "identityCenterInstanceArn": "arn:aws:sso:::instance/ssoins-1234567890abcdef"}}}
+    if org:
+        body["domainAccessRoleArn"] = "arn:aws:iam::123456789012:role/OmniDomainAccess"
+        out = cwo_cli(aws_bin, endpoint_url, region, env, "create-domain-for-organization", body)
+        return str((out.get("organizationDomain") or {}).get("domainId") or "")
+    return str((cwo_cli(aws_bin, endpoint_url, region, env, "create-domain", body).get("domain") or {}).get("domainId") or "")
+
+
+def cwo_new(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], kind: str, state: dict) -> str:
+    """A fresh resource of one kind in the shared domain and space."""
+    ns = time.time_ns()
+    space = str(state.get("space") or "")
+    if kind == "space":
+        out = cwo_cli(aws_bin, endpoint_url, region, env, "create-space", {
+            "name": f"cov-{ns}", "domainId": state["domain"], "dataAccessRoleArn": "arn:aws:iam::123456789012:role/OmniData"})
+        return str((out.get("space") or {}).get("spaceId") or "")
+    if kind == "profile":
+        out = cwo_cli(aws_bin, endpoint_url, region, env, "create-access-profile", {"spaceId": space, "name": f"cov-{ns}"})
+        return str((out.get("accessProfile") or {}).get("profileId") or "")
+    if kind == "grant":
+        out = cwo_cli(aws_bin, endpoint_url, region, env, "create-access-grant", {
+            "domainId": state["domain"], "spaceId": space, "name": f"cov-{ns}", "permission": "READ",
+            "principal": {"principalType": "IAM_ROLE", "principalId": "arn:aws:iam::123456789012:role/Reader"}})
+        return str((out.get("accessGrant") or {}).get("grantId") or "")
+    if kind == "orggrant":
+        out = cwo_cli(aws_bin, endpoint_url, region, env, "create-domain-access-grant-for-organization", {
+            "domainId": state["org"], "name": f"cov-{ns}", "permission": "ADMIN",
+            "principal": {"principalType": "IAM_ROLE", "principalId": "arn:aws:iam::123456789012:role/OrgAdmin"}})
+        return str((out.get("accessGrant") or {}).get("grantId") or "")
+    if kind == "alert":
+        out = cwo_cli(aws_bin, endpoint_url, region, env, "create-alert", cwo_alert_body(state, f"cov-{ns}"))
+        return str((out.get("alert") or {}).get("alertId") or "")
+    if kind == "dashboard":
+        out = cwo_cli(aws_bin, endpoint_url, region, env, "create-omni-dashboard", {
+            "spaceId": space, "name": f"cov-{ns}", "body": json.dumps({"widgets": []})})
+        return str((out.get("omniDashboard") or {}).get("dashboardId") or "")
+    if kind == "view":
+        name = f"view.cov_{ns}"
+        cwo_cli(aws_bin, endpoint_url, region, env, "create-view", {"name": name, "definition": f'SELECT * FROM "{CWO_GROUP}"'})
+        return name
+    if kind == "integration":
+        out = cwo_cli(aws_bin, endpoint_url, region, env, "create-integration", {"integrationType": "SLACK", "name": f"cov-{ns}"})
+        return str((out.get("integration") or {}).get("integrationId") or "")
+    if kind == "session":
+        return str(cwo_cli(aws_bin, endpoint_url, region, env, "start-telemetry-query-session", {"sessionName": f"cov-{ns}"}).get("sessionId") or "")
+    if kind == "query":
+        out = cwo_cli(aws_bin, endpoint_url, region, env, "start-telemetry-query", {
+            "sessionId": state["session"], "queryString": f'SELECT COUNT(*) FROM "{CWO_GROUP}"'})
+        return str(out.get("queryId") or "")
+    return ""
+
+
+def cwo_alert_body(state: dict, name: str) -> dict:
+    return {"spaceId": state["space"], "profileId": state["profile"], "name": name, "description": "error volume",
+            "rule": {"telemetryRule": {
+                "query": {"language": "SQL", "expression": f'SELECT COUNT(*) FROM "{CWO_GROUP}"'},
+                "condition": {"thresholdMode": "COUNT_OF_RESULTS", "comparator": "GT", "warningThreshold": 50, "criticalThreshold": 100},
+                "evaluation": {"intervalSeconds": 60}, "noData": {"treatAs": "OK"}}},
+            "notificationRules": [{"trigger": {"stateValues": ["CRITICAL"]},
+                                   "target": {"type": "sns", "arn": "arn:aws:sns:us-east-1:123456789012:omni-alerts"}}]}
+
+
+def cloudwatchomni_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Shared domain, org domain, space and contents; deletes and stops get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("cloudwatchomni", {})
+    if not state.get("domain"):
+        # Telemetry ops read a log group of their own, with JSON events.
+        run_aws_json(aws_bin, endpoint_url, region, "logs", "create-log-group", env, ["--log-group-name", CWO_GROUP])
+        run_aws_json(aws_bin, endpoint_url, region, "logs", "create-log-stream", env,
+                     ["--log-group-name", CWO_GROUP, "--log-stream-name", "web"])
+        events = [{"timestamp": int(time.time() * 1000), "message": json.dumps({"level": "error", "latency": 420})}]
+        run_aws_json(aws_bin, endpoint_url, region, "logs", "put-log-events", env,
+                     ["--log-group-name", CWO_GROUP, "--log-stream-name", "web", "--log-events", json.dumps(events)])
+        state["domain"] = cwo_new_domain(aws_bin, endpoint_url, region, env)
+        state["org"] = cwo_new_domain(aws_bin, endpoint_url, region, env, org=True)
+        state["space"] = cwo_new(aws_bin, endpoint_url, region, env, "space", state)
+        state["profile"] = cwo_new(aws_bin, endpoint_url, region, env, "profile", state)
+        state["session"] = cwo_new(aws_bin, endpoint_url, region, env, "session", state)
+        for kind in ("grant", "orggrant", "alert", "dashboard", "view", "integration", "query"):
+            state[kind] = cwo_new(aws_bin, endpoint_url, region, env, kind, state)
+
+    def fresh(kind: str) -> str:
+        return cwo_new(aws_bin, endpoint_url, region, env, kind, state)
+
+    ns = time.time_ns()
+    domain, org, space = state["domain"], state["org"], state["space"]
+    now = datetime.datetime.now(datetime.timezone.utc)
+    fixed = {
+        "CreateDomain": {"name": f"cov-{ns}", "identityProviders": ["IAM"], "tags": {"team": "obs"}, "clientToken": f"tok-{ns}"},
+        "CreateDomainForOrganization": {"name": f"cov-{ns}", "identityProviders": ["IAM"], "clientToken": f"tok-{ns}",
+                                        "domainAccessRoleArn": "arn:aws:iam::123456789012:role/OmniDomainAccess"},
+        "GetDomain": {"domainId": domain}, "UpdateDomain": {"domainId": domain, "name": f"cov-{ns}"},
+        "GetDomainForOrganization": {"domainId": org}, "UpdateDomainForOrganization": {"domainId": org, "name": f"cov-{ns}"},
+        "ListDomains": {"maxResults": 50},
+        "CreateSpace": {"name": f"cov-{ns}", "domainId": domain, "dataAccessRoleArn": "arn:aws:iam::123456789012:role/OmniData",
+                        "encryptionConfiguration": {"encryptionStrategy": "AWS_OWNED"}, "tags": {"team": "obs"}},
+        "GetSpace": {"spaceId": space}, "UpdateSpace": {"spaceId": space, "agentCoreEvaluationRoleArn": "arn:aws:iam::123456789012:role/Eval"},
+        "ListSpaces": {"domainId": domain}, "ListSpacesForOrganization": {"maxResults": 50},
+        "CreateAccessGrant": {"domainId": domain, "spaceId": space, "name": f"cov-{ns}", "permission": "CUSTOM",
+                              "principal": {"principalType": "IDC_GROUP", "principalId": "906716a1f2-sre"},
+                              "scopedActions": [{"actions": ["logs:StartQuery"], "resources": [{"resourceType": "DataSet"}]}]},
+        "GetAccessGrant": {"grantId": state["grant"]}, "ListAccessGrants": {"spaceId": space},
+        "CreateDomainAccessGrantForOrganization": {"domainId": org, "name": f"cov-{ns}", "permission": "ADMIN",
+                                                   "principal": {"principalType": "IAM_ROLE", "principalId": "arn:aws:iam::123456789012:role/OrgAdmin"}},
+        "GetDomainAccessGrantForOrganization": {"grantId": state["orggrant"]},
+        "ListDomainAccessGrantsForOrganization": {"domainId": org},
+        "CreateAccessProfile": {"spaceId": space, "name": f"cov-{ns}", "description": "alert runner"},
+        "GetAccessProfile": {"spaceId": space, "profileId": state["profile"]},
+        "UpdateAccessProfile": {"spaceId": space, "profileId": state["profile"], "description": "updated"},
+        "ListAccessProfiles": {"spaceId": space},
+        "CreateAlert": cwo_alert_body(state, f"cov-{ns}"),
+        "GetAlert": {"spaceId": space, "alertId": state["alert"]},
+        "UpdateAlert": {"spaceId": space, "alertId": state["alert"], "notificationsEnabled": False},
+        "ListAlerts": {"spaceId": space, "sortBy": "STATE"},
+        "CreateOmniDashboard": {"spaceId": space, "name": f"cov-{ns}", "body": json.dumps({"widgets": [{"type": "text"}]})},
+        "GetOmniDashboard": {"spaceId": space, "dashboardId": state["dashboard"]},
+        "UpdateOmniDashboard": {"spaceId": space, "dashboardId": state["dashboard"], "description": "updated"},
+        "ListOmniDashboards": {"spaceId": space},
+        "CreateView": {"name": f"view.cov_{ns}", "definition": f'SELECT * FROM "{CWO_GROUP}" LIMIT 10'},
+        "GetView": {"name": state["view"]}, "UpdateView": {"name": state["view"], "description": "updated"}, "ListViews": {"type": "USER"},
+        "CreateIntegration": {"integrationType": "SLACK", "name": f"cov-{ns}"},
+        "GetIntegration": {"identifier": {"integrationId": state["integration"]}},
+        "UpdateIntegration": {"identifier": {"integrationId": state["integration"]}, "integrationAttributes": {"channel": "alerts"}},
+        "ListIntegrations": {"integrationType": "SLACK"},
+        "PutIntelligenceConfiguration": {"kmsKeyArn": "arn:aws:kms:us-east-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"},
+        "GetIntelligenceConfiguration": {},
+        "CreateOneTimeDeepLinkCode": {"domainId": domain, "ttlSeconds": 120},
+        "SearchPrincipals": {"domainId": domain, "searchQuery": "a"},
+        "GetSpaceDataAccess": {"spaceId": space, "targetScopes": [{"actions": ["logs:StartQuery"]}], "durationSeconds": 900},
+        "GetSpaceCredentialsForOrganization": {"context": {"domainId": org}, "credentialType": "SPACE_OPERATION"},
+        "GetContextGraph": {"startTime": (now - datetime.timedelta(days=1)).isoformat(), "endTime": (now + datetime.timedelta(hours=1)).isoformat(),
+                            "includeMetadata": True},
+        "ListTelemetryFields": {"dataSetName": CWO_GROUP},
+        "StartTelemetryQuerySession": {"sessionName": f"cov-{ns}"}, "ListTelemetryQuerySessions": {},
+        "StartTelemetryQuery": {"sessionId": state["session"], "queryString": f'SELECT * FROM "{CWO_GROUP}" LIMIT 5'},
+        "GetTelemetryQueryResults": {"queryId": state["query"]},
+    }
+    if op in fixed:
+        return fixed[op]
+    if op == "DeleteDomain":
+        return {"domainId": cwo_new_domain(aws_bin, endpoint_url, region, env)}
+    if op == "DeleteDomainForOrganization":
+        return {"domainId": cwo_new_domain(aws_bin, endpoint_url, region, env, org=True)}
+    if op == "DeleteSpace":
+        return {"spaceId": fresh("space")}
+    if op == "DeleteAccessGrant":
+        return {"grantId": fresh("grant")}
+    if op == "DeleteDomainAccessGrantForOrganization":
+        return {"grantId": fresh("orggrant")}
+    if op == "DeleteAccessProfile":
+        return {"spaceId": space, "profileId": fresh("profile")}
+    if op == "DeleteAlert":
+        return {"spaceId": space, "alertId": fresh("alert")}
+    if op == "DeleteOmniDashboard":
+        return {"spaceId": space, "dashboardId": fresh("dashboard")}
+    if op == "DeleteView":
+        return {"name": fresh("view")}
+    if op == "DeleteIntegration":
+        return {"identifier": {"integrationId": fresh("integration")}}
+    if op == "StopTelemetryQuerySession":
+        return {"sessionId": fresh("session")}
+    if op == "StopTelemetryQuery":
+        return {"queryId": fresh("query")}
+    return payload
+
+
+EBV2_ROLE = "arn:aws:iam::123456789012:role/EventBridgeV2Invoke"
+
+
+def ebv2_cli(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], operation: str, body: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, "eventsv2", operation, env, ["--cli-input-json", json.dumps(body)])
+    return data if isinstance(data, dict) else {}
+
+
+def ebv2_wait(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], operation: str, body: dict) -> None:
+    for _ in range(20):
+        if ebv2_cli(aws_bin, endpoint_url, region, env, operation, body).get("State") == "ACTIVE":
+            return
+        time.sleep(0.5)
+
+
+def ebv2_new_bus(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    arn = str(ebv2_cli(aws_bin, endpoint_url, region, env, "create-event-bus", {"Name": f"cov-{time.time_ns()}"}).get("EventBusArn") or "")
+    ebv2_wait(aws_bin, endpoint_url, region, env, "describe-event-bus", {"EventBusArn": arn})
+    return arn
+
+
+def ebv2_new_source(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], bus: str, webhook: bool = False) -> str:
+    cfg = {"AwsServiceEventsConfiguration": {"AwsService": "aws.s3"}}
+    if webhook:
+        cfg = {"WebhookEventsConfiguration": {"RoleArn": EBV2_ROLE, "AuthConfiguration": {
+            "StaticTokenAuthConfiguration": {"TokenHttpHeader": "X-Token"}}}}
+    arn = str(ebv2_cli(aws_bin, endpoint_url, region, env, "create-event-source", {
+        "Name": f"cov-{time.time_ns()}", "EventBusArn": bus, "Configuration": cfg}).get("EventSourceArn") or "")
+    ebv2_wait(aws_bin, endpoint_url, region, env, "describe-event-source", {"EventSourceArn": arn})
+    return arn
+
+
+def ebv2_new_subscriber(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], bus: str, queue: str) -> str:
+    return str(ebv2_cli(aws_bin, endpoint_url, region, env, "create-subscriber", {
+        "Name": f"cov-{time.time_ns()}", "EventBusArn": bus,
+        "InvokeConfiguration": {"RoleArn": EBV2_ROLE, "TargetArn": queue}}).get("SubscriberArn") or "")
+
+
+def eventbridgev2_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared ACTIVE bus with a source, an SQS subscriber and a policy; state changes get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("eventbridgev2", {})
+    if not state.get("bus"):
+        run_aws_json(aws_bin, endpoint_url, region, "sqs", "create-queue", env, ["--queue-name", "stackyard-eventsv2-coverage"])
+        state["queue"] = "arn:aws:sqs:us-east-1:123456789012:stackyard-eventsv2-coverage"
+        state["bus"] = ebv2_new_bus(aws_bin, endpoint_url, region, env)
+        state["source"] = ebv2_new_source(aws_bin, endpoint_url, region, env, str(state["bus"]))
+        state["sub"] = ebv2_new_subscriber(aws_bin, endpoint_url, region, env, str(state["bus"]), str(state["queue"]))
+        ebv2_cli(aws_bin, endpoint_url, region, env, "put-resource-policy", {"ResourceArn": state["bus"], "PolicyDocument": EBV2_POLICY})
+    bus, queue = str(state["bus"]), str(state["queue"])
+    ns = time.time_ns()
+    fixed = {
+        "CreateEventBus": {"Name": f"cov-{ns}", "Description": "orders", "StorageConfiguration": {"RetentionPeriodInDays": 7},
+                           "Tags": {"team": "events"}, "ClientToken": f"tok-{ns}"},
+        "DescribeEventBus": {"EventBusArn": bus}, "ListEventBuses": {"NamePrefix": "cov-", "MaxResults": 50},
+        "CreateEventSource": {"Name": f"cov-{ns}", "EventBusArn": bus, "Description": "s3 events",
+                              "Configuration": {"AwsServiceEventsConfiguration": {"AwsService": "aws.s3", "Pattern": '{"detail-type":["Object Created"]}'}}},
+        "DescribeEventSource": {"EventSourceArn": state["source"]}, "ListEventSources": {"EventBusArn": bus},
+        "CreateSubscriber": {"Name": f"cov-{ns}", "EventBusArn": bus, "InvokeConfiguration": {"RoleArn": EBV2_ROLE, "TargetArn": queue},
+                             "FilterConfiguration": {"Filters": [{"Pattern": '{"kind":["order"]}', "Scope": "DATA"}]}},
+        "DescribeSubscriber": {"SubscriberArn": state["sub"]},
+        "UpdateSubscriber": {"SubscriberArn": state["sub"], "Description": "updated by coverage"},
+        "ListSubscribers": {"EventBusArn": bus},
+        "PutEvents": {"EventBusArn": bus, "Entries": [{"Source": "com.example.shop", "DetailType": "Order", "Detail": '{"kind":"order"}'}]},
+        "PutRawEvents": {"EventBusArn": bus, "Entries": [{"Data": "eyJraW5kIjoib3JkZXIifQ==", "SystemMetadata": {"ContentType": "application/json"}}]},
+        "PutResourcePolicy": {"ResourceArn": bus, "PolicyDocument": EBV2_POLICY},
+        "GetResourcePolicy": {"ResourceArn": bus}, "ListResourcePolicies": {"ResourceArn": bus},
+        "TagResource": {"ResourceArn": bus, "Tags": {"env": "coverage"}},
+        "UntagResource": {"ResourceArn": bus, "TagKeys": ["env"]}, "ListTagsForResource": {"ResourceArn": bus},
+    }
+    if op in fixed:
+        return fixed[op]
+    if op == "UpdateEventBus":
+        return {"EventBusArn": ebv2_new_bus(aws_bin, endpoint_url, region, env), "Description": "updated"}
+    if op == "DeleteEventBus":
+        return {"EventBusArn": ebv2_new_bus(aws_bin, endpoint_url, region, env)}
+    if op == "UpdateEventSource":
+        return {"EventSourceArn": ebv2_new_source(aws_bin, endpoint_url, region, env, bus), "Description": "updated"}
+    if op == "DeleteEventSource":
+        return {"EventSourceArn": ebv2_new_source(aws_bin, endpoint_url, region, env, bus)}
+    if op == "RotateWebhookCredentials":
+        return {"EventSourceArn": ebv2_new_source(aws_bin, endpoint_url, region, env, bus, webhook=True), "ClientToken": f"tok-{ns}"}
+    if op == "DeleteSubscriber":
+        return {"SubscriberArn": ebv2_new_subscriber(aws_bin, endpoint_url, region, env, bus, queue)}
+    if op == "RevokeResource":
+        return {"Arn": ebv2_new_subscriber(aws_bin, endpoint_url, region, env, bus, queue)}
+    if op == "DeleteResourcePolicy":
+        other = ebv2_new_bus(aws_bin, endpoint_url, region, env)
+        ebv2_cli(aws_bin, endpoint_url, region, env, "put-resource-policy", {"ResourceArn": other, "PolicyDocument": EBV2_POLICY})
+        return {"ResourceArn": other}
+    return payload
+
+
+EBV2_POLICY = json.dumps({"Version": "2012-10-17", "Statement": [{
+    "Sid": "AllowAccount", "Effect": "Allow", "Principal": {"AWS": "arn:aws:iam::123456789012:root"},
+    "Action": "events:PutEvents", "Resource": "*"}]})
+
+
 MPDISC_PAYLOADS = {
     "GetListing": {"listingId": "listing-obs-0001"},
     "GetProduct": {"productId": "prod-obs-0001"},
@@ -44333,6 +44621,10 @@ def hydrate_payload_with_service_state(
         return workspacesinstances_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "computeoptimizerautomation":
         return computeoptimizerautomation_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "cloudwatchomni":
+        return cloudwatchomni_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "eventbridgev2":
+        return eventbridgev2_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "accountaccess":
         return accountaccess_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "iamtoolbox":

@@ -631,6 +631,14 @@ window.AWS_SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/cloudwatchlogs/docker-compose.yml"
   },
   {
+    id: "cloudwatchomni",
+    name: "CloudWatch Omni",
+    category: "integration",
+    summary: "Emulate CloudWatch Omni domains, spaces, access grants and profiles, a SQL telemetry query engine over CloudWatch Logs groups with views and sessions, alerts evaluated against log data, dashboards, integrations and a context graph of log groups and CloudWatch alarms, over rpc-v2-cbor.",
+    docsHref: "../../../index.html#cloudwatchomni",
+    exampleHref: "../../../../examples/aws/cloudwatch-omni/docker-compose.yml"
+  },
+  {
     id: "cloudwatchrum",
     name: "CloudWatch RUM",
     category: "integration",
@@ -1277,6 +1285,14 @@ window.AWS_SERVICE_CATALOG = [
     summary: "Create rules, buses, and event targets for routing workflows.",
     docsHref: "../../../index.html#eventbridge",
     exampleHref: "../../../../examples/aws/eventbridge/docker-compose.yml"
+  },
+  {
+    id: "eventbridgev2",
+    name: "EventBridge V2",
+    category: "integration",
+    summary: "Emulate EventBridge V2 buses with CREATING/UPDATING/DELETING states, AWS service, partner and webhook event sources, filtered subscribers that deliver to SQS queues and EventBridge buses, deduplicated PutEvents/PutRawEvents, resource policies and revocation, over rpc-v2-cbor.",
+    docsHref: "../../../index.html#eventbridgev2",
+    exampleHref: "../../../../examples/aws/eventbridge-v2/docker-compose.yml"
   },
   {
     id: "scheduler",

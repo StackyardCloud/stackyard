@@ -160,6 +160,7 @@
         <a href="#cloudtraildata">CloudTrail Data</a>
         <a href="#cloudwatch">CloudWatch</a>
         <a href="#cloudwatchlogs">CloudWatch Logs</a>
+        <a href="#cloudwatchomni">CloudWatch Omni</a>
         <a href="#cloudwatchrum">CloudWatch RUM</a>
         <a href="#cloudwatch-observability-admin">CloudWatch Observability Admin</a>
         <a href="#oam">CloudWatch OAM</a>
@@ -204,6 +205,7 @@
         <a href="#entity-resolution">Entity Resolution</a>
         <a href="#eventbridge">EventBridge</a>
         <a href="#pipes">EventBridge Pipes</a>
+        <a href="#eventbridgev2">EventBridge V2</a>
         <a href="#personalize">Amazon Personalize</a>
         <a href="#personalizeevents">Amazon Personalize Events</a>
         <a href="#personalizeruntime">Amazon Personalize Runtime</a>
@@ -8604,6 +8606,96 @@
         </details>
         </section>
 
+        <section id="cloudwatchomni" class="service">
+
+        <div class="service-header">
+        <h2>Amazon CloudWatch Omni</h2>
+        <p>SigV4 signed with service <code>cloudwatch</code> (CloudWatch&#39;s signing name: only <code>POST /service/CloudWatchOmniFrontend/operation/{Op}</code> and <code>X-Amz-Target: CloudWatchOmniFrontend.*</code> are claimed, so CloudWatch keeps all its query and JSON traffic). Smithy RPC v2 CBOR, which the AWS CLI <code>cloudwatchomni</code> commands speak, and JSON 1.0 reach the same handlers. Account and organization domains (IDC listed exactly when an Identity Center instance is configured) hold spaces; spaces hold access grants (principals checked against the domain&#39;s identity providers, its access profiles and alerts; CUSTOM grants need scoped actions), access profiles, alerts and dashboards. Telemetry queries run a SQL subset (<code>SELECT * | COUNT(*) | fields FROM &lt;log group | view&gt; [WHERE ... AND ...] [ORDER BY] [LIMIT]</code>) over CloudWatch Logs log groups, with JSON messages split into fields; queries run in sessions (Running &rarr; Complete, stoppable), views wrap queries, and ListTelemetryFields lists a log group&#39;s fields. Alerts evaluate their SQL rule against the logs (count or field-value thresholds, warning/critical, no-data treatment; PromQL has no samples and reports no data), Slack notification targets must be Slack integrations. GetContextGraph shows CloudWatch Logs groups and CloudWatch alarms. Integrations go through PENDING or PENDING_OAUTH, credentials are never stored or returned. Client tokens are idempotent and every collection is capped. All 62 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: cloudwatch</span>
+        <span class="meta-pill">API: RPC v2 CBOR / JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon CloudWatch Omni API action catalog. See <code>internal/server/cloudwatchomni_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateAccessGrant</code></td></tr>
+        <tr><td><code>CreateAccessProfile</code></td></tr>
+        <tr><td><code>CreateAlert</code></td></tr>
+        <tr><td><code>CreateDomain</code></td></tr>
+        <tr><td><code>CreateDomainAccessGrantForOrganization</code></td></tr>
+        <tr><td><code>CreateDomainForOrganization</code></td></tr>
+        <tr><td><code>CreateIntegration</code></td></tr>
+        <tr><td><code>CreateOmniDashboard</code></td></tr>
+        <tr><td><code>CreateOneTimeDeepLinkCode</code></td></tr>
+        <tr><td><code>CreateSpace</code></td></tr>
+        <tr><td><code>CreateView</code></td></tr>
+        <tr><td><code>DeleteAccessGrant</code></td></tr>
+        <tr><td><code>DeleteAccessProfile</code></td></tr>
+        <tr><td><code>DeleteAlert</code></td></tr>
+        <tr><td><code>DeleteDomain</code></td></tr>
+        <tr><td><code>DeleteDomainAccessGrantForOrganization</code></td></tr>
+        <tr><td><code>DeleteDomainForOrganization</code></td></tr>
+        <tr><td><code>DeleteIntegration</code></td></tr>
+        <tr><td><code>DeleteOmniDashboard</code></td></tr>
+        <tr><td><code>DeleteSpace</code></td></tr>
+        <tr><td><code>DeleteView</code></td></tr>
+        <tr><td><code>GetAccessGrant</code></td></tr>
+        <tr><td><code>GetAccessProfile</code></td></tr>
+        <tr><td><code>GetAlert</code></td></tr>
+        <tr><td><code>GetContextGraph</code></td></tr>
+        <tr><td><code>GetDomain</code></td></tr>
+        <tr><td><code>GetDomainAccessGrantForOrganization</code></td></tr>
+        <tr><td><code>GetDomainForOrganization</code></td></tr>
+        <tr><td><code>GetIntegration</code></td></tr>
+        <tr><td><code>GetIntelligenceConfiguration</code></td></tr>
+        <tr><td><code>GetOmniDashboard</code></td></tr>
+        <tr><td><code>GetSpace</code></td></tr>
+        <tr><td><code>GetSpaceCredentialsForOrganization</code></td></tr>
+        <tr><td><code>GetSpaceDataAccess</code></td></tr>
+        <tr><td><code>GetTelemetryQueryResults</code></td></tr>
+        <tr><td><code>GetView</code></td></tr>
+        <tr><td><code>ListAccessGrants</code></td></tr>
+        <tr><td><code>ListAccessProfiles</code></td></tr>
+        <tr><td><code>ListAlerts</code></td></tr>
+        <tr><td><code>ListDomainAccessGrantsForOrganization</code></td></tr>
+        <tr><td><code>ListDomains</code></td></tr>
+        <tr><td><code>ListIntegrations</code></td></tr>
+        <tr><td><code>ListOmniDashboards</code></td></tr>
+        <tr><td><code>ListSpaces</code></td></tr>
+        <tr><td><code>ListSpacesForOrganization</code></td></tr>
+        <tr><td><code>ListTelemetryFields</code></td></tr>
+        <tr><td><code>ListTelemetryQuerySessions</code></td></tr>
+        <tr><td><code>ListViews</code></td></tr>
+        <tr><td><code>PutIntelligenceConfiguration</code></td></tr>
+        <tr><td><code>SearchPrincipals</code></td></tr>
+        <tr><td><code>StartTelemetryQuery</code></td></tr>
+        <tr><td><code>StartTelemetryQuerySession</code></td></tr>
+        <tr><td><code>StopTelemetryQuery</code></td></tr>
+        <tr><td><code>StopTelemetryQuerySession</code></td></tr>
+        <tr><td><code>UpdateAccessProfile</code></td></tr>
+        <tr><td><code>UpdateAlert</code></td></tr>
+        <tr><td><code>UpdateDomain</code></td></tr>
+        <tr><td><code>UpdateDomainForOrganization</code></td></tr>
+        <tr><td><code>UpdateIntegration</code></td></tr>
+        <tr><td><code>UpdateOmniDashboard</code></td></tr>
+        <tr><td><code>UpdateSpace</code></td></tr>
+        <tr><td><code>UpdateView</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>cloudwatch-omni</code>: <code>docker compose -f examples/aws/cloudwatch-omni/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
         <section id="cloudwatchrum" class="service">
 
         <div class="service-header">
@@ -30888,6 +30980,60 @@
         </details>
         </section>
 
+        <section id="eventbridgev2" class="service">
+
+        <div class="service-header">
+        <h2>Amazon EventBridge V2</h2>
+        <p>SigV4 signed with service <code>events</code> (EventBridge&#39;s signing name: only <code>POST /service/AWSEventsV2/operation/{Op}</code> and <code>X-Amz-Target: AWSEventsV2.*</code> are claimed, so EventBridge, Pipes, Scheduler and Schemas keep their traffic). Smithy RPC v2 CBOR, which the AWS CLI <code>eventsv2</code> commands speak, and JSON 1.0 reach the same handlers. Buses move CREATING &rarr; ACTIVE, UPDATING &rarr; ACTIVE and DELETING &rarr; gone and can&#39;t be deleted while sources or subscribers use them. Event sources take AWS service, partner (an EventBridge partner event source, which must exist and be ACTIVE) or webhook configurations; webhook secrets are never returned and RotateWebhookCredentials is limited to five rotations a day. Subscriber targets are checked against their stores (SQS, SNS, Lambda, EventBridge buses and API destinations, V2 buses) and parameter blocks must fit the target. PutEvents and PutRawEvents number events per bus, deduplicate for five minutes (explicit IDs or content-based), and deliver to RUNNING, unrevoked subscribers whose DATA / METADATA / SYSTEM_METADATA filters match: SQS queues receive the event, EventBridge buses receive it through PutEvents, V2 buses retain it. Named resource policies are revisioned and refuse public grants; RevokeResource is terminal. All 26 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: events</span>
+        <span class="meta-pill">API: RPC v2 CBOR / JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon EventBridge V2 API action catalog. See <code>internal/server/eventbridgev2_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateEventBus</code></td></tr>
+        <tr><td><code>CreateEventSource</code></td></tr>
+        <tr><td><code>CreateSubscriber</code></td></tr>
+        <tr><td><code>DeleteEventBus</code></td></tr>
+        <tr><td><code>DeleteEventSource</code></td></tr>
+        <tr><td><code>DeleteResourcePolicy</code></td></tr>
+        <tr><td><code>DeleteSubscriber</code></td></tr>
+        <tr><td><code>DescribeEventBus</code></td></tr>
+        <tr><td><code>DescribeEventSource</code></td></tr>
+        <tr><td><code>DescribeSubscriber</code></td></tr>
+        <tr><td><code>GetResourcePolicy</code></td></tr>
+        <tr><td><code>ListEventBuses</code></td></tr>
+        <tr><td><code>ListEventSources</code></td></tr>
+        <tr><td><code>ListResourcePolicies</code></td></tr>
+        <tr><td><code>ListSubscribers</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>PutEvents</code></td></tr>
+        <tr><td><code>PutRawEvents</code></td></tr>
+        <tr><td><code>PutResourcePolicy</code></td></tr>
+        <tr><td><code>RevokeResource</code></td></tr>
+        <tr><td><code>RotateWebhookCredentials</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateEventBus</code></td></tr>
+        <tr><td><code>UpdateEventSource</code></td></tr>
+        <tr><td><code>UpdateSubscriber</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>eventbridge-v2</code>: <code>docker compose -f examples/aws/eventbridge-v2/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
         <section id="evs" class="service">
 
         <div class="service-header">
