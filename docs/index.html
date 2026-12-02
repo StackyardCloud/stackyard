@@ -151,6 +151,7 @@
         <a href="#signin">Sign-In</a>
         <a href="#supportauthz">SupportAuthZ</a>
         <a href="#signerdata">Signer Data</a>
+        <a href="#resiliencehubv2">Resilience Hub V2</a>
         <a href="#cloud9">Cloud9</a>
         <a href="#cloudcontrolapi">Cloud Control API</a>
         <a href="#controlcatalog">Control Catalog</a>
@@ -24080,6 +24081,107 @@
         <ul>
         <li><code>resilience-hub</code>: <code>docker compose -f examples/aws/resilience-hub/docker-compose.yml up --build</code></li>
         <li><code>resilience-hub</code>: <code>docker compose -f examples/aws/resilience-hub/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="resiliencehubv2" class="service">
+
+        <div class="service-header">
+        <h2>AWS Resilience Hub V2</h2>
+        <p>SigV4 signed with service <code>resiliencehub</code>, shared with Resilience Hub (v1): REST JSON operations under <code>/v2/</code> are claimed by exact method and path, and every other request stays with v1. Systems with user journeys, resilience policies (availability SLO, multi-AZ / multi-Region RTO and RPO, data recovery) and services associated with systems and journeys; service functions list resource ARNs, which are resolved against the Stackyard EC2, RDS, Lambda and DynamoDB stores (zone, VPC, backups, point-in-time recovery, reserved concurrency, timeout). Failure-mode assessments go PENDING, IN_PROGRESS, then SUCCESS with findings derived from those resources (single-AZ capacity, single-instance databases, disabled backups or PITR, unreserved concurrency, long timeouts, missing resources, single-Region services under a multi-Region policy) and per-component achievability; finding status and comments survive reassessment. Dependency discovery derives dependencies and dependency insights (IN_PROGRESS then COMPLETED, or FAILED with INSUFFICIENT_DATA). Tests from built-in templates run INITIALIZING, RUNNING, then PASSED / FAILED (a success-criteria alarm missing from CloudWatch) / ERROR (nothing to target), or STOPPING then STOPPED, with resolved target resources, events, sources and dependencies. Reports are written to the service's S3 output as <code>resiliencehub.amazonaws.com</code>, honouring bucket policies (PENDING, then SUCCEEDED or FAILED). ImportApp and ImportPolicy read Resilience Hub (v1). System, service and policy events; client tokens are idempotent; counts per account and service are capped. All 73 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: resiliencehub</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS CLI resiliencehubv2 command reference. See <code>internal/server/resiliencehubv2_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateAssertion</code></td></tr>
+        <tr><td><code>CreateInputSource</code></td></tr>
+        <tr><td><code>CreatePolicy</code></td></tr>
+        <tr><td><code>CreateReport</code></td></tr>
+        <tr><td><code>CreateService</code></td></tr>
+        <tr><td><code>CreateServiceFunction</code></td></tr>
+        <tr><td><code>CreateServiceFunctionResources</code></td></tr>
+        <tr><td><code>CreateSystem</code></td></tr>
+        <tr><td><code>CreateTest</code></td></tr>
+        <tr><td><code>CreateUserJourney</code></td></tr>
+        <tr><td><code>DeleteAssertion</code></td></tr>
+        <tr><td><code>DeleteInputSource</code></td></tr>
+        <tr><td><code>DeletePolicy</code></td></tr>
+        <tr><td><code>DeleteService</code></td></tr>
+        <tr><td><code>DeleteServiceFunction</code></td></tr>
+        <tr><td><code>DeleteServiceFunctionResources</code></td></tr>
+        <tr><td><code>DeleteSystem</code></td></tr>
+        <tr><td><code>DeleteTest</code></td></tr>
+        <tr><td><code>DeleteTestSources</code></td></tr>
+        <tr><td><code>DeleteUserJourney</code></td></tr>
+        <tr><td><code>GetDependencyInsights</code></td></tr>
+        <tr><td><code>GetFailureModeFinding</code></td></tr>
+        <tr><td><code>GetPolicy</code></td></tr>
+        <tr><td><code>GetService</code></td></tr>
+        <tr><td><code>GetSystem</code></td></tr>
+        <tr><td><code>GetTest</code></td></tr>
+        <tr><td><code>GetTestRun</code></td></tr>
+        <tr><td><code>GetTestTemplate</code></td></tr>
+        <tr><td><code>GetUserJourney</code></td></tr>
+        <tr><td><code>ImportApp</code></td></tr>
+        <tr><td><code>ImportPolicy</code></td></tr>
+        <tr><td><code>ListAssertions</code></td></tr>
+        <tr><td><code>ListDependencies</code></td></tr>
+        <tr><td><code>ListFailureModeAssessments</code></td></tr>
+        <tr><td><code>ListFailureModeFindings</code></td></tr>
+        <tr><td><code>ListInputSources</code></td></tr>
+        <tr><td><code>ListPolicies</code></td></tr>
+        <tr><td><code>ListPolicyEvents</code></td></tr>
+        <tr><td><code>ListReports</code></td></tr>
+        <tr><td><code>ListResolvedTestRunTargetResources</code></td></tr>
+        <tr><td><code>ListResources</code></td></tr>
+        <tr><td><code>ListServiceEvents</code></td></tr>
+        <tr><td><code>ListServiceFunctions</code></td></tr>
+        <tr><td><code>ListServiceTopologyEdges</code></td></tr>
+        <tr><td><code>ListServices</code></td></tr>
+        <tr><td><code>ListSystemEvents</code></td></tr>
+        <tr><td><code>ListSystems</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>ListTestRunDependencies</code></td></tr>
+        <tr><td><code>ListTestRunEvents</code></td></tr>
+        <tr><td><code>ListTestRunSourceEvents</code></td></tr>
+        <tr><td><code>ListTestRunSources</code></td></tr>
+        <tr><td><code>ListTestRuns</code></td></tr>
+        <tr><td><code>ListTestSources</code></td></tr>
+        <tr><td><code>ListTestTemplates</code></td></tr>
+        <tr><td><code>ListTests</code></td></tr>
+        <tr><td><code>ListUserJourneys</code></td></tr>
+        <tr><td><code>PutTestSources</code></td></tr>
+        <tr><td><code>StartDependencyInsights</code></td></tr>
+        <tr><td><code>StartFailureModeAssessment</code></td></tr>
+        <tr><td><code>StartTestRun</code></td></tr>
+        <tr><td><code>StopTestRun</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateAssertion</code></td></tr>
+        <tr><td><code>UpdateDependency</code></td></tr>
+        <tr><td><code>UpdateFailureModeFinding</code></td></tr>
+        <tr><td><code>UpdatePolicy</code></td></tr>
+        <tr><td><code>UpdateService</code></td></tr>
+        <tr><td><code>UpdateServiceFunction</code></td></tr>
+        <tr><td><code>UpdateSystem</code></td></tr>
+        <tr><td><code>UpdateTest</code></td></tr>
+        <tr><td><code>UpdateUserJourney</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>resiliencehubv2</code>: <code>docker compose -f examples/aws/resiliencehubv2/docker-compose.yml up --build</code></li>
         </ul>
         </details>
         </section>
