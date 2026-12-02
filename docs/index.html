@@ -330,6 +330,7 @@
         <a href="#mediastoredata">Elemental MediaStore Data</a>
         <a href="#mediapackagevod">Elemental MediaPackage VOD</a>
         <a href="#mediatailor">Elemental MediaTailor</a>
+        <a href="#medialive">Elemental MediaLive</a>
         <a href="#mediaconnect">Elemental MediaConnect</a>
         <a href="#ground-station">Ground Station</a>
         <a href="#deadline-cloud">Deadline Cloud</a>
@@ -32674,6 +32675,157 @@
         </section>
 
 
+        <section id="medialive" class="service">
+
+        <div class="service-header">
+        <h2>AWS Elemental MediaLive</h2>
+        <p>SigV4 signed with service <code>medialive</code>; REST JSON under <code>/prod/</code>, validated and conformed against the AWS CLI 2.42.1 model. Channels go CREATING to IDLE, STARTING to RUNNING, STOPPING to IDLE, UPDATING to IDLE and DELETING to DELETED after a second; STANDARD channels run two pipelines and SINGLE_PIPELINE one, and a channel can attach only existing inputs of a matching class that no other channel uses, with destination IDs that its encoder settings reference and one URL per pipeline. Inputs (push with one input security group or a VPC whose subnets and security groups are checked against Stackyard EC2, pull, MediaConnect flows checked against the MediaConnect store, Link devices and SDI sources) go CREATING to DETACHED, read ATTACHED while a channel uses them and can't be deleted until it is gone. Destinations naming MediaPackage v2 channels or MediaStore container endpoints are checked against those stores. HLS static keys are stored but always returned masked; a masked key sent back on update keeps the stored one. Schedules (fixed, follow and immediate actions, input switches checked against attachment names), batch start/stop/delete, thumbnails and alerts for running channels, multiplexes and programs, a 12-month offering catalog with reservations that expire, Link device claim, settings sync, reboot, maintenance, start/stop for MediaConnect output and transfers (transfers to this account are incoming), and constant <code>image/jpeg</code> device thumbnails sent with <code>nosniff</code>. Workflow monitor: CloudWatch alarm and EventBridge rule templates in groups, signal maps that discover a workflow from a channel, multiplex, device or MediaConnect flow, and monitor deployments that put one alarm per matching template and resource into Stackyard CloudWatch (dry runs put none; deleting the deployment or map removes them). MediaLive Anywhere networks, clusters, nodes (REGISTERING to ACTIVE, DEREGISTERING to DEREGISTERED), channel placement groups and SDI sources. Limits: 100 resources of each kind, 50 tags, 500 schedule actions, 20 programs per multiplex. All 123 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: medialive</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Elemental MediaLive API action catalog. See <code>internal/server/medialive_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AcceptInputDeviceTransfer</code></td></tr>
+        <tr><td><code>BatchDelete</code></td></tr>
+        <tr><td><code>BatchStart</code></td></tr>
+        <tr><td><code>BatchStop</code></td></tr>
+        <tr><td><code>BatchUpdateSchedule</code></td></tr>
+        <tr><td><code>CancelInputDeviceTransfer</code></td></tr>
+        <tr><td><code>ClaimDevice</code></td></tr>
+        <tr><td><code>CreateChannel</code></td></tr>
+        <tr><td><code>CreateChannelPlacementGroup</code></td></tr>
+        <tr><td><code>CreateCloudWatchAlarmTemplate</code></td></tr>
+        <tr><td><code>CreateCloudWatchAlarmTemplateGroup</code></td></tr>
+        <tr><td><code>CreateCluster</code></td></tr>
+        <tr><td><code>CreateEventBridgeRuleTemplate</code></td></tr>
+        <tr><td><code>CreateEventBridgeRuleTemplateGroup</code></td></tr>
+        <tr><td><code>CreateInput</code></td></tr>
+        <tr><td><code>CreateInputSecurityGroup</code></td></tr>
+        <tr><td><code>CreateMultiplex</code></td></tr>
+        <tr><td><code>CreateMultiplexProgram</code></td></tr>
+        <tr><td><code>CreateNetwork</code></td></tr>
+        <tr><td><code>CreateNode</code></td></tr>
+        <tr><td><code>CreateNodeRegistrationScript</code></td></tr>
+        <tr><td><code>CreatePartnerInput</code></td></tr>
+        <tr><td><code>CreateSdiSource</code></td></tr>
+        <tr><td><code>CreateSignalMap</code></td></tr>
+        <tr><td><code>CreateTags</code></td></tr>
+        <tr><td><code>DeleteChannel</code></td></tr>
+        <tr><td><code>DeleteChannelPlacementGroup</code></td></tr>
+        <tr><td><code>DeleteCloudWatchAlarmTemplate</code></td></tr>
+        <tr><td><code>DeleteCloudWatchAlarmTemplateGroup</code></td></tr>
+        <tr><td><code>DeleteCluster</code></td></tr>
+        <tr><td><code>DeleteEventBridgeRuleTemplate</code></td></tr>
+        <tr><td><code>DeleteEventBridgeRuleTemplateGroup</code></td></tr>
+        <tr><td><code>DeleteInput</code></td></tr>
+        <tr><td><code>DeleteInputSecurityGroup</code></td></tr>
+        <tr><td><code>DeleteMultiplex</code></td></tr>
+        <tr><td><code>DeleteMultiplexProgram</code></td></tr>
+        <tr><td><code>DeleteNetwork</code></td></tr>
+        <tr><td><code>DeleteNode</code></td></tr>
+        <tr><td><code>DeleteReservation</code></td></tr>
+        <tr><td><code>DeleteSchedule</code></td></tr>
+        <tr><td><code>DeleteSdiSource</code></td></tr>
+        <tr><td><code>DeleteSignalMap</code></td></tr>
+        <tr><td><code>DeleteTags</code></td></tr>
+        <tr><td><code>DescribeAccountConfiguration</code></td></tr>
+        <tr><td><code>DescribeChannel</code></td></tr>
+        <tr><td><code>DescribeChannelPlacementGroup</code></td></tr>
+        <tr><td><code>DescribeCluster</code></td></tr>
+        <tr><td><code>DescribeInput</code></td></tr>
+        <tr><td><code>DescribeInputDevice</code></td></tr>
+        <tr><td><code>DescribeInputDeviceThumbnail</code></td></tr>
+        <tr><td><code>DescribeInputSecurityGroup</code></td></tr>
+        <tr><td><code>DescribeMultiplex</code></td></tr>
+        <tr><td><code>DescribeMultiplexProgram</code></td></tr>
+        <tr><td><code>DescribeNetwork</code></td></tr>
+        <tr><td><code>DescribeNode</code></td></tr>
+        <tr><td><code>DescribeOffering</code></td></tr>
+        <tr><td><code>DescribeReservation</code></td></tr>
+        <tr><td><code>DescribeSchedule</code></td></tr>
+        <tr><td><code>DescribeSdiSource</code></td></tr>
+        <tr><td><code>DescribeThumbnails</code></td></tr>
+        <tr><td><code>GetCloudWatchAlarmTemplate</code></td></tr>
+        <tr><td><code>GetCloudWatchAlarmTemplateGroup</code></td></tr>
+        <tr><td><code>GetEventBridgeRuleTemplate</code></td></tr>
+        <tr><td><code>GetEventBridgeRuleTemplateGroup</code></td></tr>
+        <tr><td><code>GetSignalMap</code></td></tr>
+        <tr><td><code>ListAlerts</code></td></tr>
+        <tr><td><code>ListChannelPlacementGroups</code></td></tr>
+        <tr><td><code>ListChannels</code></td></tr>
+        <tr><td><code>ListCloudWatchAlarmTemplateGroups</code></td></tr>
+        <tr><td><code>ListCloudWatchAlarmTemplates</code></td></tr>
+        <tr><td><code>ListClusterAlerts</code></td></tr>
+        <tr><td><code>ListClusters</code></td></tr>
+        <tr><td><code>ListEventBridgeRuleTemplateGroups</code></td></tr>
+        <tr><td><code>ListEventBridgeRuleTemplates</code></td></tr>
+        <tr><td><code>ListInputDeviceTransfers</code></td></tr>
+        <tr><td><code>ListInputDevices</code></td></tr>
+        <tr><td><code>ListInputSecurityGroups</code></td></tr>
+        <tr><td><code>ListInputs</code></td></tr>
+        <tr><td><code>ListMultiplexAlerts</code></td></tr>
+        <tr><td><code>ListMultiplexPrograms</code></td></tr>
+        <tr><td><code>ListMultiplexes</code></td></tr>
+        <tr><td><code>ListNetworks</code></td></tr>
+        <tr><td><code>ListNodes</code></td></tr>
+        <tr><td><code>ListOfferings</code></td></tr>
+        <tr><td><code>ListReservations</code></td></tr>
+        <tr><td><code>ListSdiSources</code></td></tr>
+        <tr><td><code>ListSignalMaps</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>ListVersions</code></td></tr>
+        <tr><td><code>PurchaseOffering</code></td></tr>
+        <tr><td><code>RebootInputDevice</code></td></tr>
+        <tr><td><code>RejectInputDeviceTransfer</code></td></tr>
+        <tr><td><code>RestartChannelPipelines</code></td></tr>
+        <tr><td><code>StartChannel</code></td></tr>
+        <tr><td><code>StartDeleteMonitorDeployment</code></td></tr>
+        <tr><td><code>StartInputDevice</code></td></tr>
+        <tr><td><code>StartInputDeviceMaintenanceWindow</code></td></tr>
+        <tr><td><code>StartMonitorDeployment</code></td></tr>
+        <tr><td><code>StartMultiplex</code></td></tr>
+        <tr><td><code>StartUpdateSignalMap</code></td></tr>
+        <tr><td><code>StopChannel</code></td></tr>
+        <tr><td><code>StopInputDevice</code></td></tr>
+        <tr><td><code>StopMultiplex</code></td></tr>
+        <tr><td><code>TransferInputDevice</code></td></tr>
+        <tr><td><code>UpdateAccountConfiguration</code></td></tr>
+        <tr><td><code>UpdateChannel</code></td></tr>
+        <tr><td><code>UpdateChannelClass</code></td></tr>
+        <tr><td><code>UpdateChannelPlacementGroup</code></td></tr>
+        <tr><td><code>UpdateCloudWatchAlarmTemplate</code></td></tr>
+        <tr><td><code>UpdateCloudWatchAlarmTemplateGroup</code></td></tr>
+        <tr><td><code>UpdateCluster</code></td></tr>
+        <tr><td><code>UpdateEventBridgeRuleTemplate</code></td></tr>
+        <tr><td><code>UpdateEventBridgeRuleTemplateGroup</code></td></tr>
+        <tr><td><code>UpdateInput</code></td></tr>
+        <tr><td><code>UpdateInputDevice</code></td></tr>
+        <tr><td><code>UpdateInputSecurityGroup</code></td></tr>
+        <tr><td><code>UpdateMultiplex</code></td></tr>
+        <tr><td><code>UpdateMultiplexProgram</code></td></tr>
+        <tr><td><code>UpdateNetwork</code></td></tr>
+        <tr><td><code>UpdateNode</code></td></tr>
+        <tr><td><code>UpdateNodeState</code></td></tr>
+        <tr><td><code>UpdateReservation</code></td></tr>
+        <tr><td><code>UpdateSdiSource</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>medialive</code>: <code>docker compose -f examples/aws/medialive/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
         <section id="mediaconnect" class="service">
 
         <div class="service-header">
