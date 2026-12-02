@@ -619,6 +619,15 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     },
     "partnercentralbenefits": {"cli": "partnercentral-benefits", "ops_file": REPO_ROOT / "internal/server/partnercentralbenefits_ops.go"},
     "partnercentralchannel": {"cli": "partnercentral-channel", "ops_file": REPO_ROOT / "internal/server/partnercentralchannel_ops.go"},
+    "partnercentralaccount": {"cli": "partnercentral-account", "ops_file": REPO_ROOT / "internal/server/partnercentralaccount_ops.go"},
+    "partnercentralrevenuemeasurement": {
+        "cli": "partnercentral-revenue-measurement",
+        "ops_file": REPO_ROOT / "internal/server/partnercentralrevenuemeasurement_ops.go",
+    },
+    "marketplaceentitlementservice": {
+        "cli": "marketplace-entitlement",
+        "ops_file": REPO_ROOT / "internal/server/marketplaceentitlementservice_ops.go",
+    },
     "accountaccess": {"cli": "account-access", "ops_file": REPO_ROOT / "internal/server/accountaccess_ops.go"},
     "accountaccessruntime": {"cli": "account-access-runtime", "ops_file": REPO_ROOT / "internal/server/accountaccessruntime_ops.go"},
     "iamtoolbox": {"cli": "iam-toolbox", "ops_file": REPO_ROOT / "internal/server/iamtoolbox_ops.go"},
@@ -2098,7 +2107,7 @@ SERVICE_ALIASES = {
     "amazonmarketplace": "marketplace",
     "marketplace-catalog": "marketplace",
     "marketplace-agreement": "marketplace",
-    "marketplace-entitlement": "marketplace",
+    "marketplace-entitlement": "marketplaceentitlementservice",
     "marketplace-metering": "marketplace",
     "marketplace-deployment": "marketplace",
     "marketplace-reporting": "marketplace",
@@ -2501,6 +2510,11 @@ SERVICE_ALIASES = {
     "partnercentral-benefits": "partnercentralbenefits",
     "partnercentralchannel": "partnercentralchannel",
     "partnercentral-channel": "partnercentralchannel",
+    "partnercentralaccount": "partnercentralaccount",
+    "partnercentral-account": "partnercentralaccount",
+    "partnercentralrevenuemeasurement": "partnercentralrevenuemeasurement",
+    "partnercentral-revenue-measurement": "partnercentralrevenuemeasurement",
+    "marketplaceentitlementservice": "marketplaceentitlementservice",
     "accountaccess": "accountaccess",
     "account-access": "accountaccess",
     "accountaccessruntime": "accountaccessruntime",
@@ -3559,6 +3573,9 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "marketplacecommerceanalytics": {},
     "partnercentralbenefits": {},
     "partnercentralchannel": {},
+    "partnercentralaccount": {},
+    "partnercentralrevenuemeasurement": {},
+    "marketplaceentitlementservice": {},
     "accountaccess": {},
     "accountaccessruntime": {},
     "iamtoolbox": {},
@@ -43541,6 +43558,336 @@ def pcchan_hydrate_payload(
     return payload
 
 
+
+# ---- Partner Central Account, Partner Central Revenue Measurement and
+# Marketplace Entitlement Service ----
+
+PCACCT_EMAIL = "alliances@example.com"
+PCACCT_CODE = "123456"  # the code Stackyard's SendEmailVerificationCode "delivers"
+PCACCT_OWN_ACCOUNT = "123456789012"
+
+
+def pcacct_call(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, body: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, "partnercentral-account", op, env, ["--cli-input-json", json.dumps(body)])
+    return data if isinstance(data, dict) else {}
+
+
+def pcacct_send_code(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], email: str) -> None:
+    pcacct_call(aws_bin, endpoint_url, region, env, "send-email-verification-code", {"Catalog": "AWS", "Email": email})
+
+
+PCACCT_PARTNER_INPUT = {
+    "Catalog": "AWS", "ClientToken": "stackyard-coverage-partner", "LegalName": "Stackyard Coverage LLC",
+    "PrimarySolutionType": "SOFTWARE_PRODUCTS", "EmailVerificationCode": PCACCT_CODE,
+    "AllianceLeadContact": {"FirstName": "Pat", "LastName": "Lee", "Email": PCACCT_EMAIL, "BusinessTitle": "Alliance Lead"},
+    "Tags": [{"Key": "team", "Value": "alliances"}],
+}
+
+
+# A fixed client token: replays return the first verification instead of a conflict.
+PCACCT_VERIFY_INPUT = {"ClientToken": "stackyard-coverage-verification", "VerificationDetails": {"BusinessVerificationDetails": {
+    "LegalName": "Stackyard Coverage LLC", "RegistrationId": "REG-0001", "CountryCode": "US"}}}
+
+
+def pcacct_invite_input() -> dict:
+    return {"Catalog": "AWS", "ClientToken": f"sy-{time.time_ns()}", "ConnectionType": "OPPORTUNITY_COLLABORATION", "Email": PCACCT_EMAIL,
+            "Message": "Let's co-sell", "Name": "Pat Lee", "ReceiverIdentifier": f"{time.time_ns() % 10**12:012d}"}
+
+
+def pcacct_partner(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """The catalog's one partner; a fixed client token makes creating it idempotent across runs."""
+    state = RUNTIME_STATE.setdefault("partnercentralaccount", {})
+    if not state.get("partner"):
+        pcacct_send_code(aws_bin, endpoint_url, region, env, PCACCT_EMAIL)
+        out = pcacct_call(aws_bin, endpoint_url, region, env, "create-partner", PCACCT_PARTNER_INPUT)
+        state["partner"] = str(out.get("Id") or "")
+        state["arn"] = str(out.get("Arn") or "")
+    return str(state["partner"])
+
+
+def pcacct_wait(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, partner: str) -> dict:
+    """Poll a task getter until the task has left IN_PROGRESS."""
+    out: dict = {}
+    for _ in range(40):
+        out = pcacct_call(aws_bin, endpoint_url, region, env, op, {"Catalog": "AWS", "Identifier": partner})
+        if out.get("Status") != "IN_PROGRESS":
+            return out
+        time.sleep(0.25)
+    return out
+
+
+def pcacct_qual_idle(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], partner: str) -> None:
+    for op in ("get-qualifications-association-task", "get-qualifications-disassociation-task"):
+        pcacct_wait(aws_bin, endpoint_url, region, env, op, partner)
+
+
+def pcacct_associated(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], partner: str) -> dict:
+    """Associate qualifications with a primary partner and wait for it."""
+    pcacct_qual_idle(aws_bin, endpoint_url, region, env, partner)
+    primary = {"AccountId": f"{time.time_ns() % 10**12:012d}"}
+    pcacct_call(aws_bin, endpoint_url, region, env, "start-qualifications-association-task",
+                {"Catalog": "AWS", "Identifier": partner, "ClientToken": f"sy-{time.time_ns()}", "PrimaryPartner": primary})
+    pcacct_wait(aws_bin, endpoint_url, region, env, "get-qualifications-association-task", partner)
+    return primary
+
+
+def pcacct_inbound(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], conn_type: str) -> str:
+    """A PENDING invitation received by this account (one addressed to itself)."""
+    pending = pcacct_call(aws_bin, endpoint_url, region, env, "list-connection-invitations", {
+        "Catalog": "AWS", "ConnectionType": conn_type, "ParticipantType": "RECEIVER", "Status": "PENDING"})
+    items = pending.get("ConnectionInvitationSummaries") or []
+    if items:
+        return str(items[0].get("Id") or "")
+    conns = pcacct_call(aws_bin, endpoint_url, region, env, "list-connections", {
+        "Catalog": "AWS", "ConnectionType": f"{conn_type}:ACTIVE", "OtherParticipantIdentifiers": [PCACCT_OWN_ACCOUNT]})
+    for conn in conns.get("ConnectionSummaries") or []:
+        pcacct_call(aws_bin, endpoint_url, region, env, "cancel-connection", {
+            "Catalog": "AWS", "Identifier": conn.get("Id"), "ConnectionType": conn_type, "Reason": "reset", "ClientToken": f"sy-{time.time_ns()}"})
+    out = pcacct_call(aws_bin, endpoint_url, region, env, "create-connection-invitation", {
+        "Catalog": "AWS", "ClientToken": f"sy-{time.time_ns()}", "ConnectionType": conn_type, "Email": PCACCT_EMAIL,
+        "Message": "Let's work together", "Name": "Pat Lee", "ReceiverIdentifier": PCACCT_OWN_ACCOUNT})
+    return str(out.get("Id") or "")
+
+
+def pcacct_connection(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], conn_type: str) -> str:
+    inv = pcacct_inbound(aws_bin, endpoint_url, region, env, conn_type)
+    out = pcacct_call(aws_bin, endpoint_url, region, env, "accept-connection-invitation",
+                      {"Catalog": "AWS", "Identifier": inv, "ClientToken": f"sy-{time.time_ns()}"})
+    return str((out.get("Connection") or {}).get("Id") or "")
+
+
+def pcacct_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """One partner per catalog (created idempotently); tasks, invitations and connections get their own."""
+    op = endpoint.operation
+    base = {"Catalog": "AWS"}
+    if op == "SendEmailVerificationCode":
+        return {**base, "Email": PCACCT_EMAIL}
+    if op == "CreatePartner":
+        pcacct_send_code(aws_bin, endpoint_url, region, env, PCACCT_EMAIL)
+        return copy.deepcopy(PCACCT_PARTNER_INPUT)
+    if op == "StartVerification":
+        return copy.deepcopy(PCACCT_VERIFY_INPUT)
+    if op == "GetVerification":
+        pcacct_call(aws_bin, endpoint_url, region, env, "start-verification", PCACCT_VERIFY_INPUT)
+        return {"VerificationType": "BUSINESS_VERIFICATION"}
+    if op in {"GetConnectionPreferences", "ListPartners", "ListConnections", "ListConnectionInvitations"}:
+        if op == "ListPartners":
+            pcacct_partner(aws_bin, endpoint_url, region, env)
+        return {**base, "MaxResults": 20} if op in {"ListConnections", "ListConnectionInvitations"} else base
+    if op == "UpdateConnectionPreferences":
+        prefs = pcacct_call(aws_bin, endpoint_url, region, env, "get-connection-preferences", base)
+        return {**base, "Revision": int(prefs.get("Revision") or 1), "AccessType": "ALLOW_BY_DEFAULT_DENY_SOME",
+                "ExcludedParticipantIdentifiers": ["210987654321"]}
+    if op == "CreateConnectionInvitation":
+        return pcacct_invite_input()
+    if op in {"CancelConnectionInvitation", "GetConnectionInvitation"}:
+        sent = pcacct_call(aws_bin, endpoint_url, region, env, "create-connection-invitation", pcacct_invite_input())
+        body = {**base, "Identifier": str(sent.get("Id") or "")}
+        return {**body, "ClientToken": f"sy-{time.time_ns()}"} if op == "CancelConnectionInvitation" else body
+    if op == "AcceptConnectionInvitation":
+        return {**base, "Identifier": pcacct_inbound(aws_bin, endpoint_url, region, env, "OPPORTUNITY_COLLABORATION"),
+                "ClientToken": f"sy-{time.time_ns()}"}
+    if op == "RejectConnectionInvitation":
+        return {**base, "Identifier": pcacct_inbound(aws_bin, endpoint_url, region, env, "SUBSIDIARY"),
+                "ClientToken": f"sy-{time.time_ns()}", "Reason": "Not now"}
+    if op == "GetConnection":
+        return {**base, "Identifier": pcacct_connection(aws_bin, endpoint_url, region, env, "OPPORTUNITY_COLLABORATION")}
+    if op == "CancelConnection":
+        return {**base, "Identifier": pcacct_connection(aws_bin, endpoint_url, region, env, "SUBSIDIARY"), "ConnectionType": "SUBSIDIARY",
+                "Reason": "Partnership ended", "ClientToken": f"sy-{time.time_ns()}"}
+    partner = pcacct_partner(aws_bin, endpoint_url, region, env)
+    state = RUNTIME_STATE.setdefault("partnercentralaccount", {})
+    ident = {**base, "Identifier": partner}
+    details = {"DisplayName": "Stackyard Coverage", "Description": "Coverage profile", "WebsiteUrl": "https://example.com",
+               "LogoUrl": "https://example.com/logo.png", "PrimarySolutionType": "SOFTWARE_PRODUCTS",
+               "IndustrySegments": ["COMPUTER_SOFTWARE"], "TranslationSourceLocale": "en-US"}
+    if op in {"GetPartner", "GetAllianceLeadContact", "GetProfileVisibility", "GetQualificationsAssociationDetails"}:
+        return ident
+    if op == "PutProfileVisibility":
+        return {**ident, "Visibility": "PUBLIC"}
+    if op == "PutAllianceLeadContact":
+        email = f"lead{time.time_ns()}@example.com"
+        pcacct_send_code(aws_bin, endpoint_url, region, env, email)
+        return {**ident, "EmailVerificationCode": PCACCT_CODE,
+                "AllianceLeadContact": {"FirstName": "Sam", "LastName": "Ray", "Email": email, "BusinessTitle": "Alliance Lead"}}
+    if op in {"AssociateAwsTrainingCertificationEmailDomain", "DisassociateAwsTrainingCertificationEmailDomain"}:
+        email = f"team@d{time.time_ns()}.example.com"
+        pcacct_send_code(aws_bin, endpoint_url, region, env, email)
+        assoc = {**ident, "ClientToken": f"sy-{time.time_ns()}", "Email": email, "EmailVerificationCode": PCACCT_CODE}
+        if op == "AssociateAwsTrainingCertificationEmailDomain":
+            return assoc
+        pcacct_call(aws_bin, endpoint_url, region, env, "associate-aws-training-certification-email-domain", assoc)
+        return {**ident, "ClientToken": f"sy-{time.time_ns()}", "DomainName": email.split("@", 1)[1]}
+    if op in {"StartProfileUpdateTask", "GetProfileUpdateTask", "CancelProfileUpdateTask"}:
+        task = pcacct_call(aws_bin, endpoint_url, region, env, "get-profile-update-task", ident)
+        if op == "GetProfileUpdateTask" and task:
+            return ident
+        if task.get("Status") == "IN_PROGRESS":
+            if op == "CancelProfileUpdateTask":
+                return {**ident, "TaskId": task.get("TaskId"), "ClientToken": f"sy-{time.time_ns()}"}
+            pcacct_call(aws_bin, endpoint_url, region, env, "cancel-profile-update-task", {**ident, "TaskId": task.get("TaskId")})
+        start = {**ident, "ClientToken": f"sy-{time.time_ns()}", "TaskDetails": details}
+        if op == "StartProfileUpdateTask":
+            return start
+        started = pcacct_call(aws_bin, endpoint_url, region, env, "start-profile-update-task", start)
+        if op == "GetProfileUpdateTask":
+            return ident
+        return {**ident, "TaskId": started.get("TaskId"), "ClientToken": f"sy-{time.time_ns()}"}
+    if op == "StartQualificationsAssociationTask":
+        pcacct_qual_idle(aws_bin, endpoint_url, region, env, partner)
+        return {**ident, "ClientToken": f"sy-{time.time_ns()}", "PrimaryPartner": {"AccountId": f"{time.time_ns() % 10**12:012d}"}}
+    if op == "StartQualificationsDisassociationTask":
+        primary = pcacct_associated(aws_bin, endpoint_url, region, env, partner)
+        return {**ident, "ClientToken": f"sy-{time.time_ns()}", "AssociatedPartner": primary}
+    if op in {"GetQualificationsAssociationTask", "GetQualificationsDisassociationTask"}:
+        if not state.get("disassociated"):
+            primary = pcacct_associated(aws_bin, endpoint_url, region, env, partner)
+            pcacct_call(aws_bin, endpoint_url, region, env, "start-qualifications-disassociation-task",
+                        {**ident, "ClientToken": f"sy-{time.time_ns()}", "AssociatedPartner": primary})
+            state["disassociated"] = True
+        return ident
+    arn = str(state.get("arn") or "")
+    if op == "TagResource":
+        return {"ResourceArn": arn, "Tags": [{"Key": "env", "Value": "coverage"}]}
+    if op == "UntagResource":
+        return {"ResourceArn": arn, "TagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"ResourceArn": arn}
+    return payload
+
+
+PCRM_OFFER = "offer-obs-public"
+PCRM_PRODUCT = "prod-obs-0001"
+
+
+def pcrm_call(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, body: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, "partnercentral-revenue-measurement", op, env, ["--cli-input-json", json.dumps(body)])
+    return data if isinstance(data, dict) else {}
+
+
+def pcrm_new_attribution(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    out = pcrm_call(aws_bin, endpoint_url, region, env, "create-revenue-attribution", {
+        "Catalog": "AWS", "ClientToken": f"sy-{time.time_ns()}", "Name": f"sy-attr-{time.time_ns()}", "TenancyModel": "MULTI_TENANT",
+        "ProductIdentifier": PCRM_PRODUCT, "Context": {"region": "us-east-1"}})
+    return str(out.get("Id") or "")
+
+
+def pcrm_new_share(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    out = pcrm_call(aws_bin, endpoint_url, region, env, "create-marketplace-revenue-share", {
+        "Catalog": "AWS", "ClientToken": f"sy-{time.time_ns()}",
+        "Products": [{"ProductId": PCRM_PRODUCT, "Accounts": [{"AccountType": "DEPLOYMENT", "AccountIds": ["111122223333"]}]}]})
+    return str(out.get("Id") or "")
+
+
+def pcrm_latest(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, ident: str) -> str:
+    out = pcrm_call(aws_bin, endpoint_url, region, env, op, {"Catalog": "AWS", "Identifier": ident})
+    return str(out.get("LatestRevision") or "1")
+
+
+def pcrm_task_records() -> list:
+    return [{"Action": "CREATE", "EntityType": "OFFER", "EntityIdentifier": PCRM_OFFER, "CustomerAwsAccountId": "111122223333",
+             "RevenueSharePercent": "10", "EffectiveFrom": "2026-01-01", "EffectiveUntil": "2026-12-31"}]
+
+
+def pcrm_task_idle(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], attr: str) -> None:
+    for _ in range(40):
+        out = pcrm_call(aws_bin, endpoint_url, region, env, "get-revenue-attribution-allocations-task",
+                        {"Catalog": "AWS", "RevenueAttributionIdentifier": attr})
+        if out.get("Status") != "IN_PROGRESS":
+            return
+        time.sleep(0.25)
+
+
+def pcrm_state(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    """An attribution with an applied allocation, and a share with an allocation."""
+    state = RUNTIME_STATE.setdefault("partnercentralrevenuemeasurement", {})
+    if not state.get("attr"):
+        attr = pcrm_new_attribution(aws_bin, endpoint_url, region, env)
+        pcrm_call(aws_bin, endpoint_url, region, env, "start-revenue-attribution-allocations-task", {
+            "Catalog": "AWS", "RevenueAttributionIdentifier": attr, "RevenueAttributionRevision": "1", "RevenueShareAllocations": pcrm_task_records()})
+        pcrm_task_idle(aws_bin, endpoint_url, region, env, attr)
+        allocs = pcrm_call(aws_bin, endpoint_url, region, env, "list-revenue-attribution-allocations",
+                           {"Catalog": "AWS", "RevenueAttributionIdentifier": attr}).get("RevenueAttributionAllocationSummaries") or [{}]
+        share = pcrm_new_share(aws_bin, endpoint_url, region, env)
+        salloc = pcrm_call(aws_bin, endpoint_url, region, env, "create-marketplace-revenue-share-allocation", {
+            "Catalog": "AWS", "MarketplaceRevenueShareIdentifier": share, "MarketplaceRevenueShareRevision": "1",
+            "EffectiveFrom": "2026-01-01", "EffectiveUntil": "2026-12-31", "RevenueSharePercent": "15"})
+        state.update(attr=attr, alloc=str(allocs[0].get("RevenueAttributionAllocationId") or ""), share=share,
+                     salloc=str(salloc.get("MarketplaceRevenueShareAllocationId") or ""))
+    return state
+
+
+def pcrm_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared attribution and share; creates and revisioned updates get fresh revisions or resources."""
+    op = endpoint.operation
+    state = pcrm_state(aws_bin, endpoint_url, region, env)
+    attr, share = str(state["attr"]), str(state["share"])
+    base = {"Catalog": "AWS"}
+    attr_arn = f"arn:aws:partnercentral:us-east-1:123456789012:catalog/AWS/revenue-attribution/{attr}"
+    if op == "CreateRevenueAttribution":
+        return {**base, "ClientToken": f"sy-{time.time_ns()}", "Name": f"sy-attr-{time.time_ns()}", "Description": "Coverage",
+                "TenancyModel": "SINGLE_TENANT", "ProductIdentifier": PCRM_PRODUCT, "Tags": [{"Key": "team", "Value": "alliances"}],
+                "Context": {"region": "us-east-1"}}
+    if op == "GetRevenueAttribution":
+        return {**base, "Identifier": attr}
+    if op == "UpdateRevenueAttribution":
+        pcrm_task_idle(aws_bin, endpoint_url, region, env, attr)
+        return {**base, "Identifier": attr, "ClientToken": f"sy-{time.time_ns()}", "Description": f"updated {time.time_ns()}",
+                "Revision": pcrm_latest(aws_bin, endpoint_url, region, env, "get-revenue-attribution", attr)}
+    if op == "ListRevenueAttributions":
+        return {**base, "SortBy": "LastModifiedDate", "SortOrder": "DESCENDING", "MaxResults": 50}
+    if op == "StartRevenueAttributionAllocationsTask":
+        pcrm_task_idle(aws_bin, endpoint_url, region, env, attr)
+        return {**base, "RevenueAttributionIdentifier": attr, "ClientToken": f"sy-{time.time_ns()}", "Description": "Coverage allocations",
+                "RevenueAttributionRevision": pcrm_latest(aws_bin, endpoint_url, region, env, "get-revenue-attribution", attr),
+                "RevenueShareAllocations": pcrm_task_records()}
+    if op in {"GetRevenueAttributionAllocationsTask", "ListRevenueAttributionAllocations"}:
+        return {**base, "RevenueAttributionIdentifier": attr}
+    if op == "GetRevenueAttributionAllocation":
+        return {**base, "RevenueAttributionIdentifier": attr, "RevenueAttributionAllocationId": str(state["alloc"])}
+    if op == "CreateMarketplaceRevenueShare":
+        return {**base, "ClientToken": f"sy-{time.time_ns()}", "Tags": [{"Key": "team", "Value": "alliances"}],
+                "Products": [{"ProductId": PCRM_PRODUCT, "Accounts": [{"AccountType": "ORGANIZATION", "AccountIds": ["444455556666"]}]}]}
+    if op == "GetMarketplaceRevenueShare":
+        return {**base, "Identifier": share}
+    if op == "UpdateMarketplaceRevenueShare":
+        return {**base, "Identifier": share, "ClientToken": f"sy-{time.time_ns()}",
+                "Revision": pcrm_latest(aws_bin, endpoint_url, region, env, "get-marketplace-revenue-share", share),
+                "Products": [{"ProductId": PCRM_PRODUCT, "Accounts": [{"AccountType": "DEPLOYMENT", "AccountIds": ["111122223333", "444455556666"]}]}]}
+    if op == "ListMarketplaceRevenueShares":
+        return {**base, "ProductIds": [PCRM_PRODUCT], "SortBy": "LastModifiedDate", "SortOrder": "ASCENDING", "MaxResults": 50}
+    if op == "CreateMarketplaceRevenueShareAllocation":
+        return {**base, "MarketplaceRevenueShareIdentifier": pcrm_new_share(aws_bin, endpoint_url, region, env),
+                "MarketplaceRevenueShareRevision": "1", "ClientToken": f"sy-{time.time_ns()}",
+                "EffectiveFrom": "2026-01-01", "EffectiveUntil": "2026-06-30", "RevenueSharePercent": "12.5"}
+    if op == "GetMarketplaceRevenueShareAllocation":
+        return {**base, "MarketplaceRevenueShareIdentifier": share, "MarketplaceRevenueShareAllocationId": str(state["salloc"])}
+    if op == "UpdateMarketplaceRevenueShareAllocation":
+        return {**base, "MarketplaceRevenueShareIdentifier": share, "MarketplaceRevenueShareAllocationId": str(state["salloc"]),
+                "MarketplaceRevenueShareRevision": pcrm_latest(aws_bin, endpoint_url, region, env, "get-marketplace-revenue-share", share),
+                "ClientToken": f"sy-{time.time_ns()}", "RevenueSharePercent": "20"}
+    if op == "ListMarketplaceRevenueShareAllocations":
+        return {**base, "MarketplaceRevenueShareIdentifier": share, "StatusFilter": "ACTIVE", "SortBy": "EffectiveFrom", "MaxResults": 50}
+    if op == "TagResource":
+        return {"resourceArn": attr_arn, "tags": [{"Key": "env", "Value": "coverage"}]}
+    if op == "UntagResource":
+        return {"resourceArn": attr_arn, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": attr_arn}
+    return payload
+
+
+def mpent_hydrate_payload(endpoint: Endpoint, payload: dict) -> dict:
+    """Entitlements come from the Discovery catalog's contract offers (marketplaceentitlementservice.go)."""
+    if endpoint.operation == "GetEntitlements":
+        return {"ProductCode": "prodobs0001", "Filter": {"DIMENSION": ["users"]}, "MaxResults": 10}
+    return payload
+
+
 # ---- Identity batch: Account Access (+ Runtime), IAM Toolbox, Sign-In,
 # SupportAuthZ and Signer Data ----
 
@@ -44661,6 +45008,12 @@ def hydrate_payload_with_service_state(
         return pcben_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "partnercentralchannel":
         return pcchan_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "partnercentralaccount":
+        return pcacct_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "partnercentralrevenuemeasurement":
+        return pcrm_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "marketplaceentitlementservice":
+        return mpent_hydrate_payload(endpoint, payload)
     if endpoint.service == "budgets":
         return budgets_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "costoptimizationhub":

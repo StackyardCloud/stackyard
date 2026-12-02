@@ -2039,6 +2039,30 @@ window.AWS_SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/partnercentral-channel/docker-compose.yml"
   },
   {
+    id: "partnercentralaccount",
+    name: "Partner Central Account",
+    category: "integration",
+    summary: "Emulate Partner Central partner accounts: partner profiles and profile update tasks, email verification, qualifications association, connection invitations, connections and account verification.",
+    docsHref: "../../../index.html#partnercentralaccount",
+    exampleHref: "../../../../examples/aws/partnercentral-account/docker-compose.yml"
+  },
+  {
+    id: "partnercentralrevenuemeasurement",
+    name: "Partner Central Revenue Measurement",
+    category: "integration",
+    summary: "Emulate Partner Central revenue measurement: revisioned revenue attributions with asynchronous allocation tasks, and Marketplace revenue shares with allocations.",
+    docsHref: "../../../index.html#partnercentralrevenuemeasurement",
+    exampleHref: "../../../../examples/aws/partnercentral-revenue-measurement/docker-compose.yml"
+  },
+  {
+    id: "marketplaceentitlementservice",
+    name: "Marketplace Entitlement Service",
+    category: "integration",
+    summary: "Emulate AWS Marketplace entitlements derived from Marketplace agreements and the Marketplace Discovery catalog's contract offers.",
+    docsHref: "../../../index.html#marketplaceentitlementservice",
+    exampleHref: "../../../../examples/aws/marketplace-entitlement/docker-compose.yml"
+  },
+  {
     id: "partner-central",
     name: "Partner Central",
     category: "integration",
