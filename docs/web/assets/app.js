@@ -2192,6 +2192,14 @@ const SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/mediapackage-vod/docker-compose.yml"
   },
   {
+    id: "medialive",
+    name: "Elemental MediaLive",
+    category: "integration",
+    summary: "Live channels (CREATING, IDLE, STARTING, RUNNING, STOPPING) with STANDARD and single-pipeline classes, push/pull/MediaConnect/device/SDI inputs, input security groups, schedules, multiplexes, reservations, Link devices with thumbnails and transfers, workflow monitor signal maps deploying CloudWatch alarms, and MediaLive Anywhere clusters, nodes and networks.",
+    docsHref: "../../../index.html#medialive",
+    exampleHref: "../../../../examples/aws/medialive/docker-compose.yml"
+  },
+  {
     id: "mediaconnect",
     name: "Elemental MediaConnect",
     category: "integration",

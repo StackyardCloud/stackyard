@@ -600,6 +600,7 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "lambdamicrovms": {"cli": "lambda-microvms", "ops_file": REPO_ROOT / "internal/server/lambdamicrovms_ops.go"},
     "cloud9": {"cli": "cloud9", "ops_file": REPO_ROOT / "internal/server/cloud9_ops.go"},
     "invoicing": {"cli": "invoicing", "ops_file": REPO_ROOT / "internal/server/invoicing_ops.go"},
+    "medialive": {"cli": "medialive", "ops_file": REPO_ROOT / "internal/server/medialive_ops.go"},
     "agentregistry": {"cli": "agent-registry", "ops_file": REPO_ROOT / "internal/server/agentregistry_ops.go"},
     "agentregistrycontrol": {"cli": "agent-registry-control", "ops_file": REPO_ROOT / "internal/server/agentregistrycontrol_ops.go"},
     "uxc": {"cli": "uxc", "ops_file": REPO_ROOT / "internal/server/uxc_ops.go"},
@@ -2508,6 +2509,9 @@ SERVICE_ALIASES = {
     "awscloud9": "cloud9",
     "invoicing": "invoicing",
     "awsinvoicing": "invoicing",
+    "medialive": "medialive",
+    "media-live": "medialive",
+    "awselementalmedialive": "medialive",
     "agent-registry": "agentregistry",
     "agent-registry-control": "agentregistrycontrol",
     "uxc": "uxc",
@@ -3580,6 +3584,7 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "lambdamicrovms": {},
     "cloud9": {},
     "invoicing": {},
+    "medialive": {},
     "agentregistry": {},
     "agentregistrycontrol": {},
     "uxc": {},
@@ -13950,6 +13955,10 @@ def generate_cli_input_payload(
         # get-raw-message-content writes the message to an outfile, so it needs
         # --message-id as a flag even to print a skeleton.
         return {"messageId": "stackyard"}, None
+    if (endpoint.service, endpoint.operation) == ("medialive", "DescribeInputDeviceThumbnail"):
+        # describe-input-device-thumbnail writes the JPEG to an outfile, so it
+        # needs its members as flags even to print a skeleton.
+        return {"InputDeviceId": "", "Accept": "image/jpeg"}, None
     if (endpoint.service, endpoint.operation) == ("polly", "SynthesizeSpeech"):
         # synthesize-speech needs its members as flags plus an outfile even to
         # print a skeleton; hydration fills in a real request.
@@ -45236,6 +45245,324 @@ def connecthealth_hydrate_payload(
     return payload
 
 
+MLV_ENCODER = {
+    "AudioDescriptions": [],
+    "VideoDescriptions": [{"Name": "video"}],
+    "TimecodeConfig": {"Source": "EMBEDDED"},
+    "OutputGroups": [{
+        "OutputGroupSettings": {"ArchiveGroupSettings": {"Destination": {"DestinationRefId": "out"}}},
+        "Outputs": [{"OutputSettings": {"ArchiveOutputSettings": {"ContainerSettings": {"M2tsSettings": {}}}}, "VideoDescriptionName": "video"}],
+    }],
+}
+MLV_FLOW = "arn:aws:mediaconnect:us-east-1:123456789012:flow/flow-00000001"
+
+
+def mlv_poll(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, args: dict, path: tuple, done: set) -> dict:
+    """Polls a MediaLive read until the member at path settles in done."""
+    data: dict = {}
+    for _ in range(40):
+        data = fc_call(aws_bin, endpoint_url, region, env, op, args, cli="medialive")
+        value = data
+        for key in path:
+            value = value.get(key) if isinstance(value, dict) else None
+        if value in done:
+            break
+        time.sleep(0.25)
+    return data
+
+
+class MlvFixtures:
+    """Creates MediaLive fixtures through the CLI; every name is unique per run."""
+
+    def __init__(self, aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]):
+        self.args = (aws_bin, endpoint_url, region, env)
+
+    def call(self, op: str, payload: dict) -> dict:
+        return fc_call(*self.args, op, payload, cli="medialive")
+
+    def poll(self, op: str, payload: dict, path: tuple, done: set) -> dict:
+        return mlv_poll(*self.args, op, payload, path, done)
+
+    def isg(self) -> str:
+        return str(self.call("CreateInputSecurityGroup", {"WhitelistRules": [{"Cidr": "10.0.0.0/16"}]}).get("SecurityGroup", {}).get("Id") or "")
+
+    def input(self, isg: str, pipelines: int = 2) -> str:
+        dests = [{"StreamName": f"live/p{i}"} for i in range(pipelines)]
+        data = self.call("CreateInput", {"Name": f"cov-{time.time_ns()}", "Type": "RTMP_PUSH", "InputSecurityGroups": [isg], "Destinations": dests})
+        input_id = str(data.get("Input", {}).get("Id") or "")
+        self.poll("DescribeInput", {"InputId": input_id}, ("State",), {"DETACHED"})
+        return input_id
+
+    def channel(self, isg: str, state: str = "IDLE") -> dict:
+        data = self.call("CreateChannel", {
+            "Name": f"cov-{time.time_ns()}", "ChannelClass": "STANDARD", "RoleArn": "arn:aws:iam::123456789012:role/MediaLiveAccessRole",
+            "InputAttachments": [{"InputId": self.input(isg), "InputAttachmentName": "main"}],
+            "Destinations": [{"Id": "out", "Settings": [{"Url": "s3://stackyard-medialive/a"}, {"Url": "s3://stackyard-medialive/b"}]}],
+            "EncoderSettings": MLV_ENCODER, "Tags": {"env": "coverage"},
+        }).get("Channel", {})
+        ids = {"ChannelId": str(data.get("Id") or "")}
+        self.poll("DescribeChannel", ids, ("State",), {"IDLE"})
+        if state == "RUNNING":
+            self.call("StartChannel", ids)
+            self.poll("DescribeChannel", ids, ("State",), {"RUNNING"})
+        return {"id": ids["ChannelId"], "arn": str(data.get("Arn") or "")}
+
+    def device(self, settings: dict | None = None) -> str:
+        device_id = f"hd-{time.time_ns()}"
+        self.call("ClaimDevice", {"Id": device_id})
+        if settings:
+            device_id = "u" + device_id
+            self.call("ClaimDevice", {"Id": device_id})
+            self.call("UpdateInputDevice", {"InputDeviceId": device_id, "UhdDeviceSettings": settings})
+        return device_id
+
+    def multiplex(self, programs: int = 1, state: str = "IDLE") -> str:
+        data = self.call("CreateMultiplex", {
+            "Name": f"cov-{time.time_ns()}", "RequestId": f"cov-{time.time_ns()}", "AvailabilityZones": ["us-east-1a", "us-east-1b"],
+            "MultiplexSettings": {"TransportStreamBitrate": 5000000, "TransportStreamId": 1},
+        })
+        mx = str(data.get("Multiplex", {}).get("Id") or "")
+        self.poll("DescribeMultiplex", {"MultiplexId": mx}, ("State",), {"IDLE"})
+        for i in range(programs):
+            self.program(mx, f"p{i}")
+        if state == "RUNNING":
+            self.call("StartMultiplex", {"MultiplexId": mx})
+            self.poll("DescribeMultiplex", {"MultiplexId": mx}, ("State",), {"RUNNING"})
+        return mx
+
+    def program(self, mx: str, name: str) -> str:
+        self.call("CreateMultiplexProgram", {"MultiplexId": mx, "ProgramName": name, "RequestId": f"cov-{time.time_ns()}",
+                                             "MultiplexProgramSettings": {"ProgramNumber": int(time.time_ns() % 60000)}})
+        return name
+
+    def group(self, kind: str) -> str:
+        return str(self.call(f"Create{kind}Group", {"Name": f"cov-{time.time_ns()}"}).get("Id") or "")
+
+    def template(self, kind: str, group: str) -> str:
+        if kind == "CloudWatchAlarmTemplate":
+            body = {"MetricName": "OutputErrors", "Period": 60, "EvaluationPeriods": 1, "Statistic": "Sum", "Threshold": 0.0,
+                    "ComparisonOperator": "GreaterThanThreshold", "TreatMissingData": "notBreaching", "TargetResourceType": "MEDIALIVE_CHANNEL"}
+        else:
+            body = {"EventType": "MEDIALIVE_CHANNEL_STATE_CHANGE", "EventTargets": [{"Arn": "arn:aws:sns:us-east-1:123456789012:ops"}]}
+        return str(self.call(f"Create{kind}", {"Name": f"cov-{time.time_ns()}", "GroupIdentifier": group, **body}).get("Id") or "")
+
+    def signal_map(self, entry: str, cw: str, eb: str, deployed: bool = False) -> str:
+        sm = str(self.call("CreateSignalMap", {"Name": f"cov-{time.time_ns()}", "DiscoveryEntryPointArn": entry,
+                                               "CloudWatchAlarmTemplateGroupIdentifiers": [cw], "EventBridgeRuleTemplateGroupIdentifiers": [eb]}).get("Id") or "")
+        self.poll("GetSignalMap", {"Identifier": sm}, ("Status",), {"CREATE_COMPLETE", "CREATE_FAILED"})
+        if deployed:
+            # A dry run: a real deployment would leave alarms in the shared CloudWatch store.
+            self.call("StartMonitorDeployment", {"Identifier": sm, "DryRun": True})
+            self.poll("GetSignalMap", {"Identifier": sm}, ("MonitorDeployment", "Status"), {"DRY_RUN_DEPLOYMENT_COMPLETE"})
+        return sm
+
+    def network(self) -> str:
+        data = self.call("CreateNetwork", {"Name": f"cov-{time.time_ns()}", "IpPools": [{"Cidr": "10.20.0.0/24"}], "Routes": [{"Cidr": "0.0.0.0/0", "Gateway": "10.20.0.1"}]})
+        net = str(data.get("Id") or "")
+        self.poll("DescribeNetwork", {"NetworkId": net}, ("State",), {"ACTIVE"})
+        return net
+
+    def cluster(self, net: str) -> str:
+        data = self.call("CreateCluster", {"Name": f"cov-{time.time_ns()}", "InstanceRoleArn": "arn:aws:iam::123456789012:role/MediaLiveAnywhere",
+                                           "NetworkSettings": {"DefaultRoute": "eth", "InterfaceMappings": [{"LogicalInterfaceName": "eth", "NetworkId": net}]}})
+        cluster = str(data.get("Id") or "")
+        self.poll("DescribeCluster", {"ClusterId": cluster}, ("State",), {"ACTIVE"})
+        return cluster
+
+    def node(self, cluster: str) -> str:
+        data = self.call("CreateNode", {"ClusterId": cluster, "Name": f"cov-{time.time_ns()}",
+                                        "NodeInterfaceMappings": [{"LogicalInterfaceName": "eth", "PhysicalInterfaceName": "eno1", "NetworkInterfaceMode": "NAT"}]})
+        node = str(data.get("Id") or "")
+        self.poll("DescribeNode", {"ClusterId": cluster, "NodeId": node}, ("State",), {"ACTIVE"})
+        return node
+
+    def cpg(self, cluster: str, nodes: list) -> str:
+        return str(self.call("CreateChannelPlacementGroup", {"ClusterId": cluster, "Name": f"cov-{time.time_ns()}", "Nodes": nodes}).get("Id") or "")
+
+    def sdi(self) -> str:
+        return str(self.call("CreateSdiSource", {"Name": f"cov-{time.time_ns()}", "Mode": "QUADRANT", "Type": "SINGLE"}).get("SdiSource", {}).get("Id") or "")
+
+
+def mlv_shared(fx: MlvFixtures) -> dict:
+    state = RUNTIME_STATE.setdefault("medialive", {})
+    if not state.get("channel"):
+        state["isg"] = fx.isg()
+        state["channel"] = fx.channel(str(state["isg"]))
+        state["input"] = fx.input(str(state["isg"]))
+        state["device"] = fx.device()
+        state["multiplex"] = fx.multiplex()
+        state["reservation"] = str(fx.call("PurchaseOffering", {"OfferingId": "87650001", "Count": 1, "Name": f"cov-{time.time_ns()}"}).get("Reservation", {}).get("ReservationId") or "")
+        state["cwgroup"] = fx.group("CloudWatchAlarmTemplate")
+        state["ebgroup"] = fx.group("EventBridgeRuleTemplate")
+        state["cwtemplate"] = fx.template("CloudWatchAlarmTemplate", str(state["cwgroup"]))
+        state["ebtemplate"] = fx.template("EventBridgeRuleTemplate", str(state["ebgroup"]))
+        state["signalmap"] = fx.signal_map(str(state["channel"]["arn"]), str(state["cwgroup"]), str(state["ebgroup"]))
+        state["network"] = fx.network()
+        state["cluster"] = fx.cluster(str(state["network"]))
+        state["node"] = fx.node(str(state["cluster"]))
+        state["cpg"] = fx.cpg(str(state["cluster"]), [state["node"]])
+        state["sdi"] = fx.sdi()
+    return state
+
+
+def medialive_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Shared fixtures for reads; state changes get resources of their own."""
+    op = endpoint.operation
+    fx = MlvFixtures(aws_bin, endpoint_url, region, env)
+    s = mlv_shared(fx)
+    isg, ch, mx, cluster = str(s["isg"]), s["channel"], str(s["multiplex"]), str(s["cluster"])
+    name = f"cov-{time.time_ns()}"
+    mc_settings = {"MediaconnectSettings": {"FlowArn": MLV_FLOW, "RoleArn": "arn:aws:iam::123456789012:role/MediaLiveLink"}}
+    channel_ops = {
+        "DescribeChannel": lambda: {"ChannelId": ch["id"]},
+        "StartChannel": lambda: {"ChannelId": fx.channel(isg)["id"]},
+        "StopChannel": lambda: {"ChannelId": fx.channel(isg, "RUNNING")["id"]},
+        "DeleteChannel": lambda: {"ChannelId": fx.channel(isg)["id"]},
+        "RestartChannelPipelines": lambda: {"ChannelId": fx.channel(isg, "RUNNING")["id"], "PipelineIds": ["PIPELINE_0"]},
+        "DescribeThumbnails": lambda: {"ChannelId": fx.channel(isg, "RUNNING")["id"], "PipelineId": "PIPELINE_0", "ThumbnailType": "CURRENT_ACTIVE"},
+        "UpdateChannel": lambda: {"ChannelId": fx.channel(isg)["id"], "Name": name, "LogLevel": "INFO"},
+        "UpdateChannelClass": lambda: {"ChannelId": fx.channel(isg)["id"], "ChannelClass": "SINGLE_PIPELINE",
+                                       "Destinations": [{"Id": "out", "Settings": [{"Url": "s3://stackyard-medialive/a"}]}]},
+        "ListAlerts": lambda: {"ChannelId": ch["id"]},
+        "DescribeSchedule": lambda: {"ChannelId": ch["id"]},
+        "DeleteSchedule": lambda: {"ChannelId": ch["id"]},
+        "BatchUpdateSchedule": lambda: {"ChannelId": ch["id"], "Creates": {"ScheduleActions": [{
+            "ActionName": name, "ScheduleActionStartSettings": {"ImmediateModeScheduleActionStartSettings": {}},
+            "ScheduleActionSettings": {"InputSwitchSettings": {"InputAttachmentNameReference": "main"}}}]}},
+        "BatchStart": lambda: {"ChannelIds": [fx.channel(isg)["id"]]},
+        "BatchStop": lambda: {"ChannelIds": [fx.channel(isg, "RUNNING")["id"]]},
+        "BatchDelete": lambda: {"InputIds": [fx.input(isg)]},
+        "CreateChannel": lambda: {"Name": name, "ChannelClass": "STANDARD", "InputAttachments": [{"InputId": fx.input(isg), "InputAttachmentName": "main"}],
+                                  "Destinations": [{"Id": "out", "Settings": [{"Url": "s3://stackyard-medialive/a"}, {"Url": "s3://stackyard-medialive/b"}]}],
+                                  "EncoderSettings": MLV_ENCODER},
+    }
+    input_ops = {
+        "CreateInput": lambda: {"Name": name, "Type": "URL_PULL", "Sources": [{"Url": "https://example.com/a.m3u8"}, {"Url": "https://example.com/b.m3u8"}]},
+        "DescribeInput": lambda: {"InputId": str(s["input"])},
+        "UpdateInput": lambda: {"InputId": fx.input(isg), "Name": name},
+        "DeleteInput": lambda: {"InputId": fx.input(isg)},
+        "CreatePartnerInput": lambda: {"InputId": fx.input(isg, 1), "RequestId": name},
+        "CreateInputSecurityGroup": lambda: {"WhitelistRules": [{"Cidr": "192.0.2.0/24"}], "Tags": {"env": "coverage"}},
+        "DescribeInputSecurityGroup": lambda: {"InputSecurityGroupId": isg},
+        "UpdateInputSecurityGroup": lambda: {"InputSecurityGroupId": isg, "WhitelistRules": [{"Cidr": "10.0.0.0/16"}]},
+        "DeleteInputSecurityGroup": lambda: {"InputSecurityGroupId": fx.isg()},
+    }
+    device_ops = {
+        "ClaimDevice": lambda: {"Id": f"hd-{time.time_ns()}"},
+        "DescribeInputDevice": lambda: {"InputDeviceId": str(s["device"])},
+        "DescribeInputDeviceThumbnail": lambda: {"InputDeviceId": fx.device(), "Accept": "image/jpeg"},
+        "UpdateInputDevice": lambda: {"InputDeviceId": fx.device(), "Name": name, "HdDeviceSettings": {"MaxBitrate": 5000000}},
+        "RebootInputDevice": lambda: {"InputDeviceId": fx.device(), "Force": "NO"},
+        "StartInputDevice": lambda: {"InputDeviceId": fx.device(mc_settings)},
+        "StopInputDevice": lambda: {"InputDeviceId": mlv_started_device(fx, mc_settings)},
+        "StartInputDeviceMaintenanceWindow": lambda: {"InputDeviceId": fx.device()},
+        "TransferInputDevice": lambda: {"InputDeviceId": fx.device(), "TargetCustomerId": "210987654321", "TransferMessage": "coverage"},
+        "ListInputDeviceTransfers": lambda: {"TransferType": "OUTGOING"},
+        "AcceptInputDeviceTransfer": lambda: {"InputDeviceId": mlv_transferred_device(fx, "123456789012")},
+        "RejectInputDeviceTransfer": lambda: {"InputDeviceId": mlv_transferred_device(fx, "123456789012")},
+        "CancelInputDeviceTransfer": lambda: {"InputDeviceId": mlv_transferred_device(fx, "210987654321")},
+    }
+    multiplex_ops = {
+        "CreateMultiplex": lambda: {"Name": name, "RequestId": name, "AvailabilityZones": ["us-east-1a", "us-east-1b"],
+                                    "MultiplexSettings": {"TransportStreamBitrate": 5000000, "TransportStreamId": 2}},
+        "DescribeMultiplex": lambda: {"MultiplexId": mx},
+        "UpdateMultiplex": lambda: {"MultiplexId": mx, "Name": name},
+        "StartMultiplex": lambda: {"MultiplexId": fx.multiplex()},
+        "StopMultiplex": lambda: {"MultiplexId": fx.multiplex(1, "RUNNING")},
+        "DeleteMultiplex": lambda: {"MultiplexId": fx.multiplex(0)},
+        "ListMultiplexAlerts": lambda: {"MultiplexId": mx},
+        "CreateMultiplexProgram": lambda: {"MultiplexId": mx, "ProgramName": name, "RequestId": name,
+                                           "MultiplexProgramSettings": {"ProgramNumber": int(time.time_ns() % 60000)}},
+        "DescribeMultiplexProgram": lambda: {"MultiplexId": mx, "ProgramName": "p0"},
+        "ListMultiplexPrograms": lambda: {"MultiplexId": mx},
+        "UpdateMultiplexProgram": lambda: {"MultiplexId": mx, "ProgramName": "p0", "MultiplexProgramSettings": {"ProgramNumber": 7}},
+        "DeleteMultiplexProgram": lambda: {"MultiplexId": mx, "ProgramName": fx.program(mx, name)},
+        "DescribeOffering": lambda: {"OfferingId": "87650001"},
+        "PurchaseOffering": lambda: {"OfferingId": "87650002", "Count": 1, "Name": name, "RequestId": name},
+        "DescribeReservation": lambda: {"ReservationId": str(s["reservation"])},
+        "UpdateReservation": lambda: {"ReservationId": str(s["reservation"]), "Name": name},
+        "DeleteReservation": lambda: {"ReservationId": str(fx.call("PurchaseOffering", {
+            "OfferingId": "87650001", "Count": 1, "Start": "2020-01-01T00:00:00Z"}).get("Reservation", {}).get("ReservationId") or "")},
+        "UpdateAccountConfiguration": lambda: {"AccountConfiguration": {}},
+        "CreateTags": lambda: {"ResourceArn": ch["arn"], "Tags": {"team": "coverage"}},
+        "DeleteTags": lambda: {"ResourceArn": ch["arn"], "TagKeys": ["team"]},
+        "ListTagsForResource": lambda: {"ResourceArn": ch["arn"]},
+    }
+    monitor_ops = {}
+    for kind, short in (("CloudWatchAlarmTemplate", "cw"), ("EventBridgeRuleTemplate", "eb")):
+        group, template = str(s[short + "group"]), str(s[short + "template"])
+        monitor_ops.update({
+            f"Create{kind}Group": lambda: {"Name": f"cov-{time.time_ns()}", "Description": "coverage"},
+            f"Get{kind}Group": lambda group=group: {"Identifier": group},
+            f"Update{kind}Group": lambda group=group: {"Identifier": group, "Description": "updated"},
+            f"Delete{kind}Group": lambda kind=kind: {"Identifier": fx.group(kind)},
+            f"List{kind}Groups": lambda: {},
+            f"Get{kind}": lambda template=template: {"Identifier": template},
+            f"Update{kind}": lambda template=template: {"Identifier": template, "Description": "updated"},
+            f"Delete{kind}": lambda kind=kind, group=group: {"Identifier": fx.template(kind, group)},
+            f"List{kind}s": lambda group=group: {"GroupIdentifier": group},
+        })
+    cw, eb = str(s["cwgroup"]), str(s["ebgroup"])
+    monitor_ops.update({
+        "CreateCloudWatchAlarmTemplate": lambda: {"Name": name, "GroupIdentifier": cw, "MetricName": "InputLoss", "Period": 60, "EvaluationPeriods": 2,
+                                                  "Statistic": "Maximum", "Threshold": 1.0, "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+                                                  "TreatMissingData": "missing", "TargetResourceType": "MEDIALIVE_CHANNEL"},
+        "CreateEventBridgeRuleTemplate": lambda: {"Name": name, "GroupIdentifier": eb, "EventType": "MEDIALIVE_CHANNEL_ALERT"},
+        "CreateSignalMap": lambda: {"Name": name, "DiscoveryEntryPointArn": ch["arn"], "CloudWatchAlarmTemplateGroupIdentifiers": [cw]},
+        "GetSignalMap": lambda: {"Identifier": str(s["signalmap"])},
+        "StartUpdateSignalMap": lambda: {"Identifier": fx.signal_map(ch["arn"], cw, eb), "Description": "updated"},
+        "StartMonitorDeployment": lambda: {"Identifier": fx.signal_map(ch["arn"], cw, eb), "DryRun": True},
+        "StartDeleteMonitorDeployment": lambda: {"Identifier": fx.signal_map(ch["arn"], cw, eb, True)},
+        "DeleteSignalMap": lambda: {"Identifier": fx.signal_map(ch["arn"], cw, eb)},
+        "ListSignalMaps": lambda: {"CloudWatchAlarmTemplateGroupIdentifier": cw},
+    })
+    anywhere_ops = {
+        "CreateNetwork": lambda: {"Name": name, "IpPools": [{"Cidr": "10.30.0.0/24"}]},
+        "DescribeNetwork": lambda: {"NetworkId": str(s["network"])},
+        "UpdateNetwork": lambda: {"NetworkId": fx.network(), "Name": name},
+        "DeleteNetwork": lambda: {"NetworkId": fx.network()},
+        "CreateCluster": lambda: {"Name": name, "NetworkSettings": {"InterfaceMappings": [{"LogicalInterfaceName": "eth", "NetworkId": str(s["network"])}]}},
+        "DescribeCluster": lambda: {"ClusterId": cluster},
+        "UpdateCluster": lambda: {"ClusterId": cluster, "Name": name},
+        "DeleteCluster": lambda: {"ClusterId": fx.cluster(str(s["network"]))},
+        "ListClusterAlerts": lambda: {"ClusterId": cluster},
+        "CreateNode": lambda: {"ClusterId": cluster, "Name": name, "Role": "BACKUP"},
+        "CreateNodeRegistrationScript": lambda: {"ClusterId": cluster, "Name": name},
+        "DescribeNode": lambda: {"ClusterId": cluster, "NodeId": str(s["node"])},
+        "ListNodes": lambda: {"ClusterId": cluster},
+        "UpdateNode": lambda: {"ClusterId": cluster, "NodeId": str(s["node"]), "Name": name},
+        "UpdateNodeState": lambda: {"ClusterId": cluster, "NodeId": fx.node(cluster), "State": "DRAINING"},
+        "DeleteNode": lambda: {"ClusterId": cluster, "NodeId": fx.node(cluster)},
+        "CreateChannelPlacementGroup": lambda: {"ClusterId": cluster, "Name": name, "Nodes": [str(s["node"])]},
+        "DescribeChannelPlacementGroup": lambda: {"ClusterId": cluster, "ChannelPlacementGroupId": str(s["cpg"])},
+        "ListChannelPlacementGroups": lambda: {"ClusterId": cluster},
+        "UpdateChannelPlacementGroup": lambda: {"ClusterId": cluster, "ChannelPlacementGroupId": str(s["cpg"]), "Name": name},
+        "DeleteChannelPlacementGroup": lambda: {"ClusterId": cluster, "ChannelPlacementGroupId": fx.cpg(cluster, [])},
+        "CreateSdiSource": lambda: {"Name": name, "Mode": "INTERLEAVE", "Type": "QUAD"},
+        "DescribeSdiSource": lambda: {"SdiSourceId": str(s["sdi"])},
+        "UpdateSdiSource": lambda: {"SdiSourceId": str(s["sdi"]), "Name": name},
+        "DeleteSdiSource": lambda: {"SdiSourceId": fx.sdi()},
+    }
+    for table in (channel_ops, input_ops, device_ops, multiplex_ops, monitor_ops, anywhere_ops):
+        if op in table:
+            return table[op]()
+    return payload
+
+
+def mlv_started_device(fx: MlvFixtures, settings: dict) -> str:
+    device_id = fx.device(settings)
+    fx.call("StartInputDevice", {"InputDeviceId": device_id})
+    return device_id
+
+
+def mlv_transferred_device(fx: MlvFixtures, target: str) -> str:
+    device_id = fx.device()
+    fx.call("TransferInputDevice", {"InputDeviceId": device_id, "TargetCustomerId": target})
+    return device_id
+
+
 def hydrate_payload_with_service_state(
     aws_bin: str,
     endpoint: Endpoint,
@@ -45247,6 +45574,8 @@ def hydrate_payload_with_service_state(
     if not isinstance(payload, dict):
         return payload
 
+    if endpoint.service == "medialive":
+        return medialive_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "bedrockdataautomation":
         return bedrockdataautomation_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "bedrockdataautomationruntime":
@@ -67942,7 +68271,7 @@ def run_endpoint(
     elif endpoint.service == "appsync" and endpoint.operation in appsync_outfile_ops:
         cp, cmd, extra_output_text = run_appsync_outfile_operation(endpoint, base_cmd, payload, env)
         text = "\n".join(part for part in [cp.stdout.strip(), cp.stderr.strip(), extra_output_text.strip()] if part).strip()
-    elif endpoint.service == "geomaps" or (endpoint.service, endpoint.operation) in KVS_MEDIA_OUTFILE_OPERATIONS or (endpoint.service, endpoint.operation) in IOT_DATA_SHADOW_OPERATIONS or (endpoint.service, endpoint.operation) in {("glacier", "GetJobOutput"), ("mediastoredata", "GetObject"), ("polly", "SynthesizeSpeech"), ("workmailmessageflow", "GetRawMessageContent"), ("schemas", "GetCodeBindingSource"), ("sagemakergeospatial", "GetTile")} or (endpoint.service, endpoint.operation) in SMJR_OUTFILE_OPERATIONS:
+    elif endpoint.service == "geomaps" or (endpoint.service, endpoint.operation) in KVS_MEDIA_OUTFILE_OPERATIONS or (endpoint.service, endpoint.operation) in IOT_DATA_SHADOW_OPERATIONS or (endpoint.service, endpoint.operation) in {("glacier", "GetJobOutput"), ("mediastoredata", "GetObject"), ("polly", "SynthesizeSpeech"), ("medialive", "DescribeInputDeviceThumbnail"), ("workmailmessageflow", "GetRawMessageContent"), ("schemas", "GetCodeBindingSource"), ("sagemakergeospatial", "GetTile")} or (endpoint.service, endpoint.operation) in SMJR_OUTFILE_OPERATIONS:
         # Both take every member as a flag and write the body to an outfile.
         cp, cmd, extra_output_text = run_kvs_media_outfile_operation(endpoint, base_cmd, payload, env)
         text = "\n".join(part for part in [cp.stdout.strip(), cp.stderr.strip()] if part).strip()
