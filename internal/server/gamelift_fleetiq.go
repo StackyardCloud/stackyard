@@ -149,6 +149,15 @@ func (s *Server) glftCreateGameServerGroup(req cborRequest) (map[string]any, *cb
 		st.mu.Unlock()
 		return nil, glftLimit("an account can have at most %d game server groups", glftMaxGroups)
 	}
+	glftEvict(st.groups, glftMaxGroupRecords, func(g *glftGroup) (time.Time, bool) { return g.deleted, g.m.state == "DELETED" },
+		func(name string) {
+			delete(st.tags, st.groups[name].arn)
+			delete(st.groups, name)
+		})
+	if len(st.groups) >= glftMaxGroupRecords {
+		st.mu.Unlock()
+		return nil, glftLimit("at most %d game server group records can be kept; wait for deletions to finish", glftMaxGroupRecords)
+	}
 	// Reserve the name before launching, so a concurrent create can't race the EC2 calls.
 	now := st.now()
 	g := &glftGroup{
@@ -177,13 +186,7 @@ func (s *Server) glftCreateGameServerGroup(req cborRequest) (map[string]any, *cb
 		st.mu.Unlock()
 		return nil, e
 	}
-	var ids, names []string
-	if ltID != "" {
-		ids = []string{ltID}
-	} else {
-		names = []string{ltName}
-	}
-	if found, _, err := s.ec2.DescribeLaunchTemplates(ids, names, nil, nil, nil); err != nil || len(found) == 0 {
+	if !s.glftLaunchTemplateExists(ltID, ltName) {
 		return release(glftBad("launch template %s%s was not found", ltID, ltName))
 	}
 	defs := cborList(in, "InstanceDefinitions")
@@ -516,7 +519,38 @@ func (st *glftStore) vpcAuthLocked(peerAccount, peerVpc string) *glftVpcAuth {
 	return nil
 }
 
-func (s *Server) glftVpcExists(id string) bool { return len(s.ec2.DescribeVpcs([]string{id})) == 1 }
+// glftVpcExists reports whether id names exactly one VPC in the EC2 store.
+// A blank id is refused: EC2 treats an empty filter as "every VPC".
+func (s *Server) glftVpcExists(id string) bool {
+	if strings.TrimSpace(id) == "" || strings.TrimSpace(id) != id {
+		return false
+	}
+	vpcs := s.ec2.DescribeVpcs([]string{id})
+	return len(vpcs) == 1 && vpcs[0].ID == id
+}
+
+// glftLaunchTemplateExists requires an exact ID or name match in the EC2 store.
+func (s *Server) glftLaunchTemplateExists(id, name string) bool {
+	var ids, names []string
+	switch {
+	case strings.TrimSpace(id) != "" && strings.TrimSpace(id) == id:
+		ids = []string{id}
+	case strings.TrimSpace(name) != "" && strings.TrimSpace(name) == name:
+		names = []string{name}
+	default:
+		return false
+	}
+	found, _, err := s.ec2.DescribeLaunchTemplates(ids, names, nil, nil, nil)
+	if err != nil {
+		return false
+	}
+	for _, lt := range found {
+		if (id != "" && lt.LaunchTemplateID == id) || (id == "" && lt.LaunchTemplateName == name) {
+			return true
+		}
+	}
+	return false
+}
 
 func (s *Server) glftCreateVpcPeeringAuthorization(req cborRequest) (map[string]any, *cborErr) {
 	vpc := cborStr(req.in, "PeerVpcId")

@@ -368,6 +368,8 @@ func (st *glftStore) newTicketLocked(id string, c *glftConfig, players []any, ba
 	if len(players) == 0 || len(players) > glftMaxTicketPlayers {
 		return nil, glftBad("a ticket needs between 1 and %d players", glftMaxTicketPlayers)
 	}
+	glftEvict(st.tickets, glftMaxTickets, func(t *glftTicket) (time.Time, bool) { return t.end, glftTerminal[t.status] },
+		func(id string) { delete(st.tickets, id) })
 	if len(st.tickets) >= glftMaxTickets {
 		return nil, glftLimit("at most %d matchmaking tickets can be tracked", glftMaxTickets)
 	}

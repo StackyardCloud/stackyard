@@ -420,8 +420,8 @@ func glftCreateContainerFleet(st *glftStore, in map[string]any) (map[string]any,
 	if err != nil {
 		return nil, err
 	}
-	if st.liveFleetCountLocked() >= glftMaxFleets {
-		return nil, glftLimit("an account can have at most %d fleets", glftMaxFleets)
+	if err := st.fleetRoomLocked(); err != nil {
+		return nil, err
 	}
 	id := glftNewID("containerfleet")
 	f := &glftFleet{id: id, arn: glftArn("containerfleet", id), container: true, created: st.now(), os: "AMAZON_LINUX_2023",

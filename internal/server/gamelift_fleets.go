@@ -76,6 +76,23 @@ func (f *glftFleet) live() bool { return f.m.state != "DELETING" && f.m.state !=
 
 func (f *glftFleet) home() string { return f.locOrder[0] }
 
+// fleetRoomLocked enforces the live-fleet cap and the bound on stored
+// fleet records, evicting the oldest TERMINATED fleets first.
+func (st *glftStore) fleetRoomLocked() *cborErr {
+	if st.liveFleetCountLocked() >= glftMaxFleets {
+		return glftLimit("an account can have at most %d fleets", glftMaxFleets)
+	}
+	glftEvict(st.fleets, glftMaxFleetRecords, func(f *glftFleet) (time.Time, bool) { return f.terminated, f.m.state == "TERMINATED" },
+		func(id string) {
+			delete(st.tags, st.fleets[id].arn)
+			delete(st.fleets, id)
+		})
+	if len(st.fleets) >= glftMaxFleetRecords {
+		return glftLimit("at most %d fleet records can be kept; wait for deleted fleets to finish", glftMaxFleetRecords)
+	}
+	return nil
+}
+
 // liveFleetCountLocked counts fleets toward the cap; deleted ones don't.
 func (st *glftStore) liveFleetCountLocked() int {
 	n := 0
@@ -495,8 +512,8 @@ func glftCreateFleet(st *glftStore, in map[string]any) (map[string]any, *cborErr
 	if err != nil {
 		return nil, err
 	}
-	if st.liveFleetCountLocked() >= glftMaxFleets {
-		return nil, glftLimit("an account can have at most %d fleets", glftMaxFleets)
+	if err := st.fleetRoomLocked(); err != nil {
+		return nil, err
 	}
 	f.id = glftNewID("fleet")
 	f.arn = glftArn("fleet", f.id)

@@ -86,15 +86,22 @@ func (st *glftStore) settleSessionsLocked(now time.Time) {
 			st.finishSessionLocked(gs, now)
 		}
 		if gs.m.state == "TERMINATED" && now.Sub(gs.terminated) > glftGoneTTL {
-			for _, pid := range gs.players {
-				delete(st.players, pid)
-			}
-			delete(st.sessions, id)
+			st.dropSessionLocked(id)
 		}
 	}
 	for _, p := range st.players {
 		p.m.advance(now)
 	}
+}
+
+// dropSessionLocked forgets a game session and its player sessions.
+func (st *glftStore) dropSessionLocked(arn string) {
+	if gs := st.sessions[arn]; gs != nil {
+		for _, pid := range gs.players {
+			delete(st.players, pid)
+		}
+	}
+	delete(st.sessions, arn)
 }
 
 func (st *glftStore) finishSessionLocked(gs *glftSession, now time.Time) {
@@ -133,8 +140,19 @@ func (st *glftStore) newSessionLocked(f *glftFleet, loc string, in glftSessionSp
 	if in.max > glftMaxPlayers {
 		return nil, glftBad("MaximumPlayerSessionCount can be at most %d", glftMaxPlayers)
 	}
-	if len(st.sessions) >= glftMaxSessions {
+	live := 0
+	for _, other := range st.sessions {
+		if other.m.state != "TERMINATED" {
+			live++
+		}
+	}
+	if live >= glftMaxSessions {
 		return nil, glftLimit("an account can have at most %d game sessions", glftMaxSessions)
+	}
+	glftEvict(st.sessions, glftMaxSessionRecords, func(gs *glftSession) (time.Time, bool) { return gs.terminated, gs.m.state == "TERMINATED" },
+		st.dropSessionLocked)
+	if len(st.sessions) >= glftMaxSessionRecords {
+		return nil, glftLimit("at most %d game session records can be kept", glftMaxSessionRecords)
 	}
 	used := map[string]int{}
 	for _, gs := range st.liveSessionsLocked(f, loc) {
@@ -842,6 +860,9 @@ func (st *glftStore) placeLocked(p *glftPlacement) bool {
 			if len(allowed) > 0 && !slices.Contains(allowed, loc) {
 				continue
 			}
+			if len(st.players)+len(p.desired) > glftMaxPlayerTotal {
+				return false
+			}
 			gs, err := st.newSessionLocked(f, loc, glftSessionSpec{
 				max:  cborNum(p.spec, "MaximumPlayerSessionCount", 0),
 				spec: glftMerge(glftPick(p.spec, "GameProperties", "GameSessionData", "MatchmakerData"), map[string]any{"Name": p.spec["GameSessionName"]}, "Name"),
@@ -857,7 +878,8 @@ func (st *glftStore) placeLocked(p *glftPlacement) bool {
 			}
 			added, err := st.addPlayersLocked(gs, ids, data)
 			if err != nil {
-				st.terminateSessionLocked(gs, "FORCE_TERMINATE")
+				// Validated at start; never leave a half-made session behind.
+				st.dropSessionLocked(gs.arn)
 				continue
 			}
 			p.session, p.placed = gs.arn, []any{}
@@ -886,11 +908,22 @@ func (st *glftStore) startPlacementLocked(id, queueName string, spec map[string]
 	if st.placements[id] != nil {
 		return nil, glftBad("placement %s already exists", id)
 	}
-	if len(st.placements) >= glftMaxPlacements {
-		return nil, glftLimit("at most %d placements can be tracked", glftMaxPlacements)
-	}
 	if len(desired) > cborNum(spec, "MaximumPlayerSessionCount", 0) {
 		return nil, glftBad("more desired player sessions than MaximumPlayerSessionCount")
+	}
+	seen := map[string]bool{}
+	for _, item := range desired {
+		dp, _ := item.(map[string]any)
+		pid := cborStr(dp, "PlayerId")
+		if strings.TrimSpace(pid) == "" || seen[pid] {
+			return nil, glftBad("desired player sessions need unique, non-empty PlayerIds")
+		}
+		seen[pid] = true
+	}
+	glftEvict(st.placements, glftMaxPlacements, func(p *glftPlacement) (time.Time, bool) { return p.end, p.status != "PENDING" },
+		func(id string) { delete(st.placements, id) })
+	if len(st.placements) >= glftMaxPlacements {
+		return nil, glftLimit("at most %d pending placements can be tracked", glftMaxPlacements)
 	}
 	p := &glftPlacement{id: id, queue: q.name, status: "PENDING", spec: spec, desired: desired, start: st.now()}
 	st.placements[id] = p

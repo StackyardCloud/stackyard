@@ -31,38 +31,43 @@ const (
 	glftPrincipal = "gamelift.amazonaws.com"
 	// ponytail: per-account caps keep every list, settle pass and match
 	// search bounded; raise them if a test fleet ever needs more.
-	glftMaxBuilds        = 100
-	glftMaxScripts       = 100
-	glftMaxFleets        = 50
-	glftMaxAliases       = 100
-	glftMaxSessions      = 500
-	glftMaxPlayers       = 200 // per game session
-	glftMaxPlayerTotal   = 5000
-	glftMaxSortHint      = 1024
-	glftMatchScan        = 50 // tickets one seed considers per settle
-	glftMaxQueues        = 50
-	glftMaxDestinations  = 20
-	glftMaxPlacements    = 500
-	glftMaxConfigs       = 50
-	glftMaxRuleSets      = 50
-	glftMaxTickets       = 200
-	glftMaxTicketPlayers = 100
-	glftMaxLocations     = 50
-	glftMaxGroups        = 20
-	glftMaxGroupLaunch   = 10 // instances launched per game server group
-	glftMaxGameServers   = 200
-	glftMaxCGDs          = 50
-	glftMaxCGDVersions   = 20
-	glftMaxEvents        = 100
-	glftMaxPolicies      = 50
-	glftMaxComputes      = 100
-	glftMaxInstances     = 20 // active instances per fleet location
-	glftMaxVpcAuths      = 50
-	glftMaxTags          = 50
-	glftMaxProcesses     = 50
-	glftGoneTTL          = 10 * time.Minute
-	glftUploadBucket     = "stackyard-gamelift-uploads-us-east-1"
-	glftGone             = "-gone" // internal sentinel: drop the record
+	glftMaxBuilds   = 100
+	glftMaxScripts  = 100
+	glftMaxFleets   = 50
+	glftMaxAliases  = 100
+	glftMaxSessions = 500 // live game sessions
+	// ponytail: hard bounds on stored records, finished ones included; the
+	// oldest finished records are evicted first (before glftGoneTTL if need be).
+	glftMaxFleetRecords   = 2 * glftMaxFleets
+	glftMaxGroupRecords   = 2 * glftMaxGroups
+	glftMaxSessionRecords = 2 * glftMaxSessions
+	glftMaxPlayers        = 200 // per game session
+	glftMaxPlayerTotal    = 5000
+	glftMaxSortHint       = 1024
+	glftMatchScan         = 50 // tickets one seed considers per settle
+	glftMaxQueues         = 50
+	glftMaxDestinations   = 20
+	glftMaxPlacements     = 500
+	glftMaxConfigs        = 50
+	glftMaxRuleSets       = 50
+	glftMaxTickets        = 200
+	glftMaxTicketPlayers  = 100
+	glftMaxLocations      = 50
+	glftMaxGroups         = 20
+	glftMaxGroupLaunch    = 10 // instances launched per game server group
+	glftMaxGameServers    = 200
+	glftMaxCGDs           = 50
+	glftMaxCGDVersions    = 20
+	glftMaxEvents         = 100
+	glftMaxPolicies       = 50
+	glftMaxComputes       = 100
+	glftMaxInstances      = 20 // active instances per fleet location
+	glftMaxVpcAuths       = 50
+	glftMaxTags           = 50
+	glftMaxProcesses      = 50
+	glftGoneTTL           = 10 * time.Minute
+	glftUploadBucket      = "stackyard-gamelift-uploads-us-east-1"
+	glftGone              = "-gone" // internal sentinel: drop the record
 )
 
 var glftAPI = &cborAPI{
@@ -421,6 +426,28 @@ func glftSortedKeys[V any](m map[string]V) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+// glftEvict makes room for one more record in m by dropping the oldest
+// finished ones (finished reports whether a record is finished, and since
+// when). It stops when only unfinished records remain.
+func glftEvict[V any](m map[string]V, limit int, finished func(V) (time.Time, bool), drop func(string)) {
+	for len(m) >= limit {
+		oldest, at := "", time.Time{}
+		for k, v := range m {
+			if t, ok := finished(v); ok && (oldest == "" || t.Before(at) || (t.Equal(at) && k < oldest)) {
+				oldest, at = k, t
+			}
+		}
+		if oldest == "" {
+			return
+		}
+		before := len(m)
+		drop(oldest)
+		if len(m) >= before {
+			return // drop must shrink m; never spin
+		}
+	}
 }
 
 // ---- tags ----
