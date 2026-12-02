@@ -43006,6 +43006,7 @@ def computeoptimizerautomation_hydrate_payload(
         return {"targetType": "OrganizationalUnit"}
     if op == "ListOrganizationalUnits":
         return {"organizationalUnitIds": ["ou-ab12-cdefgh34"]}
+    return payload
 
 
 MPDISC_PAYLOADS = {
