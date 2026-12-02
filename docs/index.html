@@ -377,6 +377,10 @@
         <a href="#lookoutequipment">Lookout for Equipment</a>
         <a href="#machinelearning">Machine Learning</a>
         <a href="#sagemakergeospatial">SageMaker Geospatial</a>
+        <a href="#bedrockdataautomation">Bedrock Data Automation</a>
+        <a href="#bedrockdataautomationruntime">Bedrock Data Automation Runtime</a>
+        <a href="#sagemakerjobruntime">SageMaker Job Runtime</a>
+        <a href="#sagemakertrainingsessionruntime">SageMaker Training Session Runtime</a>
         <a href="#cloudsearch">CloudSearch</a>
         <a href="#cloudsearchdomain">CloudSearch Domain</a>
         <a href="#kendraranking">Kendra Intelligent Ranking</a>
@@ -23420,7 +23424,7 @@
 
         <div class="service-header">
         <h2>Amazon SageMaker</h2>
-        <p>SigV4 signed with service <code>sagemaker</code>. SageMaker control plane exposes an AWS JSON 1.1 API over <code>POST /</code> with <code>Content-Type: application/x-amz-json-1.1</code> and <code>X-Amz-Target: SageMaker.&lt;Action&gt;</code>. Current planning in Stackyard tracks staged implementation across all 379 documented actions and 728 documented API data types. Feature groups, device fleets, devices, edge deployment plans and trial components keep real state (validated against the CLI 2.42.1 model) for SageMaker Feature Store Runtime, Edge Manager and Metrics.</p>
+        <p>SigV4 signed with service <code>sagemaker</code>. SageMaker control plane exposes an AWS JSON 1.1 API over <code>POST /</code> with <code>Content-Type: application/x-amz-json-1.1</code> and <code>X-Amz-Target: SageMaker.&lt;Action&gt;</code>. Current planning in Stackyard tracks staged implementation across all 389 documented actions and 728 documented API data types. Feature groups, device fleets, devices, edge deployment plans, trial components, jobs and training sessions keep real state (validated against the CLI 2.42.1 model) for SageMaker Feature Store Runtime, Edge Manager, Metrics, Job Runtime and Training Session Runtime.</p>
         </div>
         <div class="service-meta">
         <span class="meta-pill">SigV4: sagemaker</span>
@@ -29073,6 +29077,161 @@
         <summary>Examples</summary>
         <ul>
         <li><code>sagemaker-geospatial</code>: <code>docker compose -f examples/aws/sagemaker-geospatial/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="bedrockdataautomation" class="service">
+
+        <div class="service-header">
+        <h2>Data Automation for Amazon Bedrock</h2>
+        <p>SigV4 signed with service <code>bedrock</code>. REST JSON API. Blueprints (JSON-object schemas checked on write) with LIVE and DEVELOPMENT stages, CopyBlueprintStage and numbered versions; projects (ASYNC or SYNC) whose blueprint and library references must exist, IN_PROGRESS until first read; libraries of vocabulary entities changed only by ingestion jobs whose inline or S3 payload is validated and whose report is written to S3 (IN_PROGRESS until fetched, then COMPLETED, COMPLETED_WITH_ERRORS or FAILED); blueprint optimization that reads each sample's asset and ground truth from S3, writes the optimized schema to S3 and goes Created -&gt; InProgress -&gt; Success (or ClientError), updating the blueprint stage; client tokens, filters, paging and tags. S3 is read and written as <code>bedrock.amazonaws.com</code> on the caller's behalf, so bucket policies apply to both. Only requests signed for bedrock without an X-Amz-Target whose path is one of this API's are claimed (the shared tagging paths only for Data Automation ARNs), so Bedrock, Bedrock Runtime and Agents keep theirs. All 27 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: bedrock</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Data Automation for Amazon Bedrock API action catalog. See <code>internal/server/bedrockdataautomation_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CopyBlueprintStage</code></td></tr>
+        <tr><td><code>CreateBlueprint</code></td></tr>
+        <tr><td><code>CreateBlueprintVersion</code></td></tr>
+        <tr><td><code>CreateDataAutomationLibrary</code></td></tr>
+        <tr><td><code>CreateDataAutomationProject</code></td></tr>
+        <tr><td><code>DeleteBlueprint</code></td></tr>
+        <tr><td><code>DeleteDataAutomationLibrary</code></td></tr>
+        <tr><td><code>DeleteDataAutomationProject</code></td></tr>
+        <tr><td><code>GetBlueprint</code></td></tr>
+        <tr><td><code>GetBlueprintOptimizationStatus</code></td></tr>
+        <tr><td><code>GetDataAutomationLibrary</code></td></tr>
+        <tr><td><code>GetDataAutomationLibraryEntity</code></td></tr>
+        <tr><td><code>GetDataAutomationLibraryIngestionJob</code></td></tr>
+        <tr><td><code>GetDataAutomationProject</code></td></tr>
+        <tr><td><code>InvokeBlueprintOptimizationAsync</code></td></tr>
+        <tr><td><code>InvokeDataAutomationLibraryIngestionJob</code></td></tr>
+        <tr><td><code>ListBlueprints</code></td></tr>
+        <tr><td><code>ListDataAutomationLibraries</code></td></tr>
+        <tr><td><code>ListDataAutomationLibraryEntities</code></td></tr>
+        <tr><td><code>ListDataAutomationLibraryIngestionJobs</code></td></tr>
+        <tr><td><code>ListDataAutomationProjects</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateBlueprint</code></td></tr>
+        <tr><td><code>UpdateDataAutomationLibrary</code></td></tr>
+        <tr><td><code>UpdateDataAutomationProject</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>bedrock-data-automation</code>: <code>docker compose -f examples/aws/bedrock-data-automation/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="bedrockdataautomationruntime" class="service">
+
+        <div class="service-header">
+        <h2>Runtime for Amazon Bedrock Data Automation</h2>
+        <p>SigV4 signed with service <code>bedrock</code>. JSON 1.1 API with <code>X-Amz-Target: AmazonBedrockKeystoneRuntimeService.*</code>, claimed ahead of the Bedrock router. InvokeDataAutomationAsync runs an ASYNC project (or a list of blueprints) over one object read from Stackyard's S3 (bounded to 10 MiB, authorized for the caller and <code>bedrock.amazonaws.com</code>) and writes job_metadata.json, standard output and custom output under the output prefix; GetDataAutomationStatus goes Created -&gt; InProgress -&gt; Success (or ClientError when the input can't be read or the output can't be written). InvokeDataAutomation answers inline for SYNC projects from bytes or S3. Modality comes from the extension (honouring modality routing) or the content; documents yield text, pages and statistics, and blueprint fields are filled from &quot;name: value&quot; lines, the best-matching blueprint winning. Client tokens and tags. All 6 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: bedrock</span>
+        <span class="meta-pill">API: JSON 1.1</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Runtime for Amazon Bedrock Data Automation API action catalog. See <code>internal/server/bedrockdataautomationruntime_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetDataAutomationStatus</code></td></tr>
+        <tr><td><code>InvokeDataAutomation</code></td></tr>
+        <tr><td><code>InvokeDataAutomationAsync</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>bedrock-data-automation-runtime</code>: <code>docker compose -f examples/aws/bedrock-data-automation-runtime/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="sagemakerjobruntime" class="service">
+
+        <div class="service-header">
+        <h2>SageMaker Job Runtime</h2>
+        <p>SigV4 signed with service <code>sagemaker</code>. REST JSON API. Rollouts of AgentRFT and AgentRFTEvaluation jobs created with SageMaker CreateJob (which Stackyard now implements with DescribeJob, ListJobs, StopJob and DeleteJob): Sample opens a trajectory and returns a deterministic chat completion (SampleWithResponseStream streams it as server-sent events), UpdateReward records rewards (client tokens make retries safe) and CompleteRollout closes the trajectory as ready or failed. Unknown jobs are ResourceNotFoundException; stopped jobs, other categories and completed trajectories are refused. Only this API's paths without an X-Amz-Target are claimed, so SageMaker and its other runtimes keep theirs. All 4 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: sagemaker</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: SageMaker Job Runtime API action catalog. See <code>internal/server/sagemakerjobruntime_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CompleteRollout</code></td></tr>
+        <tr><td><code>Sample</code></td></tr>
+        <tr><td><code>SampleWithResponseStream</code></td></tr>
+        <tr><td><code>UpdateReward</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>sagemaker-job-runtime</code>: <code>docker compose -f examples/aws/sagemaker-job-runtime/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="sagemakertrainingsessionruntime" class="service">
+
+        <div class="service-header">
+        <h2>SageMaker Training Session Runtime</h2>
+        <p>SigV4 signed with service <code>sagemaker</code>. REST JSON API. Operations on training sessions created with SageMaker CreateTrainingSession (which Stackyard now implements with Describe, List, Stop and Delete): forward, forwardBackward, optimizerStep, saveWeights, saveState and loadState must arrive in sequence-number order (client tokens return the same operation); sampling, prompt logprobs and loading saved weights for sampling; SampleTrainingSession (and its streaming variant) for blob requests. Operations go Pending -&gt; InProgress -&gt; Completed (or Failed) as results are fetched. Results are deterministic: losses fall with optimizer steps and sampled tokens depend on prompt, seed and weights. Each operation updates the session's LastReceivedSequenceNumber and BillableTokenUsage; a stopped session refuses operations. All 6 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: sagemaker</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: SageMaker Training Session Runtime API action catalog. See <code>internal/server/sagemakertrainingsessionruntime_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>ExecuteSamplingOperation</code></td></tr>
+        <tr><td><code>ExecuteTrainingOperation</code></td></tr>
+        <tr><td><code>GetSamplingOperationResult</code></td></tr>
+        <tr><td><code>GetTrainingOperationResult</code></td></tr>
+        <tr><td><code>SampleTrainingSession</code></td></tr>
+        <tr><td><code>SampleTrainingSessionWithResponseStream</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>sagemaker-training-session-runtime</code>: <code>docker compose -f examples/aws/sagemaker-training-session-runtime/docker-compose.yml up --build</code></li>
         </ul>
         </details>
         </section>

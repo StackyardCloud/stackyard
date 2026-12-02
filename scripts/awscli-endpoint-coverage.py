@@ -586,6 +586,10 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "lookoutequipment": {"cli": "lookoutequipment", "ops_file": REPO_ROOT / "internal/server/lookoutequipment_ops.go"},
     "machinelearning": {"cli": "machinelearning", "ops_file": REPO_ROOT / "internal/server/machinelearning_ops.go"},
     "sagemakergeospatial": {"cli": "sagemaker-geospatial", "ops_file": REPO_ROOT / "internal/server/sagemakergeospatial_ops.go"},
+    "bedrockdataautomation": {"cli": "bedrock-data-automation", "ops_file": REPO_ROOT / "internal/server/bedrockdataautomation_ops.go"},
+    "bedrockdataautomationruntime": {"cli": "bedrock-data-automation-runtime", "ops_file": REPO_ROOT / "internal/server/bedrockdataautomationruntime_ops.go"},
+    "sagemakerjobruntime": {"cli": "sagemakerjobruntime", "ops_file": REPO_ROOT / "internal/server/sagemakerjobruntime_ops.go"},
+    "sagemakertrainingsessionruntime": {"cli": "sagemakertrainingsessionruntime", "ops_file": REPO_ROOT / "internal/server/sagemakertrainingsessionruntime_ops.go"},
     "outposts": {"cli": "outposts", "ops_file": REPO_ROOT / "internal/server/outposts_ops.go"},
     "snowdevicemanagement": {"cli": "snow-device-management", "ops_file": REPO_ROOT / "internal/server/snowdevicemanagement_ops.go"},
     "backupgateway": {"cli": "backup-gateway", "ops_file": REPO_ROOT / "internal/server/backupgateway_ops.go"},
@@ -2439,6 +2443,12 @@ SERVICE_ALIASES = {
     "machine learning": "machinelearning",
     "amazonmachinelearning": "machinelearning",
     "sagemakergeospatial": "sagemakergeospatial",
+    "bedrockdataautomation": "bedrockdataautomation",
+    "bedrock-data-automation": "bedrockdataautomation",
+    "bedrockdataautomationruntime": "bedrockdataautomationruntime",
+    "bedrock-data-automation-runtime": "bedrockdataautomationruntime",
+    "sagemakerjobruntime": "sagemakerjobruntime",
+    "sagemakertrainingsessionruntime": "sagemakertrainingsessionruntime",
     "sagemaker-geospatial": "sagemakergeospatial",
     "sagemaker geospatial": "sagemakergeospatial",
     "outposts": "outposts",
@@ -3528,6 +3538,10 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "lookoutequipment": {},
     "machinelearning": {},
     "sagemakergeospatial": {},
+    "bedrockdataautomation": {},
+    "bedrockdataautomationruntime": {},
+    "sagemakerjobruntime": {},
+    "sagemakertrainingsessionruntime": {},
     "outposts": {},
     "snowdevicemanagement": {},
     "backupgateway": {},
@@ -13894,6 +13908,13 @@ def generate_cli_input_payload(
         # get-tile streams a PNG to an outfile, so the CLI needs its members as
         # flags even to print a skeleton; hydration points it at a real job.
         return {"Arn": "", "ImageAssets": ["ndvi"], "Target": "OUTPUT", "x": 0, "y": 0, "z": 0}, None
+    if (endpoint.service, endpoint.operation) in SMJR_OUTFILE_OPERATIONS:
+        # The sample commands take a blob body and write the response to an
+        # outfile, so the CLI needs their members as flags even to print a
+        # skeleton; hydration points them at a real job or training session.
+        if endpoint.service == "sagemakerjobruntime":
+            return {"JobArn": "", "TrajectoryId": "", "Body": ""}, None
+        return {"trainingSessionName": "", "body": ""}, None
     if (endpoint.service, endpoint.operation) == ("workmailmessageflow", "GetRawMessageContent"):
         # get-raw-message-content writes the message to an outfile, so it needs
         # --message-id as a flag even to print a skeleton.
@@ -42290,6 +42311,8 @@ def sagemaker_hydrate_payload(
     that point at the cached fixture; creates and destructive operations get
     resources of their own. Every other operation keeps the generic payload."""
     op = endpoint.operation
+    if op in SMJR_SAGEMAKER_OPS:
+        return smjr_sagemaker_payload(aws_bin, endpoint, endpoint_url, region, env)
     if op not in SMX_STATEFUL_OPS:
         return payload
     st = sagemaker_fixture(aws_bin, endpoint_url, region, env)
@@ -42783,6 +42806,266 @@ def codegurusecurity_hydrate_payload(
         return {"resourceArn": arn, "tagKeys": ["env"]}
     if op == "ListTagsForResource":
         return {"resourceArn": arn}
+    return payload
+
+
+BDA_BUCKET = "stackyard-bda-coverage"
+BDA_PROFILE = "arn:aws:bedrock:us-east-1:123456789012:data-automation-profile/us.data-automation-v1"
+BDA_SCHEMA = json.dumps({"class": "invoice", "description": "An invoice", "properties": {
+    "vendor_name": {"type": "string", "inferenceType": "explicit", "instruction": "The vendor"},
+    "total": {"type": "number", "inferenceType": "explicit", "instruction": "The amount due"}}})
+BDA_STANDARD = {"document": {"extraction": {"granularity": {"types": ["DOCUMENT", "PAGE"]}, "boundingBox": {"state": "DISABLED"}},
+                             "generativeField": {"state": "ENABLED"}}}
+
+
+def bda_call(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, args: dict, cli: str = "bedrock-data-automation") -> dict:
+    return fc_call(aws_bin, endpoint_url, region, env, op, args, cli=cli)
+
+
+def bda_unique(prefix: str) -> str:
+    return f"sy-{prefix}-{time.time_ns()}"
+
+
+def bda_fixture(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    """A blueprint, ASYNC and SYNC projects using it, a library with an
+    ingested vocabulary entity, a blueprint optimization and an input
+    document, shared by the Data Automation and Runtime payloads."""
+    state = RUNTIME_STATE.setdefault("bedrockdataautomation", {})
+    if state.get("project"):
+        return state
+    call = lambda op, args, cli="bedrock-data-automation": bda_call(aws_bin, endpoint_url, region, env, op, args, cli)
+    s3_ensure_bucket(aws_bin, endpoint_url, region, env, BDA_BUCKET, track_as_primary=False)
+    s3_put_object_bytes(aws_bin, endpoint_url, region, env, BDA_BUCKET, "in/invoice.txt", b"Invoice\nvendor_name: Acme Corp\ntotal: 120.50\n")
+    s3_put_object_bytes(aws_bin, endpoint_url, region, env, BDA_BUCKET, "samples/truth.json", b'{"vendor_name": "Acme Corp", "total": 120.5}')
+    state["blueprint"] = str((call("CreateBlueprint", {"blueprintName": bda_unique("bp"), "type": "DOCUMENT", "schema": BDA_SCHEMA}).get("blueprint") or {}).get("blueprintArn") or "")
+    state["project"] = bda_new_project(aws_bin, endpoint_url, region, env, state["blueprint"], "ASYNC")
+    state["sync_project"] = bda_new_project(aws_bin, endpoint_url, region, env, state["blueprint"], "SYNC")
+    state["library"] = str(call("CreateDataAutomationLibrary", {"libraryName": bda_unique("lib")}).get("libraryArn") or "")
+    state["job"] = str(call("InvokeDataAutomationLibraryIngestionJob", bda_ingestion_args(state["library"])).get("jobArn") or "")
+    call("GetDataAutomationLibraryIngestionJob", {"libraryArn": state["library"], "jobArn": state["job"]})
+    state["optimization"] = str(call("InvokeBlueprintOptimizationAsync", bda_optimization_args(state["blueprint"])).get("invocationArn") or "")
+    state["invocation"] = str(call("InvokeDataAutomationAsync", bdar_async_args(state["project"]), "bedrock-data-automation-runtime").get("invocationArn") or "")
+    return state
+
+
+def bda_new_project(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], blueprint: str, ptype: str = "ASYNC") -> str:
+    return str(bda_call(aws_bin, endpoint_url, region, env, "CreateDataAutomationProject", {
+        "projectName": bda_unique("proj"), "projectType": ptype, "standardOutputConfiguration": BDA_STANDARD,
+        "customOutputConfiguration": {"blueprints": [{"blueprintArn": blueprint}]}}).get("projectArn") or "")
+
+
+def bda_ingestion_args(library: str) -> dict:
+    return {"libraryArn": library, "entityType": "VOCABULARY", "operationType": "UPSERT",
+            "inputConfiguration": {"inlinePayload": {"upsertEntitiesInfo": [{"vocabulary": {"entityId": "cov-entity", "language": "EN",
+                                                                                           "phrases": [{"text": "Stackyard"}]}}]}},
+            "outputConfiguration": {"s3Uri": f"s3://{BDA_BUCKET}/ingestion/"}}
+
+
+def bda_optimization_args(blueprint: str) -> dict:
+    return {"blueprint": {"blueprintArn": blueprint}, "dataAutomationProfileArn": BDA_PROFILE,
+            "samples": [{"assetS3Object": {"s3Uri": f"s3://{BDA_BUCKET}/in/invoice.txt"},
+                         "groundTruthS3Object": {"s3Uri": f"s3://{BDA_BUCKET}/samples/truth.json"}}],
+            "outputConfiguration": {"s3Object": {"s3Uri": f"s3://{BDA_BUCKET}/optimized/{time.time_ns()}.json"}}}
+
+
+def bdar_async_args(project: str) -> dict:
+    return {"inputConfiguration": {"s3Uri": f"s3://{BDA_BUCKET}/in/invoice.txt"}, "outputConfiguration": {"s3Uri": f"s3://{BDA_BUCKET}/out/"},
+            "dataAutomationConfiguration": {"dataAutomationProjectArn": project}, "dataAutomationProfileArn": BDA_PROFILE}
+
+
+def bedrockdataautomation_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Shared fixtures for reads and updates; deletes get resources of their own."""
+    op = endpoint.operation
+    fx = bda_fixture(aws_bin, endpoint_url, region, env)
+    call = lambda o, args: bda_call(aws_bin, endpoint_url, region, env, o, args)
+    bp, lib = fx["blueprint"], fx["library"]
+    simple = {
+        "CreateBlueprint": lambda: {"blueprintName": bda_unique("bp"), "type": "DOCUMENT", "schema": BDA_SCHEMA, "tags": [{"key": "env", "value": "cov"}]},
+        "CreateBlueprintVersion": lambda: {"blueprintArn": bp},
+        "GetBlueprint": lambda: {"blueprintArn": bp},
+        "UpdateBlueprint": lambda: {"blueprintArn": bp, "schema": BDA_SCHEMA},
+        "CopyBlueprintStage": lambda: {"blueprintArn": bp, "sourceStage": "LIVE", "targetStage": "DEVELOPMENT"},
+        "DeleteBlueprint": lambda: {"blueprintArn": str((call("CreateBlueprint", {"blueprintName": bda_unique("bp"), "type": "DOCUMENT", "schema": BDA_SCHEMA}).get("blueprint") or {}).get("blueprintArn") or "")},
+        "ListBlueprints": lambda: {"maxResults": 10},
+        "CreateDataAutomationProject": lambda: {"projectName": bda_unique("proj"), "standardOutputConfiguration": BDA_STANDARD,
+                                                "customOutputConfiguration": {"blueprints": [{"blueprintArn": bp}]}},
+        "GetDataAutomationProject": lambda: {"projectArn": fx["project"]},
+        "UpdateDataAutomationProject": lambda: {"projectArn": fx["project"], "standardOutputConfiguration": BDA_STANDARD,
+                                                "customOutputConfiguration": {"blueprints": [{"blueprintArn": bp}]}},
+        "DeleteDataAutomationProject": lambda: {"projectArn": bda_new_project(aws_bin, endpoint_url, region, env, bp)},
+        "ListDataAutomationProjects": lambda: {"maxResults": 10},
+        "CreateDataAutomationLibrary": lambda: {"libraryName": bda_unique("lib"), "libraryDescription": "coverage"},
+        "GetDataAutomationLibrary": lambda: {"libraryArn": lib},
+        "UpdateDataAutomationLibrary": lambda: {"libraryArn": lib, "libraryDescription": "updated"},
+        "DeleteDataAutomationLibrary": lambda: {"libraryArn": str(call("CreateDataAutomationLibrary", {"libraryName": bda_unique("lib")}).get("libraryArn") or "")},
+        "ListDataAutomationLibraries": lambda: {"maxResults": 10},
+        "InvokeDataAutomationLibraryIngestionJob": lambda: bda_ingestion_args(lib),
+        "GetDataAutomationLibraryIngestionJob": lambda: {"libraryArn": lib, "jobArn": fx["job"]},
+        "ListDataAutomationLibraryIngestionJobs": lambda: {"libraryArn": lib},
+        "GetDataAutomationLibraryEntity": lambda: {"libraryArn": lib, "entityType": "VOCABULARY", "entityId": "cov-entity"},
+        "ListDataAutomationLibraryEntities": lambda: {"libraryArn": lib, "entityType": "VOCABULARY"},
+        "InvokeBlueprintOptimizationAsync": lambda: bda_optimization_args(bp),
+        "GetBlueprintOptimizationStatus": lambda: {"invocationArn": fx["optimization"]},
+        "TagResource": lambda: {"resourceARN": fx["project"], "tags": [{"key": "env", "value": "cov"}]},
+        "UntagResource": lambda: {"resourceARN": fx["project"], "tagKeys": ["env"]},
+        "ListTagsForResource": lambda: {"resourceARN": fx["project"]},
+    }
+    if op in simple:
+        return simple[op]()
+    return payload
+
+
+def bedrockdataautomationruntime_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    op = endpoint.operation
+    fx = bda_fixture(aws_bin, endpoint_url, region, env)
+    simple = {
+        "InvokeDataAutomationAsync": lambda: bdar_async_args(fx["project"]),
+        "InvokeDataAutomation": lambda: {"inputConfiguration": {"s3Uri": f"s3://{BDA_BUCKET}/in/invoice.txt"},
+                                         "dataAutomationConfiguration": {"dataAutomationProjectArn": fx["sync_project"]},
+                                         "dataAutomationProfileArn": BDA_PROFILE},
+        "GetDataAutomationStatus": lambda: {"invocationArn": fx["invocation"]},
+        "TagResource": lambda: {"resourceARN": fx["invocation"], "tags": [{"key": "env", "value": "cov"}]},
+        "UntagResource": lambda: {"resourceARN": fx["invocation"], "tagKeys": ["env"]},
+        "ListTagsForResource": lambda: {"resourceARN": fx["invocation"]},
+    }
+    if op in simple:
+        return simple[op]()
+    return payload
+
+
+SMJR_ROLE = "arn:aws:iam::123456789012:role/stackyard-rft"
+SMTSR_BASE_MODEL = "arn:aws:sagemaker:us-east-1:aws:hub-content/SageMakerPublicHub/Model/meta-textgeneration-llama-3-8b"
+SMJR_SAGEMAKER_OPS = {"CreateJob", "DescribeJob", "ListJobs", "StopJob", "DeleteJob", "CreateTrainingSession",
+                      "DescribeTrainingSession", "ListTrainingSessions", "StopTrainingSession", "DeleteTrainingSession"}
+
+
+def smjr_sm(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, args: dict) -> dict:
+    return fc_call(aws_bin, endpoint_url, region, env, op, args, cli="sagemaker")
+
+
+def smjr_job_args() -> dict:
+    return {"JobName": f"sy-rft-{time.time_ns()}", "RoleArn": SMJR_ROLE, "JobCategory": "AgentRFT",
+            "JobConfigSchemaVersion": "1.0.0", "JobConfigDocument": json.dumps({"model": "llama", "epochs": 1})}
+
+
+def smtsr_session_args() -> dict:
+    return {"TrainingSessionName": f"sy-ts-{time.time_ns()}", "LoraConfig": {"Rank": 8, "Alpha": 16}, "RoleArn": SMJR_ROLE,
+            "ModelConfig": {"BaseModelArn": SMTSR_BASE_MODEL, "AcceptEula": True},
+            "OutputConfig": {"S3Location": {"Path": "s3://stackyard-sagemaker/training-sessions/"}}}
+
+
+def smjr_new(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], kind: str) -> dict:
+    """Creates a job or a training session and returns its create arguments plus ARN."""
+    args = smjr_job_args() if kind == "job" else smtsr_session_args()
+    out = smjr_sm(aws_bin, endpoint_url, region, env, "CreateJob" if kind == "job" else "CreateTrainingSession", args)
+    return {**args, "Arn": str(out.get("JobArn") or out.get("TrainingSessionArn") or "")}
+
+
+def smjr_fixture(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    state = RUNTIME_STATE.setdefault("sagemakerjobruntime", {})
+    if not state.get("job"):
+        state["job"] = smjr_new(aws_bin, endpoint_url, region, env, "job")
+        state["session"] = smjr_new(aws_bin, endpoint_url, region, env, "session")
+    return state
+
+
+def smjr_sagemaker_payload(aws_bin: str, endpoint: Endpoint, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    """SageMaker jobs and training sessions, which the two runtimes use."""
+    op = endpoint.operation
+    fx = smjr_fixture(aws_bin, endpoint_url, region, env)
+    new = lambda kind: smjr_new(aws_bin, endpoint_url, region, env, kind)
+    job_key = lambda j: {"JobName": j["JobName"], "JobCategory": j["JobCategory"]}
+    if op == "CreateJob":
+        return {**smjr_job_args(), "Tags": [{"Key": "env", "Value": "cov"}]}
+    if op == "DescribeJob":
+        return job_key(fx["job"])
+    if op == "ListJobs":
+        return {"JobCategory": "AgentRFT", "MaxResults": 10}
+    if op == "StopJob":
+        return job_key(new("job"))
+    if op == "DeleteJob":
+        doomed = job_key(new("job"))
+        smjr_sm(aws_bin, endpoint_url, region, env, "StopJob", doomed)
+        smjr_sm(aws_bin, endpoint_url, region, env, "DescribeJob", doomed)
+        return doomed
+    if op == "CreateTrainingSession":
+        return smtsr_session_args()
+    if op == "ListTrainingSessions":
+        return {"MaxResults": 10}
+    if op == "DescribeTrainingSession":
+        return {"TrainingSessionName": fx["session"]["TrainingSessionName"]}
+    return {"TrainingSessionName": new("session")["TrainingSessionName"]}
+
+
+def smjr_b64(data: bytes) -> str:
+    return base64.b64encode(data).decode("ascii")
+
+
+def smjr_open_trajectory(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], job: str) -> str:
+    traj = f"traj-{time.time_ns()}"
+    with tempfile.NamedTemporaryFile(prefix="stackyard-smjr-", delete=False) as tmp:
+        out_path = tmp.name
+    try:
+        run_aws_json(aws_bin, endpoint_url, region, "sagemakerjobruntime", "sample", env,
+                     [out_path, "--job-arn", job, "--trajectory-id", traj, "--body", smjr_b64(b'{"messages":[{"role":"user","content":"hi"}]}')])
+    finally:
+        Path(out_path).unlink(missing_ok=True)
+    return traj
+
+
+def sagemakerjobruntime_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Rollouts of a running AgentRFT job; each update gets a trajectory of its own."""
+    op = endpoint.operation
+    job = smjr_fixture(aws_bin, endpoint_url, region, env)["job"]["Arn"]
+    if op in {"Sample", "SampleWithResponseStream"}:
+        return {"JobArn": job, "TrajectoryId": f"traj-{time.time_ns()}", "Body": smjr_b64(b'{"messages":[{"role":"user","content":"plan"}]}')}
+    traj = smjr_open_trajectory(aws_bin, endpoint_url, region, env, job)
+    if op == "UpdateReward":
+        return {"JobArn": job, "TrajectoryId": traj, "Rewards": [1.0, 0.5]}
+    if op == "CompleteRollout":
+        return {"JobArn": job, "TrajectoryId": traj, "Status": "ready"}
+    return payload
+
+
+SMTSR_PROMPT = {"chunks": [{"tokens": [101, 2023, 2003], "type": "encoded_text"}]}
+
+
+def smtsr_train_args(session: str) -> dict:
+    return {"trainingSessionName": session, "sequenceNumber": 1, "operationConfig": {"forwardBackward": {
+        "lossFnName": "cross_entropy", "datumList": [{"modelInput": SMTSR_PROMPT}]}}}
+
+
+def smtsr_sample_args(session: str) -> dict:
+    return {"trainingSessionName": session, "operationConfig": {"sample": {
+        "prompt": SMTSR_PROMPT, "numSamples": 2, "samplingParams": {"maxTokens": 512, "seed": 7}}}}
+
+
+def sagemakertrainingsessionruntime_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Training operations get a fresh session (sequence numbers start at 1);
+    sampling uses the shared one."""
+    op = endpoint.operation
+    call = lambda o, args: fc_call(aws_bin, endpoint_url, region, env, o, args, cli="sagemakertrainingsessionruntime")
+    shared = smjr_fixture(aws_bin, endpoint_url, region, env)["session"]["TrainingSessionName"]
+    fresh = lambda: smjr_new(aws_bin, endpoint_url, region, env, "session")["TrainingSessionName"]
+    if op == "ExecuteTrainingOperation":
+        return smtsr_train_args(fresh())
+    if op == "ExecuteSamplingOperation":
+        return smtsr_sample_args(shared)
+    if op == "GetTrainingOperationResult":
+        session = fresh()
+        return {"trainingSessionName": session, "operationId": str(call("ExecuteTrainingOperation", smtsr_train_args(session)).get("operationId") or "")}
+    if op == "GetSamplingOperationResult":
+        return {"trainingSessionName": shared, "operationId": str(call("ExecuteSamplingOperation", smtsr_sample_args(shared)).get("operationId") or "")}
+    if op in {"SampleTrainingSession", "SampleTrainingSessionWithResponseStream"}:
+        return {"trainingSessionName": shared, "contentType": "application/json", "body": smjr_b64(b'{"prompt":"hello"}')}
     return payload
 
 
@@ -44514,6 +44797,14 @@ def hydrate_payload_with_service_state(
     if not isinstance(payload, dict):
         return payload
 
+    if endpoint.service == "bedrockdataautomation":
+        return bedrockdataautomation_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "bedrockdataautomationruntime":
+        return bedrockdataautomationruntime_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "sagemakerjobruntime":
+        return sagemakerjobruntime_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "sagemakertrainingsessionruntime":
+        return sagemakertrainingsessionruntime_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "mturk":
         return mturk_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "workdocs":
@@ -65272,6 +65563,13 @@ IOT_DATA_SHADOW_OPERATIONS = {
 }
 
 
+SMJR_OUTFILE_OPERATIONS = {
+    ("sagemakerjobruntime", "Sample"),
+    ("sagemakerjobruntime", "SampleWithResponseStream"),
+    ("sagemakertrainingsessionruntime", "SampleTrainingSession"),
+    ("sagemakertrainingsessionruntime", "SampleTrainingSessionWithResponseStream"),
+}
+
 KVS_MEDIA_OUTFILE_OPERATIONS = {
     ("kinesisvideomedia", "GetMedia"),
     ("kinesisvideoarchivedmedia", "GetClip"),
@@ -67181,7 +67479,7 @@ def run_endpoint(
     elif endpoint.service == "appsync" and endpoint.operation in appsync_outfile_ops:
         cp, cmd, extra_output_text = run_appsync_outfile_operation(endpoint, base_cmd, payload, env)
         text = "\n".join(part for part in [cp.stdout.strip(), cp.stderr.strip(), extra_output_text.strip()] if part).strip()
-    elif endpoint.service == "geomaps" or (endpoint.service, endpoint.operation) in KVS_MEDIA_OUTFILE_OPERATIONS or (endpoint.service, endpoint.operation) in IOT_DATA_SHADOW_OPERATIONS or (endpoint.service, endpoint.operation) in {("glacier", "GetJobOutput"), ("mediastoredata", "GetObject"), ("polly", "SynthesizeSpeech"), ("workmailmessageflow", "GetRawMessageContent"), ("schemas", "GetCodeBindingSource"), ("sagemakergeospatial", "GetTile")}:
+    elif endpoint.service == "geomaps" or (endpoint.service, endpoint.operation) in KVS_MEDIA_OUTFILE_OPERATIONS or (endpoint.service, endpoint.operation) in IOT_DATA_SHADOW_OPERATIONS or (endpoint.service, endpoint.operation) in {("glacier", "GetJobOutput"), ("mediastoredata", "GetObject"), ("polly", "SynthesizeSpeech"), ("workmailmessageflow", "GetRawMessageContent"), ("schemas", "GetCodeBindingSource"), ("sagemakergeospatial", "GetTile")} or (endpoint.service, endpoint.operation) in SMJR_OUTFILE_OPERATIONS:
         # Both take every member as a flag and write the body to an outfile.
         cp, cmd, extra_output_text = run_kvs_media_outfile_operation(endpoint, base_cmd, payload, env)
         text = "\n".join(part for part in [cp.stdout.strip(), cp.stderr.strip()] if part).strip()
