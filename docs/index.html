@@ -267,6 +267,10 @@
         <a href="#servicequotas">Service Quotas</a>
         <a href="#support">Support</a>
         <a href="#marketplace">Marketplace</a>
+        <a href="#marketplacediscovery">Marketplace Discovery</a>
+        <a href="#marketplacecommerceanalytics">Marketplace Commerce Analytics</a>
+        <a href="#partnercentralbenefits">Partner Central Benefits</a>
+        <a href="#partnercentralchannel">Partner Central Channel</a>
         <a href="#partner-central">Partner Central</a>
         <a href="#supportapp">Support App in Slack</a>
         <a href="#trustedadvisor">Trusted Advisor</a>
@@ -33215,6 +33219,168 @@
         </details>
         </section>
 
+        <section id="marketplacediscovery" class="service">
+
+        <div class="service-header">
+        <h2>AWS Marketplace Discovery</h2>
+        <p>SigV4 signed with service <code>aws-marketplace</code>. REST JSON API (<code>POST /2026-02-05/getListing</code>, <code>/searchListings</code>, ...). Only POSTs to these exact paths are claimed, so the Marketplace Catalog router keeps every other <code>aws-marketplace</code> request. Buyers browse a built-in catalog of four listings (SaaS, AMI, container and professional services), each with its product, public and private offers, an offer set, offer terms (legal, support, validity, pricing by model and free trials), fulfillment options and listing attributes (case studies, trust center certifications and FAQ). SearchListings matches search text and filters (category, publisher, fulfillment type, pricing model and unit, certificates, ratings and more; values OR within a filter, filters AND), sorts by relevance or rating and pages with opaque tokens; SearchFacets counts the matching listings per facet value; ListPurchaseOptions filters offers and offer sets by product, seller, type and visibility. Unknown IDs are ResourceNotFoundException; malformed tokens are ValidationException with reason INVALID_PAGINATION_TOKEN. All 10 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: aws-marketplace</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Marketplace Discovery API action catalog. See <code>internal/server/marketplacediscovery_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetListing</code></td></tr>
+        <tr><td><code>GetOffer</code></td></tr>
+        <tr><td><code>GetOfferSet</code></td></tr>
+        <tr><td><code>GetOfferTerms</code></td></tr>
+        <tr><td><code>GetProduct</code></td></tr>
+        <tr><td><code>ListFulfillmentOptions</code></td></tr>
+        <tr><td><code>ListListingAttributes</code></td></tr>
+        <tr><td><code>ListPurchaseOptions</code></td></tr>
+        <tr><td><code>SearchFacets</code></td></tr>
+        <tr><td><code>SearchListings</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>marketplacediscovery</code>: <code>docker compose -f examples/aws/marketplace-discovery/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="marketplacecommerceanalytics" class="service">
+
+        <div class="service-header">
+        <h2>AWS Marketplace Commerce Analytics</h2>
+        <p>SigV4 signed with service <code>marketplacecommerceanalytics</code>. JSON 1.1 API with <code>X-Amz-Target: MarketplaceCommerceAnalytics20150701.*</code>. GenerateDataSet and StartSupportDataExport write the data set as <code>&lt;prefix&gt;/&lt;dataSetType&gt;_&lt;date&gt;.csv</code> (the data set's columns; Stackyard has no Marketplace sales, so no rows) and a <code>.meta.json</code> file into a bucket in the Stackyard S3 store, authorized for the caller and the <code>marketplacecommerceanalytics.amazonaws.com</code> principal (a bucket policy can deny it), then publish the outcome (S3 locations, or diagnostics when the bucket is missing or refuses the write) to the SNS topic, which must exist in the Stackyard SNS store. Role ARNs must be IAM role ARNs, dates can't be in the future and up to 5 customer-defined values are echoed. The service has no per-operation API reference; operations follow the AWS CLI 2.42.1 model. Both operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: marketplacecommerceanalytics</span>
+        <span class="meta-pill">API: JSON 1.1</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Marketplace Commerce Analytics API action catalog. See <code>internal/server/marketplacecommerceanalytics_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GenerateDataSet</code></td></tr>
+        <tr><td><code>StartSupportDataExport</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>marketplacecommerceanalytics</code>: <code>docker compose -f examples/aws/marketplace-commerce-analytics/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="partnercentralbenefits" class="service">
+
+        <div class="service-header">
+        <h2>AWS Partner Central Benefits</h2>
+        <p>SigV4 signed with service <code>partnercentral-benefits</code>. JSON 1.0 API with <code>X-Amz-Target: PartnerCentralBenefitsService.*</code>; requests signed for Partner Central Selling stay with that router. A built-in benefit catalog (MAP, POC credits, MDF cash, training access and a retired ISV program) in the AWS and Sandbox catalogs, each with a request schema. Applications are drafted (PENDING_SUBMISSION, idempotent per ClientToken), updated with revision checks, and submitted once their details carry the fields the schema requires; review takes three seconds and ends APPROVED, or ACTION_REQUIRED when no partner contact is named. Approval allocates the benefit once per fulfillment type (credits with codes, cash disbursements or access), active for a year. Recall returns an application in review to draft; amendments (Name, Description or BenefitApplicationDetails.&lt;field&gt;) change submitted ones and resubmit ACTION_REQUIRED ones; cancel ends unapproved ones. Up to 10 associated resources, 500 applications and 200 tags per resource. All 17 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: partnercentral-benefits</span>
+        <span class="meta-pill">API: JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Partner Central Benefits API action catalog. See <code>internal/server/partnercentralbenefits_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AmendBenefitApplication</code></td></tr>
+        <tr><td><code>AssociateBenefitApplicationResource</code></td></tr>
+        <tr><td><code>CancelBenefitApplication</code></td></tr>
+        <tr><td><code>CreateBenefitApplication</code></td></tr>
+        <tr><td><code>DisassociateBenefitApplicationResource</code></td></tr>
+        <tr><td><code>GetBenefit</code></td></tr>
+        <tr><td><code>GetBenefitAllocation</code></td></tr>
+        <tr><td><code>GetBenefitApplication</code></td></tr>
+        <tr><td><code>ListBenefitAllocations</code></td></tr>
+        <tr><td><code>ListBenefitApplications</code></td></tr>
+        <tr><td><code>ListBenefits</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>RecallBenefitApplication</code></td></tr>
+        <tr><td><code>SubmitBenefitApplication</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateBenefitApplication</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>partnercentralbenefits</code>: <code>docker compose -f examples/aws/partnercentral-benefits/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="partnercentralchannel" class="service">
+
+        <div class="service-header">
+        <h2>AWS Partner Central Channel</h2>
+        <p>SigV4 signed with service <code>partnercentral-channel</code>. JSON 1.0 API with <code>X-Amz-Target: PartnerCentralChannel.*</code>. Program management accounts start PENDING with a PROGRAM_MANAGEMENT_ACCOUNT handshake to their account and turn ACTIVE when it is accepted (INACTIVE when rejected or canceled); display names are unique among live accounts. Only the receiving account (Stackyard's is 123456789012) can accept or reject a handshake, only the sender can cancel, and pending handshakes expire after 15 days. Relationships hang off active accounts (unique per association type and account). START_SERVICE_PERIOD and REVOKE_SERVICE_PERIOD handshakes start or end a relationship's service period when accepted. Managed services attestation contracts cover MANAGED_SERVICES_END_CUSTOMER relationships: PENDING for a second until the customer countersigns, then ACCEPTED until their end date (EXPIRED after), or CANCELED. Revisions, client tokens, filters, UpdatedAt sorting, pagination and up to 50 tags per resource. All 21 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: partnercentral-channel</span>
+        <span class="meta-pill">API: JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Partner Central Channel API action catalog. See <code>internal/server/partnercentralchannel_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AcceptChannelHandshake</code></td></tr>
+        <tr><td><code>CancelChannelContract</code></td></tr>
+        <tr><td><code>CancelChannelHandshake</code></td></tr>
+        <tr><td><code>CreateChannelContract</code></td></tr>
+        <tr><td><code>CreateChannelHandshake</code></td></tr>
+        <tr><td><code>CreateProgramManagementAccount</code></td></tr>
+        <tr><td><code>CreateRelationship</code></td></tr>
+        <tr><td><code>DeleteProgramManagementAccount</code></td></tr>
+        <tr><td><code>DeleteRelationship</code></td></tr>
+        <tr><td><code>GetChannelContract</code></td></tr>
+        <tr><td><code>GetRelationship</code></td></tr>
+        <tr><td><code>ListChannelContracts</code></td></tr>
+        <tr><td><code>ListChannelHandshakes</code></td></tr>
+        <tr><td><code>ListProgramManagementAccounts</code></td></tr>
+        <tr><td><code>ListRelationships</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>RejectChannelHandshake</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateProgramManagementAccount</code></td></tr>
+        <tr><td><code>UpdateRelationship</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>partnercentralchannel</code>: <code>docker compose -f examples/aws/partnercentral-channel/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
         <section id="partner-central" class="service">
         <div class="service-header">
         <h2>AWS Partner Central</h2>
