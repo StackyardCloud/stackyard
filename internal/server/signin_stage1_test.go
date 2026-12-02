@@ -108,8 +108,8 @@ func TestSigninStage1AuthorizationCodeAndRefresh(t *testing.T) {
 	if got["status"] != "ACTIVE" || strings.Contains(string(raw), refresh) || strings.Contains(string(raw), "ASOR") {
 		t.Fatalf("get-session: %v", got)
 	}
-	aaccFail(t, ts, http.MethodPost, "/get-session", `{"sessionArn":"`+session+`","principalArn":"arn:aws:iam::123456789012:role/stackyard-role"}`, sginSigned, http.StatusNotFound)
-	all := aaccOK(t, ts, http.MethodPost, "/list-sessions", `{"principalArn":"arn:aws:iam::123456789012:*","status":"ACTIVE"}`, sginSigned)["items"].([]any)
+	aaccOK(t, ts, http.MethodPost, "/get-session", `{"sessionArn":"`+session+`","principalArn":"`+sginCaller+`"}`, sginSigned)
+	all := aaccOK(t, ts, http.MethodPost, "/list-sessions", `{"status":"ACTIVE"}`, sginSigned)["items"].([]any)
 	if len(all) != 1 {
 		t.Fatalf("list-sessions: %v", all)
 	}
@@ -243,5 +243,56 @@ func TestSigninStage1ResourcePolicyAndConsole(t *testing.T) {
 	}
 	if aaccOK(t, ts, http.MethodPost, "/delete-console-authorization-configuration", `{"targetId":"210987654321"}`, sginSigned)["consoleAuthorizationEnabled"] != false {
 		t.Fatal("delete did not disable")
+	}
+}
+
+// sginSessionFor signs principal in through the authorize helper and returns
+// the new session's ARN.
+func sginSessionFor(t *testing.T, ts *httptest.Server, principal string) string {
+	t.Helper()
+	status, auth := sginAuthorize(t, ts, `,"principalArn":"`+principal+`"`)
+	if status != http.StatusOK {
+		t.Fatalf("authorize %s: %d %v", principal, status, auth)
+	}
+	status, out := sginExchange(t, ts, auth["code"].(string), sginTestVerifier)
+	if status != http.StatusOK {
+		t.Fatalf("exchange: %d %v", status, out)
+	}
+	return aaccOK(t, ts, http.MethodPost, "/v1/introspect?x-amz-client-auth-method=iam", `{"token":"`+out["refreshToken"].(string)+`"}`, sginSigned)["signin_session"].(string)
+}
+
+// Session ownership comes from the SigV4 caller, never from principalArn.
+func TestSigninSessionsOwnedByAuthenticatedCaller(t *testing.T) {
+	_, ts := newAaccTestServer(t)
+	const other = "arn:aws:iam::123456789012:role/stackyard-role"
+	theirs := sginSessionFor(t, ts, other)
+	mine := sginSessionFor(t, ts, sginCaller)
+
+	for _, claim := range []string{other, "arn:aws:iam::123456789012:*"} {
+		p := `,"principalArn":"` + claim + `"`
+		if code := aaccFail(t, ts, http.MethodPost, "/get-session", `{"sessionArn":"`+theirs+`"`+p+`}`, sginSigned, http.StatusForbidden); code != "AccessDeniedException" {
+			t.Fatalf("get-session as %s: %s", claim, code)
+		}
+		aaccFail(t, ts, http.MethodPost, "/list-sessions", `{`+p[1:]+`}`, sginSigned, http.StatusForbidden)
+		aaccFail(t, ts, http.MethodPost, "/batch-revoke-sessions", `{"sessionArns":["`+theirs+`"]`+p+`}`, sginSigned, http.StatusForbidden)
+	}
+	// Without a claim the other principal's session is simply not the caller's.
+	aaccFail(t, ts, http.MethodPost, "/get-session", `{"sessionArn":"`+theirs+`"}`, sginSigned, http.StatusNotFound)
+	rev := aaccOK(t, ts, http.MethodPost, "/batch-revoke-sessions", `{"sessionArns":["`+theirs+`"]}`, sginSigned)
+	if len(rev["revokedSessions"].([]any)) != 0 || len(rev["errors"].([]any)) != 1 {
+		t.Fatalf("revoked another principal's session: %v", rev)
+	}
+
+	// The caller's own sessions still work, with or without naming itself.
+	items := aaccOK(t, ts, http.MethodPost, "/list-sessions", `{"principalArn":"`+sginCaller+`"}`, sginSigned)["items"].([]any)
+	if len(items) != 1 || items[0].(map[string]any)["sessionArn"] != mine {
+		t.Fatalf("list own sessions: %v", items)
+	}
+	if got := aaccOK(t, ts, http.MethodPost, "/get-session", `{"sessionArn":"`+mine+`"}`, sginSigned); got["status"] != "ACTIVE" {
+		t.Fatalf("get own session: %v", got)
+	}
+	rev = aaccOK(t, ts, http.MethodPost, "/batch-revoke-sessions", `{"sessionArns":["`+mine+`"],"principalArn":"`+sginCaller+`"}`, sginSigned)
+	if len(rev["revokedSessions"].([]any)) != 1 {
+		t.Fatalf("revoke own session: %v", rev)
 	}
 }
