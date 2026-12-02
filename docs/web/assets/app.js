@@ -1663,6 +1663,30 @@ const SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/lex-runtime-v2/docker-compose.yml"
   },
   {
+    id: "lexmodelbuildingservice",
+    name: "Lex Model Building Service (V1)",
+    category: "integration",
+    summary: "Build Lex V1 bots, intents and slot types with $LATEST and numbered versions, aliases, channel associations, built-ins, utterance statistics, import/export and migration to Lex V2.",
+    docsHref: "../../../index.html#lexmodelbuildingservice",
+    exampleHref: "../../../../examples/aws/lex-models/docker-compose.yml"
+  },
+  {
+    id: "lexruntimeservice",
+    name: "Lex Runtime Service (V1)",
+    category: "integration",
+    summary: "Converse with Lex V1 bots: deterministic utterance matching, slot elicitation, confirmation, text or audio PostContent with x-amz-lex-* headers, and sessions.",
+    docsHref: "../../../index.html#lexruntimeservice",
+    exampleHref: "../../../../examples/aws/lex-runtime/docker-compose.yml"
+  },
+  {
+    id: "voiceid",
+    name: "Voice ID",
+    category: "security",
+    summary: "Emulate Voice ID domains with KMS keys, watchlists, speaker enrollment and fraudster registration jobs from S3 manifests, and deterministic session evaluation of Amazon Connect contacts.",
+    docsHref: "../../../index.html#voiceid",
+    exampleHref: "../../../../examples/aws/voice-id/docker-compose.yml"
+  },
+  {
     id: "transcribestreaming",
     name: "Transcribe Streaming",
     category: "integration",

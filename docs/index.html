@@ -99,6 +99,9 @@
         <a href="#kinesisvideowebrtcstorage">Kinesis Video WebRTC Storage</a>
         <a href="#lexv2">Lex V2</a>
         <a href="#lexruntimev2">Lex Runtime V2</a>
+        <a href="#lexmodelbuildingservice">Lex Model Building Service (V1)</a>
+        <a href="#lexruntimeservice">Lex Runtime Service (V1)</a>
+        <a href="#voiceid">Voice ID</a>
         <a href="#transcribestreaming">Transcribe Streaming</a>
         <a href="#pinpoint">Pinpoint</a>
         <a href="#pcs">PCS</a>
@@ -3851,6 +3854,169 @@
         <summary>Examples</summary>
         <ul>
         <li><code>lex-runtime-v2</code>: <code>docker compose -f examples/aws/lex-runtime-v2/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="lexmodelbuildingservice" class="service">
+
+        <div class="service-header">
+        <h2>Amazon Lex Model Building Service (V1)</h2>
+        <p>SigV4 signed with service <code>lex</code>, like Lex V2 models and runtime. The router runs before Lex V2 and claims only V1 path shapes V2 never uses (<code>/bots/{name}/versions/...</code>, <code>/bots/{bot}/aliases/...</code>, <code>/intents</code>, <code>/slottypes</code>, <code>/builtins</code>, <code>GET /exports/</code>, <code>/migrations</code>); the shapes both share go to V1 only on positive evidence: a V1 user agent, a V1 bot name or import ID, a StartImport body, or a V1 ARN (<code>bot:</code>, <code>bot-channel:</code>). Put* operations follow the checksum rules (none to create, the current one to update); Create*Version snapshots <code>$LATEST</code> (or returns the newest version when nothing changed). Bots are BUILDING and then READY (FAILED without intents, NOT_BUILT with SAVE); deletes are refused with ResourceInUseException while aliases, bots or intents still refer to the resource. Channel associations are made through the console in AWS; Stackyard offers that step as a lex-signed <code>PUT /_stackyard/lex-models/bots/{bot}/aliases/{alias}/channels/{name}</code>, and token or secret configuration values are never returned. GetExport is IN_PROGRESS, then READY with a ten-minute <code>application/zip</code> download on Stackyard (LEX or ALEXA_SKILLS_KIT); StartImport reads a LEX zip (at most 10 entries, 1 MiB each) and honours the merge strategy. StartMigration creates (or updates) the bot, its locale, intents, utterances and slots in Stackyard Lex V2. Utterance statistics come from Lex V1 runtime conversations. All 42 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: lex</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon Lex Model Building Service (V1) operations in the AWS CLI 2.42.1 model. See <code>internal/server/lexmodelbuildingservice_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateBotVersion</code></td></tr>
+        <tr><td><code>CreateIntentVersion</code></td></tr>
+        <tr><td><code>CreateSlotTypeVersion</code></td></tr>
+        <tr><td><code>DeleteBot</code></td></tr>
+        <tr><td><code>DeleteBotAlias</code></td></tr>
+        <tr><td><code>DeleteBotChannelAssociation</code></td></tr>
+        <tr><td><code>DeleteBotVersion</code></td></tr>
+        <tr><td><code>DeleteIntent</code></td></tr>
+        <tr><td><code>DeleteIntentVersion</code></td></tr>
+        <tr><td><code>DeleteSlotType</code></td></tr>
+        <tr><td><code>DeleteSlotTypeVersion</code></td></tr>
+        <tr><td><code>DeleteUtterances</code></td></tr>
+        <tr><td><code>GetBot</code></td></tr>
+        <tr><td><code>GetBotAlias</code></td></tr>
+        <tr><td><code>GetBotAliases</code></td></tr>
+        <tr><td><code>GetBotChannelAssociation</code></td></tr>
+        <tr><td><code>GetBotChannelAssociations</code></td></tr>
+        <tr><td><code>GetBotVersions</code></td></tr>
+        <tr><td><code>GetBots</code></td></tr>
+        <tr><td><code>GetBuiltinIntent</code></td></tr>
+        <tr><td><code>GetBuiltinIntents</code></td></tr>
+        <tr><td><code>GetBuiltinSlotTypes</code></td></tr>
+        <tr><td><code>GetExport</code></td></tr>
+        <tr><td><code>GetImport</code></td></tr>
+        <tr><td><code>GetIntent</code></td></tr>
+        <tr><td><code>GetIntentVersions</code></td></tr>
+        <tr><td><code>GetIntents</code></td></tr>
+        <tr><td><code>GetMigration</code></td></tr>
+        <tr><td><code>GetMigrations</code></td></tr>
+        <tr><td><code>GetSlotType</code></td></tr>
+        <tr><td><code>GetSlotTypeVersions</code></td></tr>
+        <tr><td><code>GetSlotTypes</code></td></tr>
+        <tr><td><code>GetUtterancesView</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>PutBot</code></td></tr>
+        <tr><td><code>PutBotAlias</code></td></tr>
+        <tr><td><code>PutIntent</code></td></tr>
+        <tr><td><code>PutSlotType</code></td></tr>
+        <tr><td><code>StartImport</code></td></tr>
+        <tr><td><code>StartMigration</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>lexmodelbuildingservice</code>: <code>docker compose -f examples/aws/lex-models/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="lexruntimeservice" class="service">
+
+        <div class="service-header">
+        <h2>Amazon Lex Runtime Service (V1)</h2>
+        <p>SigV4 signed with service <code>lex</code>. Paths use the singular <code>/bot/{botName}/alias/{botAlias}/user/{userId}/...</code>, which no Lex V2 operation uses. Conversations run against bots built with the Lex V1 models API (an alias, or <code>$LATEST</code>, of a READY bot): sample utterances match exactly (slot placeholders take the words they cover) or by word overlap above the bot's confidence threshold; required slots are elicited in priority order and resolved against slot type values and synonyms (TOP_RESOLUTION or ORIGINAL_VALUE) or built-ins such as AMAZON.NUMBER; confirmation, rejection, clarification and abort prompts follow <code>maxAttempts</code>; ReturnIntent fulfillment ends ReadyForFulfillment, code hooks are treated as fulfilled with the conclusion statement (Lambda is not invoked). PostContent takes <code>text/plain</code> as text and 16-bit PCM or Opus audio (at most 1 MiB): silence is no speech, other audio deterministically selects what the bot expects next. Replies carry <code>x-amz-lex-*</code> headers with base64 JSON values, and audio (MPEG, Ogg, PCM) or text per <code>Accept</code>. Sessions follow the bot's idle TTL and active contexts. All 5 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: lex</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon Lex Runtime Service (V1) operations in the AWS CLI 2.42.1 model. See <code>internal/server/lexruntimeservice_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>DeleteSession</code></td></tr>
+        <tr><td><code>GetSession</code></td></tr>
+        <tr><td><code>PostContent</code></td></tr>
+        <tr><td><code>PostText</code></td></tr>
+        <tr><td><code>PutSession</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>lexruntimeservice</code>: <code>docker compose -f examples/aws/lex-runtime/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="voiceid" class="service">
+
+        <div class="service-header">
+        <h2>Amazon Voice ID</h2>
+        <p>SigV4 signed with service <code>voiceid</code>; JSON 1.0 with <code>X-Amz-Target: VoiceID.*</code>. Domains need a key in Stackyard KMS and get a default watchlist; changing the key runs an encryption update (IN_PROGRESS, then COMPLETED) and blocks another until it ends. Enrollment and registration jobs read a JSON manifest (<code>SpeakerEnrollmentRequests</code> or <code>FraudsterRegistrationRequests</code>, at most 100) and check every audio source in Stackyard S3; they are SUBMITTED, IN_PROGRESS and then COMPLETED, COMPLETED_WITH_ERRORS or FAILED, applying enrollment (existing-enrollment and fraud-detection actions) and registration (duplicate handling, watchlists). EvaluateSession takes an Amazon Connect contact ID (Stackyard Connect chat contacts) or a session ID: the customer participant is the customer speaker ID, scores derive from a digest of domain, contact and speaker, and a speaker enrolled from a registered fraudster's audio is a known fraudster. Watchlist and fraudster rules (non-empty watchlists, last watchlist) return ConflictException with its ConflictType. All 29 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: voiceid</span>
+        <span class="meta-pill">API: JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon Voice ID operations in the AWS CLI 2.42.1 model. See <code>internal/server/voiceid_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AssociateFraudster</code></td></tr>
+        <tr><td><code>CreateDomain</code></td></tr>
+        <tr><td><code>CreateWatchlist</code></td></tr>
+        <tr><td><code>DeleteDomain</code></td></tr>
+        <tr><td><code>DeleteFraudster</code></td></tr>
+        <tr><td><code>DeleteSpeaker</code></td></tr>
+        <tr><td><code>DeleteWatchlist</code></td></tr>
+        <tr><td><code>DescribeDomain</code></td></tr>
+        <tr><td><code>DescribeFraudster</code></td></tr>
+        <tr><td><code>DescribeFraudsterRegistrationJob</code></td></tr>
+        <tr><td><code>DescribeSpeaker</code></td></tr>
+        <tr><td><code>DescribeSpeakerEnrollmentJob</code></td></tr>
+        <tr><td><code>DescribeWatchlist</code></td></tr>
+        <tr><td><code>DisassociateFraudster</code></td></tr>
+        <tr><td><code>EvaluateSession</code></td></tr>
+        <tr><td><code>ListDomains</code></td></tr>
+        <tr><td><code>ListFraudsterRegistrationJobs</code></td></tr>
+        <tr><td><code>ListFraudsters</code></td></tr>
+        <tr><td><code>ListSpeakerEnrollmentJobs</code></td></tr>
+        <tr><td><code>ListSpeakers</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>ListWatchlists</code></td></tr>
+        <tr><td><code>OptOutSpeaker</code></td></tr>
+        <tr><td><code>StartFraudsterRegistrationJob</code></td></tr>
+        <tr><td><code>StartSpeakerEnrollmentJob</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateDomain</code></td></tr>
+        <tr><td><code>UpdateWatchlist</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>voiceid</code>: <code>docker compose -f examples/aws/voice-id/docker-compose.yml up --build</code></li>
         </ul>
         </details>
         </section>
