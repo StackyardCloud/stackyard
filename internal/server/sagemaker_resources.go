@@ -15,8 +15,10 @@ import (
 // SageMaker control-plane operations backed by real state: feature groups
 // (sagemaker_featuregroups.go, whose records Feature Store Runtime reads and
 // writes), device fleets, devices and edge deployment plans
-// (sagemaker_edge.go, which Edge Manager resolves) and trial components
-// (sagemaker_trials.go, which SageMaker Metrics writes to). Their input is
+// (sagemaker_edge.go, which Edge Manager resolves), trial components
+// (sagemaker_trials.go, which SageMaker Metrics writes to) and jobs and
+// training sessions (sagemaker_jobs.go, which the Job and Training Session
+// runtimes use). Their input is
 // checked against a slim model of just these operations; every other
 // operation keeps the lenient behaviour of sagemaker_store.go.
 //
@@ -79,6 +81,16 @@ func init() {
 		"DescribeTrialComponent":     sagemakerTyped(smmDescribeTrialComponent),
 		"DeleteTrialComponent":       sagemakerTyped(smmDeleteTrialComponent),
 		"ListTrialComponents":        sagemakerTyped(smmListTrialComponents),
+		"CreateJob":                  sagemakerTyped(smjrCreateJob),
+		"DescribeJob":                sagemakerTyped(smjrDescribeJob),
+		"ListJobs":                   sagemakerTyped(smjrListJobs),
+		"StopJob":                    sagemakerTyped(smjrStopJob),
+		"DeleteJob":                  sagemakerTyped(smjrDeleteJob),
+		"CreateTrainingSession":      sagemakerTyped(smtsrCreateSession),
+		"DescribeTrainingSession":    sagemakerTyped(smtsrDescribeSession),
+		"ListTrainingSessions":       sagemakerTyped(smtsrListSessions),
+		"StopTrainingSession":        sagemakerTyped(smtsrStopSession),
+		"DeleteTrainingSession":      sagemakerTyped(smtsrDeleteSession),
 	}
 }
 

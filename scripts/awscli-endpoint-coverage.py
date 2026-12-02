@@ -589,6 +589,10 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "lookoutequipment": {"cli": "lookoutequipment", "ops_file": REPO_ROOT / "internal/server/lookoutequipment_ops.go"},
     "machinelearning": {"cli": "machinelearning", "ops_file": REPO_ROOT / "internal/server/machinelearning_ops.go"},
     "sagemakergeospatial": {"cli": "sagemaker-geospatial", "ops_file": REPO_ROOT / "internal/server/sagemakergeospatial_ops.go"},
+    "bedrockdataautomation": {"cli": "bedrock-data-automation", "ops_file": REPO_ROOT / "internal/server/bedrockdataautomation_ops.go"},
+    "bedrockdataautomationruntime": {"cli": "bedrock-data-automation-runtime", "ops_file": REPO_ROOT / "internal/server/bedrockdataautomationruntime_ops.go"},
+    "sagemakerjobruntime": {"cli": "sagemakerjobruntime", "ops_file": REPO_ROOT / "internal/server/sagemakerjobruntime_ops.go"},
+    "sagemakertrainingsessionruntime": {"cli": "sagemakertrainingsessionruntime", "ops_file": REPO_ROOT / "internal/server/sagemakertrainingsessionruntime_ops.go"},
     "outposts": {"cli": "outposts", "ops_file": REPO_ROOT / "internal/server/outposts_ops.go"},
     "snowdevicemanagement": {"cli": "snow-device-management", "ops_file": REPO_ROOT / "internal/server/snowdevicemanagement_ops.go"},
     "backupgateway": {"cli": "backup-gateway", "ops_file": REPO_ROOT / "internal/server/backupgateway_ops.go"},
@@ -599,12 +603,50 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "lambdamicrovms": {"cli": "lambda-microvms", "ops_file": REPO_ROOT / "internal/server/lambdamicrovms_ops.go"},
     "cloud9": {"cli": "cloud9", "ops_file": REPO_ROOT / "internal/server/cloud9_ops.go"},
     "invoicing": {"cli": "invoicing", "ops_file": REPO_ROOT / "internal/server/invoicing_ops.go"},
+    "agentregistry": {"cli": "agent-registry", "ops_file": REPO_ROOT / "internal/server/agentregistry_ops.go"},
+    "agentregistrycontrol": {"cli": "agent-registry-control", "ops_file": REPO_ROOT / "internal/server/agentregistrycontrol_ops.go"},
+    "uxc": {"cli": "uxc", "ops_file": REPO_ROOT / "internal/server/uxc_ops.go"},
+    "sustainability": {"cli": "sustainability", "ops_file": REPO_ROOT / "internal/server/sustainability_ops.go"},
+    "simpledbv2": {"cli": "simpledbv2", "ops_file": REPO_ROOT / "internal/server/simpledbv2_ops.go"},
+    "workmailmessageflow": {"cli": "workmailmessageflow", "ops_file": REPO_ROOT / "internal/server/workmailmessageflow_ops.go"},
+    "migrationhubconfig": {"cli": "migrationhub-config", "ops_file": REPO_ROOT / "internal/server/migrationhubconfig_ops.go"},
+    "interconnect": {"cli": "interconnect", "ops_file": REPO_ROOT / "internal/server/interconnect_ops.go"},
+    "workspacesinstances": {
+        "cli": "workspaces-instances",
+        "ops_file": REPO_ROOT / "internal/server/workspacesinstances_ops.go",
+    },
+    "computeoptimizerautomation": {
+        "cli": "compute-optimizer-automation",
+        "ops_file": REPO_ROOT / "internal/server/computeoptimizerautomation_ops.go",
+    },
+    "marketplacediscovery": {"cli": "marketplace-discovery", "ops_file": REPO_ROOT / "internal/server/marketplacediscovery_ops.go"},
+    "marketplacecommerceanalytics": {
+        "cli": "marketplacecommerceanalytics",
+        "ops_file": REPO_ROOT / "internal/server/marketplacecommerceanalytics_ops.go",
+    },
+    "partnercentralbenefits": {"cli": "partnercentral-benefits", "ops_file": REPO_ROOT / "internal/server/partnercentralbenefits_ops.go"},
+    "partnercentralchannel": {"cli": "partnercentral-channel", "ops_file": REPO_ROOT / "internal/server/partnercentralchannel_ops.go"},
+    "accountaccess": {"cli": "account-access", "ops_file": REPO_ROOT / "internal/server/accountaccess_ops.go"},
+    "accountaccessruntime": {"cli": "account-access-runtime", "ops_file": REPO_ROOT / "internal/server/accountaccessruntime_ops.go"},
+    "iamtoolbox": {"cli": "iam-toolbox", "ops_file": REPO_ROOT / "internal/server/iamtoolbox_ops.go"},
+    "signin": {"cli": "signin", "ops_file": REPO_ROOT / "internal/server/signin_ops.go"},
+    "supportauthz": {"cli": "supportauthz", "ops_file": REPO_ROOT / "internal/server/supportauthz_ops.go"},
+    "signerdata": {"cli": "signer-data", "ops_file": REPO_ROOT / "internal/server/signerdata_ops.go"},
+    "billing": {"cli": "billing", "ops_file": REPO_ROOT / "internal/server/billing_ops.go"},
+    "pricing": {"cli": "pricing", "ops_file": REPO_ROOT / "internal/server/pricing_ops.go"},
+    "pricingplanmanager": {"cli": "pricing-plan-manager", "ops_file": REPO_ROOT / "internal/server/pricingplanmanager_ops.go"},
+    "costandusagereportservice": {"cli": "cur", "ops_file": REPO_ROOT / "internal/server/costandusagereportservice_ops.go"},
+    "bcmrecommendedactions": {"cli": "bcm-recommended-actions", "ops_file": REPO_ROOT / "internal/server/bcmrecommendedactions_ops.go"},
     "cloudsearch": {"cli": "cloudsearch", "ops_file": REPO_ROOT / "internal/server/cloudsearch_ops.go"},
     "cloudsearchdomain": {"cli": "cloudsearchdomain", "ops_file": REPO_ROOT / "internal/server/cloudsearchdomain_ops.go"},
     "kendraranking": {"cli": "kendra-ranking", "ops_file": REPO_ROOT / "internal/server/kendraranking_ops.go"},
     "connectcases": {"cli": "connectcases", "ops_file": REPO_ROOT / "internal/server/connectcases_ops.go"},
     "connectparticipant": {"cli": "connectparticipant", "ops_file": REPO_ROOT / "internal/server/connectparticipant_ops.go"},
     "connectcontactlens": {"cli": "connect-contact-lens", "ops_file": REPO_ROOT / "internal/server/connectcontactlens_ops.go"},
+    "connectcampaigns": {"cli": "connectcampaigns", "ops_file": REPO_ROOT / "internal/server/connectcampaigns_ops.go"},
+    "connectcampaignsv2": {"cli": "connectcampaignsv2", "ops_file": REPO_ROOT / "internal/server/connectcampaignsv2_ops.go"},
+    "appintegrations": {"cli": "appintegrations", "ops_file": REPO_ROOT / "internal/server/appintegrations_ops.go"},
+    "connecthealth": {"cli": "connecthealth", "ops_file": REPO_ROOT / "internal/server/connecthealth_ops.go"},
     "budgets": {"cli": "budgets", "ops_file": REPO_ROOT / "internal/server/budgets_ops.go"},
     "costoptimizationhub": {"cli": "cost-optimization-hub", "ops_file": REPO_ROOT / "internal/server/costoptimizationhub_ops.go"},
     "bcmdataexports": {"cli": "bcm-data-exports", "ops_file": REPO_ROOT / "internal/server/bcmdataexports_ops.go"},
@@ -2416,6 +2458,12 @@ SERVICE_ALIASES = {
     "machine learning": "machinelearning",
     "amazonmachinelearning": "machinelearning",
     "sagemakergeospatial": "sagemakergeospatial",
+    "bedrockdataautomation": "bedrockdataautomation",
+    "bedrock-data-automation": "bedrockdataautomation",
+    "bedrockdataautomationruntime": "bedrockdataautomationruntime",
+    "bedrock-data-automation-runtime": "bedrockdataautomationruntime",
+    "sagemakerjobruntime": "sagemakerjobruntime",
+    "sagemakertrainingsessionruntime": "sagemakertrainingsessionruntime",
     "sagemaker-geospatial": "sagemakergeospatial",
     "sagemaker geospatial": "sagemakergeospatial",
     "outposts": "outposts",
@@ -2445,6 +2493,19 @@ SERVICE_ALIASES = {
     "connect-contact-lens": "connectcontactlens",
     "contactlens": "connectcontactlens",
     "amazonconnectcontactlens": "connectcontactlens",
+    "connectcampaigns": "connectcampaigns",
+    "connect-campaigns": "connectcampaigns",
+    "amazonconnectcampaignservice": "connectcampaigns",
+    "connectcampaignsv2": "connectcampaignsv2",
+    "connect-campaigns-v2": "connectcampaignsv2",
+    "amazonconnectcampaignservicev2": "connectcampaignsv2",
+    "appintegrations": "appintegrations",
+    "app-integrations": "appintegrations",
+    "amazonappintegrationsservice": "appintegrations",
+    "connecthealth": "connecthealth",
+    "connect-health": "connecthealth",
+    "health-agent": "connecthealth",
+    "amazonconnecthealth": "connecthealth",
     "budgets": "budgets",
     "codegurusecurity": "codegurusecurity",
     "codeguru-security": "codegurusecurity",
@@ -2458,6 +2519,48 @@ SERVICE_ALIASES = {
     "awscloud9": "cloud9",
     "invoicing": "invoicing",
     "awsinvoicing": "invoicing",
+    "agent-registry": "agentregistry",
+    "agent-registry-control": "agentregistrycontrol",
+    "uxc": "uxc",
+    "sustainability": "sustainability",
+    "simpledbv2": "simpledbv2",
+    "workmailmessageflow": "workmailmessageflow",
+    "migrationhub-config": "migrationhubconfig",
+    "interconnect": "interconnect",
+    "awsinterconnect": "interconnect",
+    "workspacesinstances": "workspacesinstances",
+    "workspaces-instances": "workspacesinstances",
+    "computeoptimizerautomation": "computeoptimizerautomation",
+    "compute-optimizer-automation": "computeoptimizerautomation",
+    "marketplacediscovery": "marketplacediscovery",
+    "marketplace-discovery": "marketplacediscovery",
+    "marketplacecommerceanalytics": "marketplacecommerceanalytics",
+    "partnercentralbenefits": "partnercentralbenefits",
+    "partnercentral-benefits": "partnercentralbenefits",
+    "partnercentralchannel": "partnercentralchannel",
+    "partnercentral-channel": "partnercentralchannel",
+    "accountaccess": "accountaccess",
+    "account-access": "accountaccess",
+    "accountaccessruntime": "accountaccessruntime",
+    "account-access-runtime": "accountaccessruntime",
+    "iamtoolbox": "iamtoolbox",
+    "iam-toolbox": "iamtoolbox",
+    "signin": "signin",
+    "awssignin": "signin",
+    "supportauthz": "supportauthz",
+    "signerdata": "signerdata",
+    "signer-data": "signerdata",
+    "billing": "billing",
+    "awsbilling": "billing",
+    "pricing": "pricing",
+    "awspricing": "pricing",
+    "pricelist": "pricing",
+    "pricingplanmanager": "pricingplanmanager",
+    "pricing-plan-manager": "pricingplanmanager",
+    "costandusagereportservice": "costandusagereportservice",
+    "cur": "costandusagereportservice",
+    "bcmrecommendedactions": "bcmrecommendedactions",
+    "bcm-recommended-actions": "bcmrecommendedactions",
     "awsbudgets": "budgets",
     "costoptimizationhub": "costoptimizationhub",
     "cost-optimization-hub": "costoptimizationhub",
@@ -3463,6 +3566,10 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "lookoutequipment": {},
     "machinelearning": {},
     "sagemakergeospatial": {},
+    "bedrockdataautomation": {},
+    "bedrockdataautomationruntime": {},
+    "sagemakerjobruntime": {},
+    "sagemakertrainingsessionruntime": {},
     "outposts": {},
     "snowdevicemanagement": {},
     "backupgateway": {},
@@ -3473,6 +3580,10 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "connectcases": {},
     "connectparticipant": {},
     "connectcontactlens": {},
+    "connectcampaigns": {},
+    "connectcampaignsv2": {},
+    "appintegrations": {},
+    "connecthealth": {},
     "budgets": {},
     "codegurusecurity": {},
     "lambdacore": {},
@@ -3480,6 +3591,28 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "lambdamicrovms": {},
     "cloud9": {},
     "invoicing": {},
+    "agentregistry": {},
+    "agentregistrycontrol": {},
+    "uxc": {},
+    "sustainability": {},
+    "simpledbv2": {},
+    "workmailmessageflow": {},
+    "migrationhubconfig": {},
+    "interconnect": {},
+    "workspacesinstances": {},
+    "computeoptimizerautomation": {},
+    "marketplacediscovery": {},
+    "marketplacecommerceanalytics": {},
+    "partnercentralbenefits": {},
+    "partnercentralchannel": {},
+    "accountaccess": {},
+    "accountaccessruntime": {},
+    "iamtoolbox": {},
+    "signin": {},
+    "supportauthz": {},
+    "signerdata": {},
+    "billing": {},
+    "costandusagereportservice": {},
     "costoptimizationhub": {},
     "bcmdataexports": {},
     "applicationcostprofiler": {},
@@ -4459,6 +4592,8 @@ POLLY_RAW_FALLBACK_ROUTES: dict[str, tuple[str, str]] = {
 
 
 def raw_fallback_route(endpoint: Endpoint) -> tuple[str, str] | None:
+    if endpoint.service == "signin":
+        return identity_batch_raw_routes("signin").get(endpoint.operation)
     if endpoint.service == "acm":
         return ("POST", "/")
     if endpoint.service == "appconfig":
@@ -4581,6 +4716,9 @@ def raw_fallback_route(endpoint: Endpoint) -> tuple[str, str] | None:
         return kinesisvideostreams_raw_fallback_routes().get(endpoint.operation)
     if endpoint.service == "lexv2":
         return lexv2_raw_fallback_routes().get(endpoint.operation)
+    if endpoint.service == "connecthealth" and endpoint.operation == "StartMedicalScribeListeningSession":
+        # The CLI has no command for the medical scribe event stream.
+        return ("POST", "/medical-scribe-stream/")
     if endpoint.service == "lexruntimev2" and endpoint.operation == "StartConversation":
         # The CLI has no start-conversation (bidirectional event stream).
         return ("POST", "/bots/{botId}/botAliases/{botAliasId}/botLocales/{localeId}/sessions/{sessionId}/conversation")
@@ -6791,6 +6929,9 @@ def invoke_raw_endpoint(
     elif endpoint.service == "lexruntimev2":
         body = lexruntimev2_conversation_body()
         extra_headers = {"Content-Type": "application/vnd.amazon.eventstream", "x-amz-lex-conversation-mode": "TEXT"}
+    elif endpoint.service == "connecthealth":
+        body = chlth_scribe_body()
+        extra_headers = chlth_scribe_headers(payload_for_transport)
     elif endpoint.service == "polly" and endpoint.operation == "StartSpeechSynthesisStream":
         body = polly_stream_body(payload_for_transport)
         extra_headers = polly_stream_headers(payload_for_transport)
@@ -7789,6 +7930,8 @@ def invoke_raw_endpoint(
         signing_service = "sagemaker"
     elif endpoint.service == "healthimaging":
         signing_service = "medical-imaging"
+    elif endpoint.service == "connecthealth":
+        signing_service = "health-agent"
     elif endpoint.service == "cloudwatchsynthetics":
         signing_service = "synthetics"
     elif endpoint.service == "cloudwatchrum":
@@ -7929,6 +8072,10 @@ def invoke_raw_endpoint(
 
 
 def build_raw_fallback_payload(endpoint: Endpoint) -> dict[str, object] | None:
+    if endpoint.service == "connecthealth":
+        return {}  # connecthealth_hydrate_payload names the domain, subscription and session
+    if endpoint.service == "signin":
+        return {}
     if endpoint.service == "polly":
         return {}  # polly_hydrate_payload builds each raw request
     if endpoint.service == "lexruntimev2":
@@ -13810,6 +13957,17 @@ def generate_cli_input_payload(
         # get-tile streams a PNG to an outfile, so the CLI needs its members as
         # flags even to print a skeleton; hydration points it at a real job.
         return {"Arn": "", "ImageAssets": ["ndvi"], "Target": "OUTPUT", "x": 0, "y": 0, "z": 0}, None
+    if (endpoint.service, endpoint.operation) in SMJR_OUTFILE_OPERATIONS:
+        # The sample commands take a blob body and write the response to an
+        # outfile, so the CLI needs their members as flags even to print a
+        # skeleton; hydration points them at a real job or training session.
+        if endpoint.service == "sagemakerjobruntime":
+            return {"JobArn": "", "TrajectoryId": "", "Body": ""}, None
+        return {"trainingSessionName": "", "body": ""}, None
+    if (endpoint.service, endpoint.operation) == ("workmailmessageflow", "GetRawMessageContent"):
+        # get-raw-message-content writes the message to an outfile, so it needs
+        # --message-id as a flag even to print a skeleton.
+        return {"messageId": "stackyard"}, None
     if (endpoint.service, endpoint.operation) == ("polly", "SynthesizeSpeech"):
         # synthesize-speech needs its members as flags plus an outfile even to
         # print a skeleton; hydration fills in a real request.
@@ -42206,6 +42364,8 @@ def sagemaker_hydrate_payload(
     that point at the cached fixture; creates and destructive operations get
     resources of their own. Every other operation keeps the generic payload."""
     op = endpoint.operation
+    if op in SMJR_SAGEMAKER_OPS:
+        return smjr_sagemaker_payload(aws_bin, endpoint, endpoint_url, region, env)
     if op not in SMX_STATEFUL_OPS:
         return payload
     st = sagemaker_fixture(aws_bin, endpoint_url, region, env)
@@ -42699,6 +42859,1640 @@ def codegurusecurity_hydrate_payload(
         return {"resourceArn": arn, "tagKeys": ["env"]}
     if op == "ListTagsForResource":
         return {"resourceArn": arn}
+    return payload
+
+
+BDA_BUCKET = "stackyard-bda-coverage"
+BDA_PROFILE = "arn:aws:bedrock:us-east-1:123456789012:data-automation-profile/us.data-automation-v1"
+BDA_SCHEMA = json.dumps({"class": "invoice", "description": "An invoice", "properties": {
+    "vendor_name": {"type": "string", "inferenceType": "explicit", "instruction": "The vendor"},
+    "total": {"type": "number", "inferenceType": "explicit", "instruction": "The amount due"}}})
+BDA_STANDARD = {"document": {"extraction": {"granularity": {"types": ["DOCUMENT", "PAGE"]}, "boundingBox": {"state": "DISABLED"}},
+                             "generativeField": {"state": "ENABLED"}}}
+
+
+def bda_call(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, args: dict, cli: str = "bedrock-data-automation") -> dict:
+    return fc_call(aws_bin, endpoint_url, region, env, op, args, cli=cli)
+
+
+def bda_unique(prefix: str) -> str:
+    return f"sy-{prefix}-{time.time_ns()}"
+
+
+def bda_fixture(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    """A blueprint, ASYNC and SYNC projects using it, a library with an
+    ingested vocabulary entity, a blueprint optimization and an input
+    document, shared by the Data Automation and Runtime payloads."""
+    state = RUNTIME_STATE.setdefault("bedrockdataautomation", {})
+    if state.get("project"):
+        return state
+    call = lambda op, args, cli="bedrock-data-automation": bda_call(aws_bin, endpoint_url, region, env, op, args, cli)
+    s3_ensure_bucket(aws_bin, endpoint_url, region, env, BDA_BUCKET, track_as_primary=False)
+    s3_put_object_bytes(aws_bin, endpoint_url, region, env, BDA_BUCKET, "in/invoice.txt", b"Invoice\nvendor_name: Acme Corp\ntotal: 120.50\n")
+    s3_put_object_bytes(aws_bin, endpoint_url, region, env, BDA_BUCKET, "samples/truth.json", b'{"vendor_name": "Acme Corp", "total": 120.5}')
+    state["blueprint"] = str((call("CreateBlueprint", {"blueprintName": bda_unique("bp"), "type": "DOCUMENT", "schema": BDA_SCHEMA}).get("blueprint") or {}).get("blueprintArn") or "")
+    state["project"] = bda_new_project(aws_bin, endpoint_url, region, env, state["blueprint"], "ASYNC")
+    state["sync_project"] = bda_new_project(aws_bin, endpoint_url, region, env, state["blueprint"], "SYNC")
+    state["library"] = str(call("CreateDataAutomationLibrary", {"libraryName": bda_unique("lib")}).get("libraryArn") or "")
+    state["job"] = str(call("InvokeDataAutomationLibraryIngestionJob", bda_ingestion_args(state["library"])).get("jobArn") or "")
+    call("GetDataAutomationLibraryIngestionJob", {"libraryArn": state["library"], "jobArn": state["job"]})
+    state["optimization"] = str(call("InvokeBlueprintOptimizationAsync", bda_optimization_args(state["blueprint"])).get("invocationArn") or "")
+    state["invocation"] = str(call("InvokeDataAutomationAsync", bdar_async_args(state["project"]), "bedrock-data-automation-runtime").get("invocationArn") or "")
+    return state
+
+
+def bda_new_project(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], blueprint: str, ptype: str = "ASYNC") -> str:
+    return str(bda_call(aws_bin, endpoint_url, region, env, "CreateDataAutomationProject", {
+        "projectName": bda_unique("proj"), "projectType": ptype, "standardOutputConfiguration": BDA_STANDARD,
+        "customOutputConfiguration": {"blueprints": [{"blueprintArn": blueprint}]}}).get("projectArn") or "")
+
+
+def bda_ingestion_args(library: str) -> dict:
+    return {"libraryArn": library, "entityType": "VOCABULARY", "operationType": "UPSERT",
+            "inputConfiguration": {"inlinePayload": {"upsertEntitiesInfo": [{"vocabulary": {"entityId": "cov-entity", "language": "EN",
+                                                                                           "phrases": [{"text": "Stackyard"}]}}]}},
+            "outputConfiguration": {"s3Uri": f"s3://{BDA_BUCKET}/ingestion/"}}
+
+
+def bda_optimization_args(blueprint: str) -> dict:
+    return {"blueprint": {"blueprintArn": blueprint}, "dataAutomationProfileArn": BDA_PROFILE,
+            "samples": [{"assetS3Object": {"s3Uri": f"s3://{BDA_BUCKET}/in/invoice.txt"},
+                         "groundTruthS3Object": {"s3Uri": f"s3://{BDA_BUCKET}/samples/truth.json"}}],
+            "outputConfiguration": {"s3Object": {"s3Uri": f"s3://{BDA_BUCKET}/optimized/{time.time_ns()}.json"}}}
+
+
+def bdar_async_args(project: str) -> dict:
+    return {"inputConfiguration": {"s3Uri": f"s3://{BDA_BUCKET}/in/invoice.txt"}, "outputConfiguration": {"s3Uri": f"s3://{BDA_BUCKET}/out/"},
+            "dataAutomationConfiguration": {"dataAutomationProjectArn": project}, "dataAutomationProfileArn": BDA_PROFILE}
+
+
+def bedrockdataautomation_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Shared fixtures for reads and updates; deletes get resources of their own."""
+    op = endpoint.operation
+    fx = bda_fixture(aws_bin, endpoint_url, region, env)
+    call = lambda o, args: bda_call(aws_bin, endpoint_url, region, env, o, args)
+    bp, lib = fx["blueprint"], fx["library"]
+    simple = {
+        "CreateBlueprint": lambda: {"blueprintName": bda_unique("bp"), "type": "DOCUMENT", "schema": BDA_SCHEMA, "tags": [{"key": "env", "value": "cov"}]},
+        "CreateBlueprintVersion": lambda: {"blueprintArn": bp},
+        "GetBlueprint": lambda: {"blueprintArn": bp},
+        "UpdateBlueprint": lambda: {"blueprintArn": bp, "schema": BDA_SCHEMA},
+        "CopyBlueprintStage": lambda: {"blueprintArn": bp, "sourceStage": "LIVE", "targetStage": "DEVELOPMENT"},
+        "DeleteBlueprint": lambda: {"blueprintArn": str((call("CreateBlueprint", {"blueprintName": bda_unique("bp"), "type": "DOCUMENT", "schema": BDA_SCHEMA}).get("blueprint") or {}).get("blueprintArn") or "")},
+        "ListBlueprints": lambda: {"maxResults": 10},
+        "CreateDataAutomationProject": lambda: {"projectName": bda_unique("proj"), "standardOutputConfiguration": BDA_STANDARD,
+                                                "customOutputConfiguration": {"blueprints": [{"blueprintArn": bp}]}},
+        "GetDataAutomationProject": lambda: {"projectArn": fx["project"]},
+        "UpdateDataAutomationProject": lambda: {"projectArn": fx["project"], "standardOutputConfiguration": BDA_STANDARD,
+                                                "customOutputConfiguration": {"blueprints": [{"blueprintArn": bp}]}},
+        "DeleteDataAutomationProject": lambda: {"projectArn": bda_new_project(aws_bin, endpoint_url, region, env, bp)},
+        "ListDataAutomationProjects": lambda: {"maxResults": 10},
+        "CreateDataAutomationLibrary": lambda: {"libraryName": bda_unique("lib"), "libraryDescription": "coverage"},
+        "GetDataAutomationLibrary": lambda: {"libraryArn": lib},
+        "UpdateDataAutomationLibrary": lambda: {"libraryArn": lib, "libraryDescription": "updated"},
+        "DeleteDataAutomationLibrary": lambda: {"libraryArn": str(call("CreateDataAutomationLibrary", {"libraryName": bda_unique("lib")}).get("libraryArn") or "")},
+        "ListDataAutomationLibraries": lambda: {"maxResults": 10},
+        "InvokeDataAutomationLibraryIngestionJob": lambda: bda_ingestion_args(lib),
+        "GetDataAutomationLibraryIngestionJob": lambda: {"libraryArn": lib, "jobArn": fx["job"]},
+        "ListDataAutomationLibraryIngestionJobs": lambda: {"libraryArn": lib},
+        "GetDataAutomationLibraryEntity": lambda: {"libraryArn": lib, "entityType": "VOCABULARY", "entityId": "cov-entity"},
+        "ListDataAutomationLibraryEntities": lambda: {"libraryArn": lib, "entityType": "VOCABULARY"},
+        "InvokeBlueprintOptimizationAsync": lambda: bda_optimization_args(bp),
+        "GetBlueprintOptimizationStatus": lambda: {"invocationArn": fx["optimization"]},
+        "TagResource": lambda: {"resourceARN": fx["project"], "tags": [{"key": "env", "value": "cov"}]},
+        "UntagResource": lambda: {"resourceARN": fx["project"], "tagKeys": ["env"]},
+        "ListTagsForResource": lambda: {"resourceARN": fx["project"]},
+    }
+    if op in simple:
+        return simple[op]()
+    return payload
+
+
+def bedrockdataautomationruntime_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    op = endpoint.operation
+    fx = bda_fixture(aws_bin, endpoint_url, region, env)
+    simple = {
+        "InvokeDataAutomationAsync": lambda: bdar_async_args(fx["project"]),
+        "InvokeDataAutomation": lambda: {"inputConfiguration": {"s3Uri": f"s3://{BDA_BUCKET}/in/invoice.txt"},
+                                         "dataAutomationConfiguration": {"dataAutomationProjectArn": fx["sync_project"]},
+                                         "dataAutomationProfileArn": BDA_PROFILE},
+        "GetDataAutomationStatus": lambda: {"invocationArn": fx["invocation"]},
+        "TagResource": lambda: {"resourceARN": fx["invocation"], "tags": [{"key": "env", "value": "cov"}]},
+        "UntagResource": lambda: {"resourceARN": fx["invocation"], "tagKeys": ["env"]},
+        "ListTagsForResource": lambda: {"resourceARN": fx["invocation"]},
+    }
+    if op in simple:
+        return simple[op]()
+    return payload
+
+
+SMJR_ROLE = "arn:aws:iam::123456789012:role/stackyard-rft"
+SMTSR_BASE_MODEL = "arn:aws:sagemaker:us-east-1:aws:hub-content/SageMakerPublicHub/Model/meta-textgeneration-llama-3-8b"
+SMJR_SAGEMAKER_OPS = {"CreateJob", "DescribeJob", "ListJobs", "StopJob", "DeleteJob", "CreateTrainingSession",
+                      "DescribeTrainingSession", "ListTrainingSessions", "StopTrainingSession", "DeleteTrainingSession"}
+
+
+def smjr_sm(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, args: dict) -> dict:
+    return fc_call(aws_bin, endpoint_url, region, env, op, args, cli="sagemaker")
+
+
+def smjr_job_args() -> dict:
+    return {"JobName": f"sy-rft-{time.time_ns()}", "RoleArn": SMJR_ROLE, "JobCategory": "AgentRFT",
+            "JobConfigSchemaVersion": "1.0.0", "JobConfigDocument": json.dumps({"model": "llama", "epochs": 1})}
+
+
+def smtsr_session_args() -> dict:
+    return {"TrainingSessionName": f"sy-ts-{time.time_ns()}", "LoraConfig": {"Rank": 8, "Alpha": 16}, "RoleArn": SMJR_ROLE,
+            "ModelConfig": {"BaseModelArn": SMTSR_BASE_MODEL, "AcceptEula": True},
+            "OutputConfig": {"S3Location": {"Path": "s3://stackyard-sagemaker/training-sessions/"}}}
+
+
+def smjr_new(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], kind: str) -> dict:
+    """Creates a job or a training session and returns its create arguments plus ARN."""
+    args = smjr_job_args() if kind == "job" else smtsr_session_args()
+    out = smjr_sm(aws_bin, endpoint_url, region, env, "CreateJob" if kind == "job" else "CreateTrainingSession", args)
+    return {**args, "Arn": str(out.get("JobArn") or out.get("TrainingSessionArn") or "")}
+
+
+def smjr_fixture(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    state = RUNTIME_STATE.setdefault("sagemakerjobruntime", {})
+    if not state.get("job"):
+        state["job"] = smjr_new(aws_bin, endpoint_url, region, env, "job")
+        state["session"] = smjr_new(aws_bin, endpoint_url, region, env, "session")
+    return state
+
+
+def smjr_sagemaker_payload(aws_bin: str, endpoint: Endpoint, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    """SageMaker jobs and training sessions, which the two runtimes use."""
+    op = endpoint.operation
+    fx = smjr_fixture(aws_bin, endpoint_url, region, env)
+    new = lambda kind: smjr_new(aws_bin, endpoint_url, region, env, kind)
+    job_key = lambda j: {"JobName": j["JobName"], "JobCategory": j["JobCategory"]}
+    if op == "CreateJob":
+        return {**smjr_job_args(), "Tags": [{"Key": "env", "Value": "cov"}]}
+    if op == "DescribeJob":
+        return job_key(fx["job"])
+    if op == "ListJobs":
+        return {"JobCategory": "AgentRFT", "MaxResults": 10}
+    if op == "StopJob":
+        return job_key(new("job"))
+    if op == "DeleteJob":
+        doomed = job_key(new("job"))
+        smjr_sm(aws_bin, endpoint_url, region, env, "StopJob", doomed)
+        smjr_sm(aws_bin, endpoint_url, region, env, "DescribeJob", doomed)
+        return doomed
+    if op == "CreateTrainingSession":
+        return smtsr_session_args()
+    if op == "ListTrainingSessions":
+        return {"MaxResults": 10}
+    if op == "DescribeTrainingSession":
+        return {"TrainingSessionName": fx["session"]["TrainingSessionName"]}
+    return {"TrainingSessionName": new("session")["TrainingSessionName"]}
+
+
+def smjr_b64(data: bytes) -> str:
+    return base64.b64encode(data).decode("ascii")
+
+
+def smjr_open_trajectory(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], job: str) -> str:
+    traj = f"traj-{time.time_ns()}"
+    with tempfile.NamedTemporaryFile(prefix="stackyard-smjr-", delete=False) as tmp:
+        out_path = tmp.name
+    try:
+        run_aws_json(aws_bin, endpoint_url, region, "sagemakerjobruntime", "sample", env,
+                     [out_path, "--job-arn", job, "--trajectory-id", traj, "--body", smjr_b64(b'{"messages":[{"role":"user","content":"hi"}]}')])
+    finally:
+        Path(out_path).unlink(missing_ok=True)
+    return traj
+
+
+def sagemakerjobruntime_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Rollouts of a running AgentRFT job; each update gets a trajectory of its own."""
+    op = endpoint.operation
+    job = smjr_fixture(aws_bin, endpoint_url, region, env)["job"]["Arn"]
+    if op in {"Sample", "SampleWithResponseStream"}:
+        return {"JobArn": job, "TrajectoryId": f"traj-{time.time_ns()}", "Body": smjr_b64(b'{"messages":[{"role":"user","content":"plan"}]}')}
+    traj = smjr_open_trajectory(aws_bin, endpoint_url, region, env, job)
+    if op == "UpdateReward":
+        return {"JobArn": job, "TrajectoryId": traj, "Rewards": [1.0, 0.5]}
+    if op == "CompleteRollout":
+        return {"JobArn": job, "TrajectoryId": traj, "Status": "ready"}
+    return payload
+
+
+SMTSR_PROMPT = {"chunks": [{"tokens": [101, 2023, 2003], "type": "encoded_text"}]}
+
+
+def smtsr_train_args(session: str) -> dict:
+    return {"trainingSessionName": session, "sequenceNumber": 1, "operationConfig": {"forwardBackward": {
+        "lossFnName": "cross_entropy", "datumList": [{"modelInput": SMTSR_PROMPT}]}}}
+
+
+def smtsr_sample_args(session: str) -> dict:
+    return {"trainingSessionName": session, "operationConfig": {"sample": {
+        "prompt": SMTSR_PROMPT, "numSamples": 2, "samplingParams": {"maxTokens": 512, "seed": 7}}}}
+
+
+def sagemakertrainingsessionruntime_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Training operations get a fresh session (sequence numbers start at 1);
+    sampling uses the shared one."""
+    op = endpoint.operation
+    call = lambda o, args: fc_call(aws_bin, endpoint_url, region, env, o, args, cli="sagemakertrainingsessionruntime")
+    shared = smjr_fixture(aws_bin, endpoint_url, region, env)["session"]["TrainingSessionName"]
+    fresh = lambda: smjr_new(aws_bin, endpoint_url, region, env, "session")["TrainingSessionName"]
+    if op == "ExecuteTrainingOperation":
+        return smtsr_train_args(fresh())
+    if op == "ExecuteSamplingOperation":
+        return smtsr_sample_args(shared)
+    if op == "GetTrainingOperationResult":
+        session = fresh()
+        return {"trainingSessionName": session, "operationId": str(call("ExecuteTrainingOperation", smtsr_train_args(session)).get("operationId") or "")}
+    if op == "GetSamplingOperationResult":
+        return {"trainingSessionName": shared, "operationId": str(call("ExecuteSamplingOperation", smtsr_sample_args(shared)).get("operationId") or "")}
+    if op in {"SampleTrainingSession", "SampleTrainingSessionWithResponseStream"}:
+        return {"trainingSessionName": shared, "contentType": "application/json", "body": smjr_b64(b'{"prompt":"hello"}')}
+    return payload
+
+
+AGR_MCP_DESCRIPTORS = {"mcpServer": {"data": json.dumps({"name": "weather", "tools": ["forecast", "alerts"]})}}
+
+
+def agr_poll(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, args: list[str], done: set[str]) -> dict:
+    """Polls an Agent Registry control-plane read until its status settles."""
+    data: dict = {}
+    for _ in range(40):
+        data = run_aws_json(aws_bin, endpoint_url, region, "agent-registry-control", op, env, args) or {}
+        if str(data.get("status") or "") in done:
+            break
+        time.sleep(0.25)
+    return data
+
+
+def agr_new_registry(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "agent-registry-control", "create-registry", env,
+                        ["--name", f"stackyard-reg-{time.time_ns()}"])
+    arn = str((data or {}).get("registryArn") or "") if isinstance(data, dict) else ""
+    agr_poll(aws_bin, endpoint_url, region, env, "get-registry", ["--registry-id", arn], {"READY"})
+    return arn
+
+
+def agr_new_record(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], registry: str, state: str = "DRAFT") -> str:
+    """A record in registry, taken to DRAFT, PENDING_APPROVAL or APPROVED."""
+    data = run_aws_json(aws_bin, endpoint_url, region, "agent-registry-control", "create-registry-record", env, [
+        "--registry-id", registry, "--name", f"weather-{time.time_ns()}", "--record-type", "MCP",
+        "--description", "Weather forecasts for agents", "--descriptors", json.dumps(AGR_MCP_DESCRIPTORS),
+    ])
+    arn = str((data or {}).get("recordArn") or "") if isinstance(data, dict) else ""
+    ids = ["--registry-id", registry, "--record-id", arn]
+    agr_poll(aws_bin, endpoint_url, region, env, "get-registry-record", ids, {"DRAFT"})
+    if state in {"PENDING_APPROVAL", "APPROVED"}:
+        run_aws_json(aws_bin, endpoint_url, region, "agent-registry-control", "submit-registry-record-for-approval", env, ids)
+    if state == "APPROVED":
+        run_aws_json(aws_bin, endpoint_url, region, "agent-registry-control", "update-registry-record-status", env,
+                     [*ids, "--status", "APPROVED", "--status-reason", "approved by Stackyard coverage"])
+    return arn
+
+
+def agr_new_publisher(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], tld: str = "example.com") -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "agent-registry-control", "create-publisher", env,
+                        ["--value", f"domain=p{time.time_ns()}.{tld}"])
+    arn = str((data or {}).get("publisherArn") or "") if isinstance(data, dict) else ""
+    agr_poll(aws_bin, endpoint_url, region, env, "get-publisher", ["--publisher-arn", arn], {"ACTIVE", "FAILED"})
+    return arn
+
+
+def agr_associated_record(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], registry: str, publisher: str) -> str:
+    rec = agr_new_record(aws_bin, endpoint_url, region, env, registry, "APPROVED")
+    run_aws_json(aws_bin, endpoint_url, region, "agent-registry-control", "associate-publisher", env,
+                 ["--record-arn", rec, "--publisher-arn", publisher])
+    return rec
+
+
+def agentregistrycontrol_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared READY registry, approved record and ACTIVE publisher; state changes get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("agentregistrycontrol", {})
+    if not state.get("reg"):
+        state["reg"] = agr_new_registry(aws_bin, endpoint_url, region, env)
+        state["rec"] = agr_new_record(aws_bin, endpoint_url, region, env, str(state["reg"]), "APPROVED")
+        state["pub"] = agr_new_publisher(aws_bin, endpoint_url, region, env)
+    reg, rec, pub = str(state["reg"]), str(state["rec"]), str(state["pub"])
+
+    def fresh(status: str = "DRAFT") -> str:
+        return agr_new_record(aws_bin, endpoint_url, region, env, reg, status)
+
+    if op == "CreateRegistry":
+        return {"name": f"stackyard-reg-{time.time_ns()}", "description": "Stackyard coverage",
+                "approvalConfiguration": {"autoApprovalRules": ["APPROVE_ALL"]}, "tags": {"team": "agents"}}
+    if op == "GetRegistry":
+        return {"registryId": reg}
+    if op == "ListRegistries":
+        return {"maxResults": 50, "filters": [{"name": "status", "values": ["READY"]}]}
+    if op == "UpdateRegistry":
+        return {"registryId": agr_new_registry(aws_bin, endpoint_url, region, env), "description": {"optionalValue": "updated"}}
+    if op == "DeleteRegistry":
+        return {"registryId": agr_new_registry(aws_bin, endpoint_url, region, env)}
+    if op == "CreateRegistryRecord":
+        return {"registryId": reg, "name": f"weather-{time.time_ns()}", "recordType": "MCP", "descriptors": AGR_MCP_DESCRIPTORS,
+                "customMetadata": {"env": "coverage"}}
+    if op == "GetRegistryRecord":
+        return {"registryId": reg, "recordId": rec}
+    if op == "ListRegistryRecords":
+        return {"registryId": reg, "maxResults": 50}
+    if op == "UpdateRegistryRecord":
+        return {"registryId": reg, "recordId": fresh(), "description": {"optionalValue": "updated by Stackyard coverage"}}
+    if op in {"DeleteRegistryRecord", "SubmitRegistryRecordForApproval"}:
+        return {"registryId": reg, "recordId": fresh()}
+    if op == "UpdateRegistryRecordStatus":
+        return {"registryId": reg, "recordId": fresh("PENDING_APPROVAL"), "status": "APPROVED", "statusReason": "looks good"}
+    if op == "CreatePublisher":
+        return {"value": {"domain": f"p{time.time_ns()}.example.com"}, "tags": {"team": "agents"}}
+    if op == "GetPublisher":
+        return {"publisherArn": pub}
+    if op == "ListPublishers":
+        return {"maxResults": 50}
+    if op == "DeletePublisher":
+        return {"publisherArn": agr_new_publisher(aws_bin, endpoint_url, region, env)}
+    if op == "ValidatePublisher":
+        return {"publisherArn": agr_new_publisher(aws_bin, endpoint_url, region, env, "invalid")}
+    if op == "AssociatePublisher":
+        return {"recordArn": fresh("APPROVED"), "publisherArn": pub, "categories": ["weather"]}
+    if op == "DisassociatePublisher":
+        return {"recordArn": agr_associated_record(aws_bin, endpoint_url, region, env, reg, pub)}
+    if op == "UpdatePublisherAssociationApprovalStatus":
+        return {"recordArn": agr_associated_record(aws_bin, endpoint_url, region, env, reg, pub),
+                "approvalStatus": "APPROVED", "approvalStatusReason": "verified"}
+    if op == "ListPublisherAssociations":
+        return {"publisherArn": pub}
+    if op == "TagResource":
+        return {"resourceArn": reg, "tags": {"env": "coverage"}}
+    if op == "UntagResource":
+        return {"resourceArn": reg, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": reg}
+    return payload
+
+
+def agentregistry_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Discovery reads a registry whose record the control plane approved."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("agentregistry", {})
+    if not state.get("reg"):
+        state["reg"] = agr_new_registry(aws_bin, endpoint_url, region, env)
+        state["rec"] = agr_new_record(aws_bin, endpoint_url, region, env, str(state["reg"]), "APPROVED")
+    reg, rec = str(state["reg"]), str(state["rec"])
+    if op == "BatchGetDiscoverableRegistryRecord":
+        return {"entries": [{"registryId": reg, "recordIds": [rec]}]}
+    if op == "ListDiscoverableRegistryRecords":
+        return {"registryId": reg, "filters": [{"name": "recordType", "values": ["MCP"]}]}
+    if op == "SearchDiscoverableRegistryRecords":
+        return {"registryIds": [reg], "searchQuery": "weather forecast", "searchType": "KEYWORD"}
+    return payload
+
+
+def uxc_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    op = endpoint.operation
+    if op == "UpdateAccountCustomizations":
+        return {"accountColor": "teal", "visibleServices": ["ec2", "s3", "lambda"], "visibleRegions": ["us-east-1", "us-west-2"]}
+    if op == "ListServices":
+        return {"maxResults": 100}
+    if op == "GetAccountCustomizations":
+        return {}
+    return payload
+
+
+def sustainability_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Estimates over the last three months, with an S3 bucket in the footprint."""
+    state = RUNTIME_STATE.setdefault("sustainability", {})
+    if not state.get("bucket"):
+        state["bucket"] = f"stackyard-sust-{time.time_ns()}"
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", str(state["bucket"])])
+    now = datetime.datetime.now(datetime.timezone.utc)
+    period = {"Start": (now - datetime.timedelta(days=90)).strftime("%Y-%m-%dT00:00:00Z"), "End": now.strftime("%Y-%m-%dT%H:00:00Z")}
+    op = endpoint.operation
+    if op == "GetEstimatedCarbonEmissions":
+        return {"TimePeriod": period, "GroupBy": ["SERVICE"], "Granularity": "MONTHLY",
+                "EmissionsTypes": ["TOTAL_LBM_CARBON_EMISSIONS", "TOTAL_MBM_CARBON_EMISSIONS"]}
+    if op == "GetEstimatedWaterAllocation":
+        return {"TimePeriod": period, "GroupBy": ["REGION"], "Granularity": "QUARTERLY_CALENDAR"}
+    if op in {"GetEstimatedCarbonEmissionsDimensionValues", "GetEstimatedWaterAllocationDimensionValues"}:
+        return {"TimePeriod": period, "Dimensions": ["SERVICE", "REGION"]}
+    return payload
+
+
+def simpledbv2_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A finished export of a domain into a fresh S3 bucket."""
+    state = RUNTIME_STATE.setdefault("simpledbv2", {})
+    if not state.get("bucket"):
+        state["bucket"] = f"stackyard-sdb2-{time.time_ns()}"
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", str(state["bucket"])])
+        data = run_aws_json(aws_bin, endpoint_url, region, "simpledbv2", "start-domain-export", env,
+                            ["--domain-name", "stackyard-orders", "--s3-bucket", str(state["bucket"]), "--s3-key-prefix", "exports"])
+        state["export"] = str((data or {}).get("exportArn") or "") if isinstance(data, dict) else ""
+    op = endpoint.operation
+    if op == "StartDomainExport":
+        return {"domainName": "stackyard-orders", "s3Bucket": str(state["bucket"]), "s3KeyPrefix": f"exports-{time.time_ns()}",
+                "s3SseAlgorithm": "AES256", "clientToken": f"stackyard-{time.time_ns()}"}
+    if op == "GetExport":
+        return {"exportArn": str(state["export"])}
+    if op == "ListExports":
+        return {"domainName": "stackyard-orders", "maxResults": 50}
+    return payload
+
+
+WMMF_SAMPLE = "From: sender@example.org\r\nTo: {to}\r\nSubject: Stackyard coverage\r\n\r\nhello from Stackyard\r\n"
+
+
+def wmmf_new_message(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """Creates a WorkMail organization and delivers a message into its mail flow."""
+    alias = f"sy{time.time_ns() % 10**10}"
+    org = run_aws_json(aws_bin, endpoint_url, region, "workmail", "create-organization", env, ["--alias", alias]) or {}
+    org_id = str(org.get("OrganizationId") or "")
+    body = WMMF_SAMPLE.format(to=f"user@{alias}.example.com").encode()
+    url = f"{endpoint_url.rstrip('/')}/_stackyard/workmailmessageflow/organizations/{urlparse.quote(org_id)}/messages"
+    req = urlrequest.Request(url, data=body, method="POST", headers={"Content-Type": "message/rfc822"})
+    try:
+        with urlrequest.urlopen(req, timeout=10) as resp:
+            return str(json.loads(resp.read().decode() or "{}").get("messageId") or "")
+    except (urlerror.URLError, OSError, ValueError) as exc:
+        print(f"workmailmessageflow message delivery failed: {exc}", file=sys.stderr)
+        return ""
+
+
+def workmailmessageflow_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A message in a WorkMail organization's flow; the rewrite comes from S3."""
+    state = RUNTIME_STATE.setdefault("workmailmessageflow", {})
+    if not state.get("message"):
+        state["message"] = wmmf_new_message(aws_bin, endpoint_url, region, env)
+        bucket = f"stackyard-wmmf-{time.time_ns()}"
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", bucket])
+        with tempfile.NamedTemporaryFile("w", suffix=".eml", delete=False) as tmp:
+            tmp.write(WMMF_SAMPLE.format(to="user@example.com").replace("hello", "rewritten"))
+        try:
+            run_aws_json(aws_bin, endpoint_url, region, "s3api", "put-object", env, ["--bucket", bucket, "--key", "rewritten/message", "--body", tmp.name])
+        finally:
+            os.unlink(tmp.name)
+        state["bucket"] = bucket
+    op = endpoint.operation
+    if op == "GetRawMessageContent":
+        return {"messageId": str(state["message"])}
+    if op == "PutRawMessageContent":
+        return {"messageId": str(state["message"]), "content": {"s3Reference": {"bucket": str(state["bucket"]), "key": "rewritten/message"}}}
+    return payload
+
+
+def migrationhubconfig_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """The account's home region control (us-east-1); the delete removes and the next op restores it."""
+    op = endpoint.operation
+    target = {"Type": "ACCOUNT", "Id": "123456789012"}
+    if op == "CreateHomeRegionControl":
+        return {"HomeRegion": region, "Target": target}
+    data = run_aws_json(aws_bin, endpoint_url, region, "migrationhub-config", "create-home-region-control", env,
+                        ["--home-region", region, "--target", json.dumps(target)]) or {}
+    control = str((data.get("HomeRegionControl") or {}).get("ControlId") or "")
+    if op == "DeleteHomeRegionControl":
+        return {"ControlId": control}
+    if op == "DescribeHomeRegionControls":
+        return {"HomeRegion": region, "Target": target, "MaxResults": 10}
+    if op == "GetHomeRegion":
+        return {}
+    return payload
+
+
+ICX_GATEWAY = "5f1a6c2e-3b4d-4e8f-9a0b-1c2d3e4f5a6b"
+
+
+def icx_new_connection(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], wait: bool = False) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "interconnect", "create-connection", env, ["--cli-input-json", json.dumps({
+        "environmentId": "aws-gcp-us-east4", "bandwidth": "1Gbps", "attachPoint": {"directConnectGateway": ICX_GATEWAY},
+        "description": f"stackyard coverage {time.time_ns()}",
+    })])
+    conn_id = str(((data or {}).get("connection") or {}).get("id") or "") if isinstance(data, dict) else ""
+    for _ in range(20 if wait and conn_id else 0):
+        got = run_aws_json(aws_bin, endpoint_url, region, "interconnect", "get-connection", env, ["--identifier", conn_id])
+        if isinstance(got, dict) and (got.get("connection") or {}).get("state") == "available":
+            break
+        time.sleep(0.5)
+    return conn_id
+
+
+def interconnect_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared connection; updates and deletes get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("interconnect", {})
+    if not state.get("conn"):
+        state["conn"] = icx_new_connection(aws_bin, endpoint_url, region, env)
+    shared = str(state["conn"])
+    arn = f"arn:aws:interconnect:us-east-1:123456789012:connection/{shared}"
+    attach = {"directConnectGateway": ICX_GATEWAY}
+    if op == "CreateConnection":
+        return {"environmentId": "aws-gcp-us-east4", "bandwidth": "2Gbps", "attachPoint": attach,
+                "description": "stackyard coverage", "tags": {"team": "network"}, "clientToken": f"tok-{time.time_ns()}"}
+    if op == "AcceptConnectionProposal":
+        return {"activationKey": f"ICX1:aws-azure-eastus:1Gbps:{time.time_ns()}", "attachPoint": attach,
+                "description": "accepted proposal", "tags": {"team": "network"}}
+    if op == "DescribeConnectionProposal":
+        return {"activationKey": f"ICX1:aws-gcp-us-east4:5Gbps:{time.time_ns()}"}
+    if op == "GetConnection":
+        return {"identifier": shared}
+    if op == "UpdateConnection":
+        return {"identifier": icx_new_connection(aws_bin, endpoint_url, region, env, wait=True), "bandwidth": "2Gbps",
+                "description": "updated by stackyard coverage"}
+    if op == "DeleteConnection":
+        return {"identifier": icx_new_connection(aws_bin, endpoint_url, region, env)}
+    if op in {"GetEnvironment"}:
+        return {"id": "aws-gcp-us-east4"}
+    if op == "ListAttachPoints":
+        return {"environmentId": "aws-gcp-us-east4", "maxResults": 10}
+    if op == "ListConnections":
+        return {"environmentId": "aws-gcp-us-east4", "maxResults": 10}
+    if op == "ListEnvironments":
+        return {"provider": {"cloudServiceProvider": "google-cloud"}}
+    if op == "TagResource":
+        return {"arn": arn, "tags": {"env": "coverage"}}
+    if op == "UntagResource":
+        return {"arn": arn, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"arn": arn}
+    return payload
+
+
+def wsi_new_instance(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "workspaces-instances", "create-workspace-instance", env, ["--cli-input-json", json.dumps({
+        "ManagedInstance": {"ImageId": "ami-0abcdef1234567890", "InstanceType": "t3.medium"},
+    })])
+    inst = str((data or {}).get("WorkspaceInstanceId") or "") if isinstance(data, dict) else ""
+    for _ in range(20 if inst else 0):
+        got = run_aws_json(aws_bin, endpoint_url, region, "workspaces-instances", "get-workspace-instance", env,
+                           ["--workspace-instance-id", inst])
+        if isinstance(got, dict) and got.get("ProvisionState") == "ALLOCATED":
+            break
+        time.sleep(0.5)
+    return inst
+
+
+def wsi_new_volume(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "workspaces-instances", "create-volume", env, [
+        "--availability-zone", "us-east-1a", "--size-in-gb", "20", "--volume-type", "gp3",
+    ])
+    return str((data or {}).get("VolumeId") or "") if isinstance(data, dict) else ""
+
+
+def workspacesinstances_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared allocated instance; deletes and volume changes get their own resources."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("workspacesinstances", {})
+    if not state.get("inst"):
+        state["inst"] = wsi_new_instance(aws_bin, endpoint_url, region, env)
+    shared = str(state["inst"])
+    if op == "CreateWorkspaceInstance":
+        return {"ManagedInstance": {"ImageId": "ami-0abcdef1234567890", "InstanceType": "m5.large",
+                                    "TagSpecifications": [{"ResourceType": "instance", "Tags": [{"Key": "team", "Value": "euc"}]}]},
+                "BillingConfiguration": {"BillingMode": "MONTHLY"}, "Tags": [{"Key": "team", "Value": "euc"}],
+                "ClientToken": f"tok-{time.time_ns()}"}
+    if op == "DeleteWorkspaceInstance":
+        return {"WorkspaceInstanceId": wsi_new_instance(aws_bin, endpoint_url, region, env)}
+    if op in {"GetWorkspaceInstance", "ListTagsForResource"}:
+        return {"WorkspaceInstanceId": shared}
+    if op == "ListWorkspaceInstances":
+        return {"ProvisionStates": ["ALLOCATED", "ALLOCATING"], "MaxResults": 25}
+    if op == "ListInstanceTypes":
+        return {"InstanceConfigurationFilter": {"BillingMode": "HOURLY", "PlatformType": "Windows", "Tenancy": "SHARED"}}
+    if op == "ListRegions":
+        return {"MaxResults": 10}
+    if op == "TagResource":
+        return {"WorkspaceInstanceId": shared, "Tags": [{"Key": "env", "Value": "coverage"}]}
+    if op == "UntagResource":
+        return {"WorkspaceInstanceId": shared, "TagKeys": ["env"]}
+    if op == "CreateVolume":
+        return {"AvailabilityZone": "us-east-1a", "SizeInGB": 50, "VolumeType": "gp3", "Iops": 4000, "Throughput": 250,
+                "TagSpecifications": [{"ResourceType": "volume", "Tags": [{"Key": "team", "Value": "euc"}]}]}
+    if op == "AssociateVolume":
+        return {"WorkspaceInstanceId": shared, "VolumeId": wsi_new_volume(aws_bin, endpoint_url, region, env), "Device": "/dev/sdf"}
+    if op == "DisassociateVolume":
+        vol = wsi_new_volume(aws_bin, endpoint_url, region, env)
+        run_aws_json(aws_bin, endpoint_url, region, "workspaces-instances", "associate-volume", env, [
+            "--workspace-instance-id", shared, "--volume-id", vol, "--device", "/dev/sdg"])
+        return {"WorkspaceInstanceId": shared, "VolumeId": vol, "Device": "/dev/sdg", "DisassociateMode": "NO_FORCE"}
+    if op == "ModifyVolume":
+        return {"VolumeId": wsi_new_volume(aws_bin, endpoint_url, region, env), "SizeInGB": 40, "VolumeType": "gp3", "Iops": 3500}
+    if op == "DeleteVolume":
+        return {"VolumeId": wsi_new_volume(aws_bin, endpoint_url, region, env)}
+    return payload
+
+
+def coa_cli(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], operation: str, body: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, "compute-optimizer-automation", operation, env,
+                        ["--cli-input-json", json.dumps(body)])
+    return data if isinstance(data, dict) else {}
+
+
+def coa_new_action(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """An unattached gp2 volume in EC2, and its UpgradeEbsVolumeType action."""
+    vol = run_aws_json(aws_bin, endpoint_url, region, "ec2", "create-volume", env, [
+        "--availability-zone", "us-east-1a", "--size", "100", "--volume-type", "gp2"])
+    vol_id = str((vol or {}).get("VolumeId") or "") if isinstance(vol, dict) else ""
+    actions = coa_cli(aws_bin, endpoint_url, region, env, "list-recommended-actions", {"filters": [
+        {"name": "ResourceId", "values": [vol_id]}, {"name": "RecommendedActionType", "values": ["UpgradeEbsVolumeType"]}]})
+    found = actions.get("recommendedActions") or [{}]
+    return str(found[0].get("recommendedActionId") or "missing")
+
+
+def coa_new_event(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], wait: bool = False) -> str:
+    action = coa_new_action(aws_bin, endpoint_url, region, env)
+    event = str(coa_cli(aws_bin, endpoint_url, region, env, "start-automation-event", {"recommendedActionId": action}).get("eventId") or "")
+    for _ in range(20 if wait and event else 0):
+        got = coa_cli(aws_bin, endpoint_url, region, env, "get-automation-event", {"eventId": event})
+        if got.get("eventStatus") == "Complete":
+            break
+        time.sleep(0.5)
+    return event
+
+
+def coa_rule_body() -> dict:
+    return {"name": f"stackyard-rule-{time.time_ns()}", "description": "Upgrade gp2 volumes", "ruleType": "AccountRule",
+            "recommendedActionTypes": ["UpgradeEbsVolumeType"], "priority": "1", "status": "Active",
+            "criteria": {"ebsVolumeType": [{"comparison": "StringEquals", "values": ["gp2"]}],
+                         "ebsVolumeSizeInGib": [{"comparison": "NumericGreaterThanEquals", "values": [10]}]},
+            "schedule": {"scheduleExpression": "cron(0 3 ? * SUN *)", "scheduleExpressionTimezone": "UTC", "executionWindowInMinutes": 120},
+            "tags": [{"key": "team", "value": "finops"}]}
+
+
+def coa_rule(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], arn: str = "") -> tuple[str, int]:
+    """A rule's ARN and current revision (a new rule when arn is empty)."""
+    if not arn:
+        arn = str(coa_cli(aws_bin, endpoint_url, region, env, "create-automation-rule", coa_rule_body()).get("ruleArn") or "")
+    got = coa_cli(aws_bin, endpoint_url, region, env, "get-automation-rule", {"ruleArn": arn})
+    return arn, int(got.get("ruleRevision") or 1)
+
+
+def computeoptimizerautomation_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Enrolls the account once; shared rule and event, destructive ops get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("computeoptimizerautomation", {})
+    if not state.get("enrolled"):
+        coa_cli(aws_bin, endpoint_url, region, env, "update-enrollment-configuration", {"status": "Active"})
+        state["enrolled"] = True
+    if op == "UpdateEnrollmentConfiguration":
+        return {"status": "Active", "clientToken": f"tok-{time.time_ns()}"}
+    if op == "GetEnrollmentConfiguration":
+        return {}
+    if not state.get("rule"):
+        state["rule"] = coa_rule(aws_bin, endpoint_url, region, env)[0]
+    if not state.get("event"):
+        state["event"] = coa_new_event(aws_bin, endpoint_url, region, env)
+    rule, event = str(state["rule"]), str(state["event"])
+    member = f"{time.time_ns() % 10**12:012d}"
+    if op == "CreateAutomationRule":
+        return {**coa_rule_body(), "clientToken": f"tok-{time.time_ns()}"}
+    if op == "GetAutomationRule":
+        return {"ruleArn": rule}
+    if op == "UpdateAutomationRule":
+        arn, rev = coa_rule(aws_bin, endpoint_url, region, env)
+        return {"ruleArn": arn, "ruleRevision": rev, "status": "Inactive", "description": "paused by coverage"}
+    if op == "DeleteAutomationRule":
+        arn, rev = coa_rule(aws_bin, endpoint_url, region, env)
+        return {"ruleArn": arn, "ruleRevision": rev}
+    if op == "ListAutomationRules":
+        return {"filters": [{"name": "RuleType", "values": ["AccountRule"]}], "maxResults": 50}
+    if op == "TagResource":
+        arn, rev = coa_rule(aws_bin, endpoint_url, region, env, rule)
+        return {"resourceArn": arn, "ruleRevision": rev, "tags": [{"key": "env", "value": "coverage"}]}
+    if op == "UntagResource":
+        arn, rev = coa_rule(aws_bin, endpoint_url, region, env, rule)
+        return {"resourceArn": arn, "ruleRevision": rev, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": rule}
+    if op in {"ListAutomationRulePreview", "ListAutomationRulePreviewSummaries"}:
+        return {"ruleType": "AccountRule", "recommendedActionTypes": ["UpgradeEbsVolumeType", "SnapshotAndDeleteUnattachedEbsVolume"],
+                "criteria": {"ebsVolumeSizeInGib": [{"comparison": "NumericGreaterThan", "values": [1]}]}}
+    if op in {"ListRecommendedActions", "ListRecommendedActionSummaries"}:
+        return {"filters": [{"name": "ResourceType", "values": ["EbsVolume"]}]}
+    if op == "StartAutomationEvent":
+        return {"recommendedActionId": coa_new_action(aws_bin, endpoint_url, region, env), "clientToken": f"tok-{time.time_ns()}"}
+    if op == "RollbackAutomationEvent":
+        return {"eventId": coa_new_event(aws_bin, endpoint_url, region, env, wait=True)}
+    if op in {"GetAutomationEvent", "ListAutomationEventSteps"}:
+        return {"eventId": event}
+    if op == "ListAutomationEvents":
+        return {"filters": [{"name": "EventType", "values": ["UpgradeEbsVolumeType"]}], "maxResults": 50}
+    if op == "ListAutomationEventSummaries":
+        today = datetime.datetime.now(datetime.timezone.utc).date()
+        return {"startDateInclusive": (today - datetime.timedelta(days=1)).isoformat(),
+                "endDateExclusive": (today + datetime.timedelta(days=1)).isoformat()}
+    if op == "AssociateAccounts":
+        return {"accountIds": [member]}
+    if op == "DisassociateAccounts":
+        coa_cli(aws_bin, endpoint_url, region, env, "associate-accounts", {"accountIds": [member]})
+        return {"accountIds": [member]}
+    if op == "ListAccounts":
+        return {"maxResults": 100}
+    if op == "PutOrganizationEnrollmentConfiguration":
+        return {"target": {"organizationalUnitId": "ou-ab12-cdefgh34"}, "organizationRuleMode": "AnyAllowed"}
+    if op == "DeleteOrganizationEnrollmentConfiguration":
+        target = {"organizationalUnitId": f"ou-ab12-{time.time_ns() % 10**10:010d}"}
+        coa_cli(aws_bin, endpoint_url, region, env, "put-organization-enrollment-configuration",
+                {"target": target, "organizationRuleMode": "NoneAllowed"})
+        return {"target": target, "configurationTypes": ["OrganizationRuleMode"]}
+    if op == "ListOrganizationEnrollmentConfigurations":
+        return {"targetType": "OrganizationalUnit"}
+    if op == "ListOrganizationalUnits":
+        return {"organizationalUnitIds": ["ou-ab12-cdefgh34"]}
+    return payload
+
+
+MPDISC_PAYLOADS = {
+    "GetListing": {"listingId": "listing-obs-0001"},
+    "GetProduct": {"productId": "prod-obs-0001"},
+    "GetOffer": {"offerId": "offer-obs-public"},
+    "GetOfferSet": {"offerSetId": "offerset-obs-0001"},
+    "GetOfferTerms": {"offerId": "offer-sec-public", "maxResults": 10},
+    "ListFulfillmentOptions": {"productId": "prod-sec-0001"},
+    "ListListingAttributes": {"listingId": "listing-obs-0001", "attributeTypes": ["CASE_STUDY", "TRUST_CENTER_CERTIFICATION"]},
+    "ListPurchaseOptions": {"filters": [{"filterType": "PRODUCT_ID", "filterValues": ["prod-obs-0001"]}]},
+    "SearchFacets": {"searchText": "cloud", "facetTypes": ["CATEGORY", "PRICING_MODEL"]},
+    "SearchListings": {"searchText": "cloud", "maxResults": 10, "sortBy": "AVERAGE_CUSTOMER_RATING", "sortOrder": "DESCENDING"},
+}
+
+
+def mpdisc_hydrate_payload(endpoint: Endpoint, payload: dict) -> dict:
+    """Marketplace Discovery browses Stackyard's built-in catalog (marketplacediscovery_catalog.go)."""
+    if endpoint.operation in MPDISC_PAYLOADS:
+        return copy.deepcopy(MPDISC_PAYLOADS[endpoint.operation])
+    return payload
+
+
+def mpca_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A destination bucket and notification topic of this run's own."""
+    state = RUNTIME_STATE.setdefault("marketplacecommerceanalytics", {})
+    if not state.get("topic"):
+        bucket = f"stackyard-mpca-{time.time_ns()}"
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", bucket])
+        topic = run_aws_json(aws_bin, endpoint_url, region, "sns", "create-topic", env, ["--name", f"stackyard-mpca-{time.time_ns()}"])
+        state["bucket"] = bucket
+        state["topic"] = str((topic or {}).get("TopicArn") or "") if isinstance(topic, dict) else ""
+    common = {"roleNameArn": "arn:aws:iam::123456789012:role/MarketplaceCommerceAnalytics", "destinationS3BucketName": state["bucket"],
+              "destinationS3Prefix": "reports", "snsTopicArn": state["topic"], "customerDefinedValues": {"run": "coverage"}}
+    yesterday = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=1)).strftime("%Y-%m-%dT00:00:00Z")
+    if endpoint.operation == "GenerateDataSet":
+        return {**common, "dataSetType": "daily_business_fees", "dataSetPublicationDate": yesterday}
+    if endpoint.operation == "StartSupportDataExport":
+        return {**common, "dataSetType": "test_customer_support_contacts_data", "fromDate": yesterday}
+    return payload
+
+
+PCBEN_DETAILS = {"ProjectName": "Stackyard coverage", "CustomerName": "Example Corp"}
+
+
+def pcben_new_app(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], submit: bool = False) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "partnercentral-benefits", "create-benefit-application", env, ["--cli-input-json", json.dumps({
+        "Catalog": "AWS", "ClientToken": f"sy-{time.time_ns()}", "BenefitIdentifier": "ben-poccredits0001",
+        "BenefitApplicationDetails": PCBEN_DETAILS, "PartnerContacts": [{"Email": "partner@example.com", "FirstName": "Pat"}],
+    })])
+    app = str((data or {}).get("Id") or "") if isinstance(data, dict) else ""
+    if submit and app:
+        run_aws_json(aws_bin, endpoint_url, region, "partnercentral-benefits", "submit-benefit-application", env,
+                     ["--catalog", "AWS", "--identifier", app])
+    return app
+
+
+def pcben_revision(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], app: str) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "partnercentral-benefits", "get-benefit-application", env,
+                        ["--catalog", "AWS", "--identifier", app])
+    return str((data or {}).get("Revision") or "1") if isinstance(data, dict) else "1"
+
+
+def pcben_allocation(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], app: str) -> str:
+    """Wait for the approved application's allocation (review takes a few seconds)."""
+    for _ in range(40):
+        data = run_aws_json(aws_bin, endpoint_url, region, "partnercentral-benefits", "list-benefit-allocations", env,
+                            ["--catalog", "AWS", "--benefit-application-identifiers", app])
+        items = (data or {}).get("BenefitAllocationSummaries") if isinstance(data, dict) else None
+        if items:
+            return str(items[0].get("Id") or "")
+        time.sleep(0.25)
+    return "benalloc-missing0000000"
+
+
+def pcben_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared draft application and an approved one; state changes get applications of their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("partnercentralbenefits", {})
+    if not state.get("app"):
+        state["app"] = pcben_new_app(aws_bin, endpoint_url, region, env)
+        state["approved"] = pcben_new_app(aws_bin, endpoint_url, region, env, submit=True)
+    app = str(state["app"])
+    arn = f"arn:aws:partnercentral:us-east-1:123456789012:catalog/AWS/benefit-application/{app}"
+    base = {"Catalog": "AWS"}
+    if op == "CreateBenefitApplication":
+        return {**base, "ClientToken": f"sy-{time.time_ns()}", "Name": "Coverage POC", "Description": "Stackyard coverage",
+                "BenefitIdentifier": "ben-poccredits0001", "FulfillmentTypes": ["CREDITS"], "BenefitApplicationDetails": PCBEN_DETAILS,
+                "Tags": [{"Key": "team", "Value": "alliances"}], "PartnerContacts": [{"Email": "partner@example.com"}],
+                "FileDetails": [{"FileURI": "s3://stackyard-docs/poc-plan.pdf", "BusinessUseCase": "Project plan"}]}
+    if op == "UpdateBenefitApplication":
+        return {**base, "ClientToken": f"sy-{time.time_ns()}", "Identifier": app, "Description": f"updated {time.time_ns()}",
+                "Revision": pcben_revision(aws_bin, endpoint_url, region, env, app)}
+    if op == "AmendBenefitApplication":
+        fresh = pcben_new_app(aws_bin, endpoint_url, region, env, submit=True)
+        return {**base, "ClientToken": f"sy-{time.time_ns()}", "Identifier": fresh, "AmendmentReason": "Customer renamed",
+                "Revision": pcben_revision(aws_bin, endpoint_url, region, env, fresh),
+                "Amendments": [{"FieldPath": "BenefitApplicationDetails.CustomerName", "NewValue": "Example Holdings"}]}
+    if op == "SubmitBenefitApplication":
+        return {**base, "Identifier": pcben_new_app(aws_bin, endpoint_url, region, env)}
+    if op == "RecallBenefitApplication":
+        return {**base, "Identifier": pcben_new_app(aws_bin, endpoint_url, region, env, submit=True), "Reason": "Needs edits",
+                "ClientToken": f"sy-{time.time_ns()}"}
+    if op == "CancelBenefitApplication":
+        return {**base, "ClientToken": f"sy-{time.time_ns()}", "Identifier": pcben_new_app(aws_bin, endpoint_url, region, env),
+                "Reason": "No longer needed"}
+    if op == "AssociateBenefitApplicationResource":
+        return {**base, "BenefitApplicationIdentifier": app,
+                "ResourceArn": f"arn:aws:partnercentral:us-east-1:123456789012:catalog/AWS/opportunity/O{time.time_ns()}"}
+    if op == "DisassociateBenefitApplicationResource":
+        res = f"arn:aws:partnercentral:us-east-1:123456789012:catalog/AWS/opportunity/O{time.time_ns()}"
+        run_aws_json(aws_bin, endpoint_url, region, "partnercentral-benefits", "associate-benefit-application-resource", env,
+                     ["--catalog", "AWS", "--benefit-application-identifier", app, "--resource-arn", res])
+        return {**base, "BenefitApplicationIdentifier": app, "ResourceArn": res}
+    if op == "GetBenefitApplication":
+        return {**base, "Identifier": app}
+    if op == "ListBenefitApplications":
+        return {**base, "BenefitIdentifiers": ["ben-poccredits0001"], "MaxResults": 50}
+    if op == "GetBenefit":
+        return {**base, "Identifier": "ben-poccredits0001"}
+    if op == "ListBenefits":
+        return {**base, "Status": ["ACTIVE"], "MaxResults": 20}
+    if op == "GetBenefitAllocation":
+        return {**base, "Identifier": pcben_allocation(aws_bin, endpoint_url, region, env, str(state["approved"]))}
+    if op == "ListBenefitAllocations":
+        pcben_allocation(aws_bin, endpoint_url, region, env, str(state["approved"]))
+        return {**base, "FulfillmentTypes": ["CREDITS"], "MaxResults": 50}
+    if op == "TagResource":
+        return {"resourceArn": arn, "tags": [{"Key": "env", "Value": "coverage"}]}
+    if op == "UntagResource":
+        return {"resourceArn": arn, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": arn}
+    return payload
+
+
+PCCHAN_ACCOUNT = "123456789012"
+
+
+def pcchan_call(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, body: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, "partnercentral-channel", op, env, ["--cli-input-json", json.dumps(body)])
+    return data if isinstance(data, dict) else {}
+
+
+def pcchan_new_pma(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], accept: bool) -> str:
+    """A program management account; accepted ones turn ACTIVE."""
+    pma = str((pcchan_call(aws_bin, endpoint_url, region, env, "create-program-management-account", {
+        "catalog": "AWS", "program": "MANAGED_SERVICES_PROVIDER", "displayName": f"sy-{time.time_ns() % 10**12}",
+        "accountId": PCCHAN_ACCOUNT, "type": "MANAGED_SERVICES",
+    }).get("programManagementAccountDetail") or {}).get("id") or "")
+    if accept and pma:
+        pcchan_call(aws_bin, endpoint_url, region, env, "accept-channel-handshake",
+                    {"catalog": "AWS", "identifier": pcchan_pma_handshake(aws_bin, endpoint_url, region, env, pma)})
+    return pma
+
+
+def pcchan_pma_handshake(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], pma: str) -> str:
+    items = pcchan_call(aws_bin, endpoint_url, region, env, "list-channel-handshakes", {
+        "catalog": "AWS", "handshakeType": "PROGRAM_MANAGEMENT_ACCOUNT", "participantType": "RECEIVER",
+        "associatedResourceIdentifiers": [pma],
+    }).get("items") or [{}]
+    return str(items[0].get("id") or "ch-missing00000")
+
+
+def pcchan_new_rel(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], pma: str) -> str:
+    return str((pcchan_call(aws_bin, endpoint_url, region, env, "create-relationship", {
+        "catalog": "AWS", "associationType": "MANAGED_SERVICES_END_CUSTOMER", "programManagementAccountIdentifier": pma,
+        "associatedAccountId": f"{time.time_ns() % 10**12:012d}", "displayName": "Example Corp", "sector": "COMMERCIAL",
+    }).get("relationshipDetail") or {}).get("id") or "")
+
+
+def pcchan_contract_payload(pma: str, rel: str) -> dict:
+    return {"catalog": "AWS", "contractType": "MANAGED_SERVICES_ATTESTATION", "clientToken": f"sy-{time.time_ns()}", "payload": {
+        "managedServicesAttestationPayload": {
+            "legalEntityName": "Example Corp", "relationshipIdentifier": rel, "programManagementAccountIdentifier": pma,
+            "endDate": "2030-01-01T00:00:00Z", "supportedServices": ["MONITORING", "PATCHING"],
+            "legalEntityAddress": {"city": "Seattle", "stateOrRegion": "WA", "postalCode": "98101", "countryCode": "US", "addressLine": "1 Main St"},
+            "signatoryName": "Sam Signer", "signatoryEmail": "sam@example.com",
+        }}}
+
+
+def pcchan_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """An active PMA with a relationship and contract; state changes get resources of their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("partnercentralchannel", {})
+    if not state.get("pma"):
+        pma = pcchan_new_pma(aws_bin, endpoint_url, region, env, accept=True)
+        rel = pcchan_new_rel(aws_bin, endpoint_url, region, env, pma)
+        contract = pcchan_call(aws_bin, endpoint_url, region, env, "create-channel-contract", pcchan_contract_payload(pma, rel))
+        state.update(pma=pma, rel=rel, contract=str((contract.get("channelContractDetail") or {}).get("id") or ""))
+    pma, rel = str(state["pma"]), str(state["rel"])
+    arn = f"arn:aws:partnercentral:us-east-1:{PCCHAN_ACCOUNT}:catalog/AWS/program-management-account/{pma}"
+    base = {"catalog": "AWS"}
+    if op == "CreateProgramManagementAccount":
+        return {**base, "program": "SOLUTION_PROVIDER", "displayName": f"sy-{time.time_ns() % 10**12}", "accountId": PCCHAN_ACCOUNT,
+                "clientToken": f"sy-{time.time_ns()}", "type": "RESALE_BILLING_TRANSFER", "tags": [{"key": "team", "value": "channel"}]}
+    if op == "UpdateProgramManagementAccount":
+        return {**base, "identifier": pma, "displayName": f"sy-{time.time_ns() % 10**12}"}
+    if op == "DeleteProgramManagementAccount":
+        return {**base, "identifier": pcchan_new_pma(aws_bin, endpoint_url, region, env, accept=False)}
+    if op == "ListProgramManagementAccounts":
+        return {**base, "programs": ["MANAGED_SERVICES_PROVIDER"], "sort": {"sortOrder": "Descending", "sortBy": "UpdatedAt"}, "maxResults": 50}
+    if op in {"AcceptChannelHandshake", "RejectChannelHandshake", "CancelChannelHandshake"}:
+        fresh = pcchan_new_pma(aws_bin, endpoint_url, region, env, accept=False)
+        return {**base, "identifier": pcchan_pma_handshake(aws_bin, endpoint_url, region, env, fresh)}
+    if op == "CreateChannelHandshake":
+        return {**base, "handshakeType": "START_SERVICE_PERIOD",
+                "associatedResourceIdentifier": pcchan_new_rel(aws_bin, endpoint_url, region, env, pma), "clientToken": f"sy-{time.time_ns()}",
+                "payload": {"startServicePeriodPayload": {"programManagementAccountIdentifier": pma, "note": "Coverage",
+                                                          "servicePeriodType": "MINIMUM_NOTICE_PERIOD", "minimumNoticeDays": "30"}}}
+    if op == "ListChannelHandshakes":
+        return {**base, "handshakeType": "PROGRAM_MANAGEMENT_ACCOUNT", "participantType": "SENDER", "maxResults": 50}
+    if op == "CreateRelationship":
+        return {**base, "associationType": "DOWNSTREAM_SELLER", "programManagementAccountIdentifier": pma,
+                "associatedAccountId": f"{time.time_ns() % 10**12:012d}", "displayName": "Reseller", "sector": "COMMERCIAL",
+                "resaleAccountModel": "SOLUTION_PROVIDER", "clientToken": f"sy-{time.time_ns()}"}
+    if op == "GetRelationship":
+        return {**base, "programManagementAccountIdentifier": pma, "identifier": rel}
+    if op == "UpdateRelationship":
+        return {**base, "programManagementAccountIdentifier": pma, "identifier": rel, "displayName": f"cust-{time.time_ns() % 10**6}"}
+    if op == "DeleteRelationship":
+        return {**base, "programManagementAccountIdentifier": pma,
+                "identifier": pcchan_new_rel(aws_bin, endpoint_url, region, env, pma)}
+    if op == "ListRelationships":
+        return {**base, "programManagementAccountIdentifiers": [pma], "maxResults": 50}
+    if op == "CreateChannelContract":
+        return pcchan_contract_payload(pma, pcchan_new_rel(aws_bin, endpoint_url, region, env, pma))
+    if op == "GetChannelContract":
+        return {**base, "identifier": str(state["contract"])}
+    if op == "CancelChannelContract":
+        fresh = pcchan_call(aws_bin, endpoint_url, region, env, "create-channel-contract",
+                            pcchan_contract_payload(pma, pcchan_new_rel(aws_bin, endpoint_url, region, env, pma)))
+        return {**base, "identifier": str((fresh.get("channelContractDetail") or {}).get("id") or ""), "reason": "Customer left"}
+    if op == "ListChannelContracts":
+        return {**base, "contractType": "MANAGED_SERVICES_ATTESTATION", "statuses": ["PENDING", "ACCEPTED"], "maxResults": 50}
+    if op == "TagResource":
+        return {"resourceArn": arn, "tags": [{"key": "env", "value": "coverage"}]}
+    if op == "UntagResource":
+        return {"resourceArn": arn, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": arn}
+    return payload
+
+
+# ---- Identity batch: Account Access (+ Runtime), IAM Toolbox, Sign-In,
+# SupportAuthZ and Signer Data ----
+
+AACC_INSTANCE = "arn:aws:sso:::instance/ssoins-0000000000000000"
+AACC_SEED_USER = "0000000011-00000000-0000-0000-0000-000000000011"
+AACC_SEED_GROUP = "0000000012-00000000-0000-0000-0000-000000000012"
+AACC_ROLE = "arn:aws:iam::123456789012:role/stackyard-role"
+SGIN_CLIENT = "arn:aws:signin:::devtools/same-device"
+SGIN_REDIRECT = "http://127.0.0.1:8400/oauth/callback"
+SGIN_CALLER = "arn:aws:iam::123456789012:user/stackyard"
+SGIN_POLICY_URI = "arn:aws:signin:us-east-1:123456789012:resource-policy"
+SGND_PLATFORM = "AWSLambda-SHA384-ECDSA"
+
+_IDENTITY_BATCH_RAW_ROUTES: dict[str, dict[str, tuple[str, str]]] = {}
+
+# Sign-In's control-plane operations resolve to the fixed signin.{Region}.api.aws
+# endpoint whatever --endpoint-url says (IsControlPlane in the endpoint rules),
+# so the CLI can't reach Stackyard with them; they are sent signed and direct.
+SIGNIN_CONTROL_PLANE_OPERATIONS = {
+    "BatchRevokeSessions", "DeleteConsoleAuthorizationConfiguration", "DeleteResourcePermissionStatement",
+    "GetConsoleAuthorizationConfiguration", "GetResourcePolicy", "GetSession", "ListResourcePermissionStatements",
+    "ListSessions", "PutConsoleAuthorizationConfiguration", "PutResourcePermissionStatement",
+}
+
+
+def identity_batch_raw_routes(service: str) -> dict[str, tuple[str, str]]:
+    """Method and path per operation, read from the service's route catalog."""
+    if service not in _IDENTITY_BATCH_RAW_ROUTES:
+        routes: dict[str, tuple[str, str]] = {}
+        ops_path = REPO_ROOT / f"internal/server/{service}_ops.go"
+        if ops_path.exists():
+            pattern = re.compile(r'\{Name:\s*"([^"]+)",\s*Method:\s*"([^"]+)",\s*URI:\s*"([^"]+)"')
+            for name, method, uri in pattern.findall(ops_path.read_text(encoding="utf-8")):
+                routes[name] = (method, uri)
+        _IDENTITY_BATCH_RAW_ROUTES[service] = routes
+    return _IDENTITY_BATCH_RAW_ROUTES[service]
+
+
+def identity_batch_http(
+    method: str, url: str, body: dict | None, headers: dict[str, str]
+) -> tuple[int, dict]:
+    """Send a JSON request and decode the JSON reply ({} when it has none)."""
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urlrequest.Request(url, data=data, method=method, headers={"Content-Type": "application/json", **headers})
+    try:
+        with urlrequest.urlopen(req, timeout=10) as resp:
+            status, text = int(resp.status), resp.read().decode("utf-8", errors="replace")
+    except urlerror.HTTPError as err:
+        status, text = int(err.code), err.read().decode("utf-8", errors="replace")
+    except (urlerror.URLError, OSError) as exc:
+        print(f"identity batch request {url} failed: {exc}", file=sys.stderr)
+        return 0, {}
+    try:
+        parsed = json.loads(text) if text.strip() else {}
+    except json.JSONDecodeError:
+        parsed = {}
+    return status, parsed if isinstance(parsed, dict) else {}
+
+
+def sgin_raw(endpoint_url: str, region: str, env: dict[str, str], path: str, body: dict) -> dict:
+    """A signed Sign-In control-plane call (the CLI can't send these to Stackyard)."""
+    url = endpoint_url.rstrip("/") + path
+    raw = json.dumps(body).encode("utf-8")
+    headers = sigv4_sign(
+        method="POST", url=url, body=raw, service="signin", region=region,
+        access_key=env.get("AWS_ACCESS_KEY_ID", ""), secret_key=env.get("AWS_SECRET_ACCESS_KEY", ""),
+        session_token=env.get("AWS_SESSION_TOKEN", ""), extra_headers={"Content-Type": "application/json"},
+    )
+    return identity_batch_http("POST", url, body, headers)[1]
+
+
+def aacc_app(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    """The account's application (created if needed), waited on until ACTIVE."""
+    created = run_aws_json(aws_bin, endpoint_url, region, "account-access", "create-application", env, [
+        "--identity-source", json.dumps({"identityCenter": {"instanceArn": AACC_INSTANCE}}),
+    ])
+    arn = str((created or {}).get("applicationArn") or "") if isinstance(created, dict) else ""
+    for _ in range(40):
+        data = run_aws_json(aws_bin, endpoint_url, region, "account-access", "get-application", env, ["--application-arn", arn])
+        if isinstance(data, dict) and data.get("status") == "ACTIVE":
+            return {"arn": arn, "tenant": str(data.get("tenantId") or "")}
+        time.sleep(0.1)
+    return {"arn": arn, "tenant": ""}
+
+
+def aacc_entitle(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], app: str, principal: dict) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "account-access", "create-entitlement", env, [
+        "--application-arn", app, "--entitlement",
+        json.dumps({"principalRole": {"principal": {"identityCenter": principal}, "roleArn": AACC_ROLE}}),
+    ])
+    return str((data or {}).get("entitlementId") or "") if isinstance(data, dict) else ""
+
+
+def accountaccess_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """The account's one application (recreated after DeleteApplication) and its entitlements."""
+    op = endpoint.operation
+    app = aacc_app(aws_bin, endpoint_url, region, env)["arn"]
+    if op == "CreateApplication":
+        return {"identitySource": {"identityCenter": {"instanceArn": AACC_INSTANCE}}, "tags": {"team": "identity"}}
+    if op in {"GetApplication", "DeleteApplication"}:
+        return {"applicationArn": app}
+    if op == "ListApplications":
+        return {"maxResults": 10}
+    if op == "CreateEntitlement":
+        return {"applicationArn": app, "entitlement": {"principalRole": {
+            "principal": {"identityCenter": {"userId": AACC_SEED_USER}}, "roleArn": AACC_ROLE}}}
+    if op == "GetEntitlement":
+        return {"applicationArn": app, "entitlementId": aacc_entitle(aws_bin, endpoint_url, region, env, app, {"userId": AACC_SEED_USER})}
+    if op == "DeleteEntitlement":
+        return {"applicationArn": app, "entitlementId": aacc_entitle(aws_bin, endpoint_url, region, env, app, {"groupId": AACC_SEED_GROUP})}
+    if op == "ListEntitlements":
+        return {"applicationArn": app, "filter": {"principalRole": {"account": "123456789012"}}, "maxResults": 10}
+    if op == "TagResource":
+        return {"resourceArn": app, "tags": {"env": "coverage"}}
+    if op == "UntagResource":
+        return {"resourceArn": app, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": app}
+    return payload
+
+
+def run_accountaccessruntime_endpoint(
+    aws_bin: str, endpoint: Endpoint, endpoint_url: str, region: str, env: dict[str, str]
+) -> tuple[bool, str]:
+    """The runtime authenticates with bearer tokens, which the CLI sends only
+    over HTTPS; sign in through the Stackyard helper and call it directly."""
+    app = aacc_app(aws_bin, endpoint_url, region, env)
+    aacc_entitle(aws_bin, endpoint_url, region, env, app["arn"], {"userId": AACC_SEED_USER})
+    base = endpoint_url.rstrip("/")
+    status, signin = identity_batch_http("POST", f"{base}/_stackyard/account-access/tenants/{app['tenant']}/tokens",
+                                         {"userId": AACC_SEED_USER}, {})
+    token = str(signin.get("accessToken") or "")
+    if status != 200 or not token:
+        return False, f"sign-in helper: http {status}"
+    if endpoint.operation == "ListRoles":
+        path, query, key = "/access", {"tenantId": app["tenant"], "maxResults": "10"}, "roles"
+    else:
+        path, key = "/access/credentials", "credentialsDetails"
+        query = {"tenantId": app["tenant"], "roleArn": AACC_ROLE, "accessType": "PROGRAMMATIC_ACCESS",
+                 "sessionName": "coverage", "sessionDuration": "900"}
+    status, body = identity_batch_http("GET", f"{base}{path}?{urlparse.urlencode(query)}", None, {"Authorization": f"Bearer {token}"})
+    if status != 200 or key not in body:
+        return False, f"http {status}: {json.dumps(body)[:300]}"
+    return True, "ok(raw_bearer)"
+
+
+def sgin_login(endpoint_url: str) -> dict:
+    """Authorize through the Stackyard helper; returns the code and verifier."""
+    verifier = uuid.uuid4().hex + uuid.uuid4().hex
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    _, auth = identity_batch_http("POST", endpoint_url.rstrip("/") + "/_stackyard/signin/authorize", {
+        "clientId": SGIN_CLIENT, "redirectUri": SGIN_REDIRECT, "codeChallenge": challenge, "codeChallengeMethod": "S256",
+    }, {})
+    return {"code": str(auth.get("code") or ""), "verifier": verifier}
+
+
+def sgin_refresh_token(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """A fresh sign-in session's refresh token."""
+    login = sgin_login(endpoint_url)
+    data = run_aws_json(aws_bin, endpoint_url, region, "signin", "create-o-auth2-token", env, ["--token-input", json.dumps({
+        "clientId": SGIN_CLIENT, "grantType": "authorization_code", "code": login["code"],
+        "redirectUri": SGIN_REDIRECT, "codeVerifier": login["verifier"],
+    })])
+    out = (data or {}).get("tokenOutput") if isinstance(data, dict) else None
+    return str((out or {}).get("refreshToken") or "")
+
+
+def sgin_session(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    refresh = sgin_refresh_token(aws_bin, endpoint_url, region, env)
+    data = run_aws_json(aws_bin, endpoint_url, region, "signin", "introspect-oauth2-token-with-iam", env, ["--token", refresh])
+    return str((data or {}).get("signinSession") or "") if isinstance(data, dict) else ""
+
+
+def sgin_statement(endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """A permission statement that never denies the caller (who is excluded)."""
+    listed = sgin_raw(endpoint_url, region, env, "/list-resource-permission-statements", {})
+    statements = listed.get("permissionStatements") or []
+    if len(statements) >= 10:
+        for stmt in statements:
+            sgin_raw(endpoint_url, region, env, "/delete-resource-permission-statement", {"statementId": stmt.get("sid")})
+    n = time.time_ns()
+    out = sgin_raw(endpoint_url, region, env, "/put-resource-permission-statement", {
+        "sourceIp": f"10.{(n >> 16) % 256}.{(n >> 8) % 256}.0/24", "excludedPrincipal": SGIN_CALLER,
+    })
+    return str(out.get("statementId") or "")
+
+
+def signin_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Sign-in sessions start at the Stackyard authorize helper; each call that
+    consumes or revokes a token gets a session of its own."""
+    op = endpoint.operation
+    if op == "CreateOAuth2Token":
+        login = sgin_login(endpoint_url)
+        return {"tokenInput": {"clientId": SGIN_CLIENT, "grantType": "authorization_code", "code": login["code"],
+                               "redirectUri": SGIN_REDIRECT, "codeVerifier": login["verifier"]}}
+    if op == "CreateOAuth2TokenWithIAM":
+        return {"grantType": "client_credentials", "resource": "https://api.example.com"}
+    if op == "CreateBearerToken":
+        return {"grantType": "client_credentials", "resource": "https://api.example.com", "durationSeconds": 900}
+    if op == "CreateOAuth2TokenWithTokenExchange":
+        data = run_aws_json(aws_bin, endpoint_url, region, "signin", "create-oauth2-token-with-iam", env,
+                            ["--grant-type", "client_credentials", "--resource", "https://api.example.com"])
+        subject = str((data or {}).get("accessToken") or "") if isinstance(data, dict) else ""
+        return {"grantType": "urn:ietf:params:oauth:grant-type:token-exchange", "subjectToken": subject,
+                "subjectTokenType": "urn:ietf:params:oauth:token-type:access_token", "resource": "https://other.example.com"}
+    if op == "IntrospectOAuth2TokenWithIAM":
+        return {"token": sgin_refresh_token(aws_bin, endpoint_url, region, env), "tokenTypeHint": "refresh_token"}
+    if op == "RevokeOAuth2TokenWithIAM":
+        return {"token": sgin_refresh_token(aws_bin, endpoint_url, region, env)}
+    if op == "GetSession":
+        return {"sessionArn": sgin_session(aws_bin, endpoint_url, region, env)}
+    if op == "BatchRevokeSessions":
+        return {"sessionArns": [sgin_session(aws_bin, endpoint_url, region, env)], "reason": "coverage"}
+    if op == "ListSessions":
+        return {"maxResults": 10, "status": "ACTIVE"}
+    if op == "PutResourcePermissionStatement":
+        sgin_statement(endpoint_url, region, env)  # keeps the policy under its quota
+        n = time.time_ns()
+        return {"sourceIp": f"172.16.{(n >> 8) % 256}.0/24", "excludedPrincipal": SGIN_CALLER}
+    if op == "DeleteResourcePermissionStatement":
+        return {"statementId": sgin_statement(endpoint_url, region, env)}
+    if op == "GetResourcePolicy":
+        sgin_statement(endpoint_url, region, env)
+        return {}
+    if op == "ListResourcePermissionStatements":
+        return {"maxResults": 10}
+    if op in {"GetConsoleAuthorizationConfiguration", "PutConsoleAuthorizationConfiguration", "DeleteConsoleAuthorizationConfiguration"}:
+        return {"targetId": "123456789012"}
+    return payload
+
+
+def iamtoolbox_authorization_id(endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """Deny a sign-in with a Sign-In perimeter statement and return the authorization ID."""
+    state = RUNTIME_STATE.setdefault("iamtoolbox", {})
+    if state.get("id"):
+        return str(state["id"])
+    stmt = sgin_raw(endpoint_url, region, env, "/put-resource-permission-statement", {"sourceIp": "203.0.113.0/24"})
+    login = sgin_login(endpoint_url)
+    verifier = login["verifier"]
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    _, denied = identity_batch_http("POST", endpoint_url.rstrip("/") + "/_stackyard/signin/authorize", {
+        "clientId": SGIN_CLIENT, "redirectUri": SGIN_REDIRECT, "codeChallenge": challenge, "codeChallengeMethod": "S256",
+    }, {})
+    if stmt.get("statementId"):
+        sgin_raw(endpoint_url, region, env, "/delete-resource-permission-statement", {"statementId": stmt["statementId"]})
+    state["id"] = str(denied.get("authorizationId") or "")
+    return str(state["id"])
+
+
+def iamtoolbox_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Authorization details recorded for a sign-in the Sign-In policy denied."""
+    auth_id = iamtoolbox_authorization_id(endpoint_url, region, env)
+    if endpoint.operation == "GetRequestAuthorizationPolicy":
+        return {"authorizationId": auth_id, "policyUri": SGIN_POLICY_URI}
+    if endpoint.operation == "GetRequestAuthorizationDetails":
+        return {"authorizationId": auth_id}
+    return payload
+
+
+def sauthz_permit_body(name: str, key: str) -> dict:
+    return {"name": name, "description": "Stackyard coverage", "supportCaseDisplayId": "case-coverage",
+            "permit": {"actions": {"actions": ["ec2:DescribeInstances"]}, "resources": {"allResourcesInRegion": {}}},
+            "signingKeyInfo": {"kmsKey": key}, "tags": {"team": "support"}}
+
+
+def sauthz_new_permit(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], key: str) -> str:
+    body = sauthz_permit_body(f"coverage{time.time_ns()}", key)
+    data = run_aws_json(aws_bin, endpoint_url, region, "supportauthz", "create-support-permit", env, ["--cli-input-json", json.dumps(body)])
+    return str((data or {}).get("arn") or "") if isinstance(data, dict) else ""
+
+
+def supportauthz_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared permit signed with an ECC_NIST_P384 KMS key; deletes get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("supportauthz", {})
+    if not state.get("key"):
+        key = run_aws_json(aws_bin, endpoint_url, region, "kms", "create-key", env,
+                           ["--key-spec", "ECC_NIST_P384", "--key-usage", "SIGN_VERIFY", "--description", "supportauthz coverage"])
+        state["key"] = str(((key or {}).get("KeyMetadata") or {}).get("Arn") or "") if isinstance(key, dict) else ""
+        state["permit"] = sauthz_new_permit(aws_bin, endpoint_url, region, env, str(state["key"]))
+    key, permit = str(state["key"]), str(state["permit"])
+    if op == "CreateSupportPermit":
+        return {**sauthz_permit_body(f"coverage{time.time_ns()}", key), "clientToken": uuid.uuid4().hex}
+    if op == "GetSupportPermit":
+        return {"supportPermitIdentifier": permit}
+    if op == "DeleteSupportPermit":
+        return {"supportPermitIdentifier": sauthz_new_permit(aws_bin, endpoint_url, region, env, key)}
+    if op == "ListSupportPermits":
+        return {"supportPermitStatuses": ["ACTIVE"], "maxResults": 50}
+    if op == "ListActions":
+        return {"service": "ec2"}
+    if op == "GetAction":
+        return {"action": "ec2:DescribeInstances"}
+    if op == "ListSupportPermitRequests":
+        return {"maxResults": 50}
+    if op == "RejectSupportPermitRequest":
+        _, req = identity_batch_http("POST", endpoint_url.rstrip("/") + "/_stackyard/supportauthz/permit-requests", {
+            "supportCaseDisplayId": f"case-{time.time_ns()}",
+            "permit": {"actions": {"allActions": {}}, "resources": {"resources": ["arn:aws:ec2:us-east-1:123456789012:instance/i-0abc"]}},
+        }, {})
+        return {"requestArn": str(req.get("requestArn") or "")}
+    if op == "TagResource":
+        return {"resourceArn": permit, "tags": {"env": "coverage"}}
+    if op == "UntagResource":
+        return {"resourceArn": permit, "tagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": permit}
+    return payload
+
+
+def signerdata_cli_endpoint(endpoint_url: str) -> str:
+    """Signer Data shares Signer's paths and signing name and is told apart by
+    its data-signer host; the CLI reaches it through Stackyard as an HTTP proxy
+    (see cloudfrontkeyvaluestore_cli_env), so the host needs no DNS."""
+    parsed = urlparse.urlparse(endpoint_url)
+    return f"http://data-signer.localhost:{parsed.port or 80}"
+
+
+def signerdata_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A revoked signing profile version and a revoked signing job from the Signer API."""
+    state = RUNTIME_STATE.setdefault("signerdata", {})
+    if not state.get("profile"):
+        name = f"coverage{time.time_ns() % 10**12}"
+        profile = run_aws_json(aws_bin, endpoint_url, region, "signer", "put-signing-profile", env,
+                               ["--profile-name", name, "--platform-id", SGND_PLATFORM])
+        version_arn = str((profile or {}).get("profileVersionArn") or "") if isinstance(profile, dict) else ""
+        run_aws_json(aws_bin, endpoint_url, region, "signer", "revoke-signing-profile", env, [
+            "--profile-name", name, "--profile-version", version_arn.rsplit("/", 1)[-1], "--reason", "coverage",
+            "--effective-time", "2026-01-01T00:00:00Z",
+        ])
+        state["profile"] = version_arn
+        name2 = f"{name}j"
+        run_aws_json(aws_bin, endpoint_url, region, "signer", "put-signing-profile", env, ["--profile-name", name2, "--platform-id", SGND_PLATFORM])
+        job = run_aws_json(aws_bin, endpoint_url, region, "signer", "start-signing-job", env, [
+            "--source", json.dumps({"s3": {"bucketName": "coverage-src", "key": "app.zip", "version": "1"}}),
+            "--destination", json.dumps({"s3": {"bucketName": "coverage-dst"}}), "--profile-name", name2,
+        ])
+        job_id = str((job or {}).get("jobId") or "") if isinstance(job, dict) else ""
+        run_aws_json(aws_bin, endpoint_url, region, "signer", "revoke-signature", env, ["--job-id", job_id, "--reason", "coverage"])
+        state["job"] = f"arn:aws:signer:{region}:123456789012:/signing-jobs/{job_id}"
+    if endpoint.operation == "GetRevocationStatus":
+        return {"signatureTimestamp": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "platformId": SGND_PLATFORM, "profileVersionArn": state["profile"], "jobArn": state["job"],
+                "certificateHashes": ["a1b2c3d4"]}
+    return payload
+
+
+BILL_PRIMARY_VIEW = "arn:aws:billing::123456789012:billingview/primary"
+BILL_CONTRACT = "arn:aws:billing::123456789012:contract/ppa-0001"
+
+
+def bill_new_view(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], sources: list[str] | None = None) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "billing", "create-billing-view", env, ["--cli-input-json", json.dumps({
+        "name": f"stackyard-view-{time.time_ns()}", "sourceViews": sources or [BILL_PRIMARY_VIEW],
+    })])
+    return str((data or {}).get("arn") or "") if isinstance(data, dict) else ""
+
+
+def bill_new_credit(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> tuple[str, str]:
+    """Redeem a fresh promo code and return the new credit's ID and remaining amount."""
+    code = f"SY-{time.time_ns()}"
+    run_aws_json(aws_bin, endpoint_url, region, "billing", "redeem-credits", env, ["--promo-code", code])
+    data = run_aws_json(aws_bin, endpoint_url, region, "billing", "get-credits", env,
+                        ["--account-id", "123456789012", "--start-date", "2020-01-01T00:00:00Z"])
+    for credit in (data or {}).get("credits") or [] if isinstance(data, dict) else []:
+        if credit.get("description") == f"Promo code {code}":
+            return str(credit.get("creditId") or ""), str((credit.get("remainingAmount") or {}).get("currencyAmount") or "0.00")
+    return "", "0.00"
+
+
+def bill_associate(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> None:
+    run_aws_json(aws_bin, endpoint_url, region, "billing", "associate-contract", env,
+                 ["--contract-arn", BILL_CONTRACT, "--contract-document-id", "ppa-0001-doc"])
+
+
+def bill_attestation() -> dict:
+    return {
+        "contractArn": BILL_CONTRACT, "investmentSummaryId": "ppa1-modernize", "investmentId": "ppa1-o1",
+        "contractDocumentId": "ppa-0001-doc",
+        "approverDetails": {"name": "Ana Lopez", "title": "CFO", "email": "ana@example.com"},
+        "attestationDetails": {
+            "attestationValue": {"attestationAmount": {"currencyCode": "USD", "currencyAmount": "100.00"}},
+            "investmentDistributions": [{"accountId": "123456789012", "investmentAmount": {"currencyCode": "USD", "currencyAmount": "100.00"}}],
+        },
+    }
+
+
+def bill_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A shared custom billing view; destructive view, credit and contract operations get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("billing", {})
+    if not state.get("view"):
+        state["view"] = bill_new_view(aws_bin, endpoint_url, region, env)
+    view = str(state["view"])
+    last_month = (datetime.date.today().replace(day=1) - datetime.timedelta(days=1)).strftime("%Y-%m")
+    if op == "CreateBillingView":
+        return {"name": f"stackyard-view-{time.time_ns()}", "description": "Stackyard coverage", "sourceViews": [BILL_PRIMARY_VIEW],
+                "dataFilterExpression": {"dimensions": {"key": "LINKED_ACCOUNT", "values": ["123456789012"]}},
+                "resourceTags": [{"key": "team", "value": "finance"}]}
+    if op in {"GetBillingView", "ListSourceViewsForBillingView", "ListBillingViewSegments"}:
+        return {"arn": view}
+    if op == "UpdateBillingView":
+        return {"arn": view, "description": f"updated {time.time_ns()}"}
+    if op == "DeleteBillingView":
+        return {"arn": bill_new_view(aws_bin, endpoint_url, region, env)}
+    if op == "AssociateSourceViews":
+        return {"arn": bill_new_view(aws_bin, endpoint_url, region, env), "sourceViews": [view]}
+    if op == "DisassociateSourceViews":
+        return {"arn": bill_new_view(aws_bin, endpoint_url, region, env, [BILL_PRIMARY_VIEW, view]), "sourceViews": [view]}
+    if op == "ListBillingViews":
+        return {"maxResults": 100}
+    if op == "GetResourcePolicy":
+        return {"resourceArn": view}
+    if op == "TagResource":
+        return {"resourceArn": view, "resourceTags": [{"key": "env", "value": "coverage"}]}
+    if op == "UntagResource":
+        return {"resourceArn": view, "resourceTagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": view}
+    if op == "GetBillingPreferences":
+        return {"features": ["RI_SHARING"]}
+    if op == "UpdateBillingPreferences":
+        return {"feature": "RI_SHARING", "billingPreferencesPerKey": [{"key": "123456789012", "value": "ENABLED"}]}
+    if op == "GetCredits":
+        return {"accountId": "123456789012", "startDate": "2020-01-01T00:00:00Z"}
+    if op == "GetCreditAllocationHistory":
+        return {"accountId": "123456789012", "startDate": "2020-01-01T00:00:00Z", "endDate": "2099-01-01T00:00:00Z"}
+    if op == "RedeemCredits":
+        return {"promoCode": f"SY-{time.time_ns()}"}
+    if op == "SplitCredit":
+        credit, amount = bill_new_credit(aws_bin, endpoint_url, region, env)
+        cents = int(amount.replace(".", ""))
+        half = cents // 2
+        return {"creditId": credit, "portions": [
+            {"amount": f"{half // 100}.{half % 100:02d}", "description": "team-a"},
+            {"amount": f"{(cents - half) // 100}.{(cents - half) % 100:02d}", "description": "team-b"},
+        ]}
+    if op == "TransferCredit":
+        credit, _ = bill_new_credit(aws_bin, endpoint_url, region, env)
+        return {"creditId": credit, "destinationAccountId": "210987654321"}
+    if op == "AssociateContract":
+        return {"contractArn": BILL_CONTRACT, "contractDocumentId": "ppa-0001-doc"}
+    if op == "DisassociateContract":
+        bill_associate(aws_bin, endpoint_url, region, env)
+        return {"contractArn": BILL_CONTRACT}
+    if op in {"GetContractInformation", "ListContractualInvestmentSummaries", "ListContractualInvestmentAttestations"}:
+        return {"contractArn": BILL_CONTRACT}
+    if op == "ListContracts":
+        return {"maxResults": 10}
+    if op == "ListContractualInvestments":
+        return {"contractArn": BILL_CONTRACT, "investmentSummaryId": "ppa1-modernize"}
+    if op == "CreateContractualInvestmentAttestation":
+        bill_associate(aws_bin, endpoint_url, region, env)
+        return bill_attestation()
+    if op == "CancelContractualInvestmentAttestation":
+        bill_associate(aws_bin, endpoint_url, region, env)
+        data = run_aws_json(aws_bin, endpoint_url, region, "billing", "create-contractual-investment-attestation", env,
+                            ["--cli-input-json", json.dumps(bill_attestation())])
+        attestation = str((data or {}).get("attestationId") or "") if isinstance(data, dict) else ""
+        return {"contractArn": BILL_CONTRACT, "attestationId": attestation, "reason": "Stackyard coverage"}
+    if op in {"GetEnterpriseSupportChargeSummary", "GetEnterpriseSupportContractDetails",
+              "ListEnterpriseSupportLinkedAccountCharges", "ListBusinessSupportAccountCharges"}:
+        return {"billingMonth": last_month}
+    if op == "ListBusinessSupportSubscriptionHistory":
+        return {"accountId": "123456789012"}
+    return payload
+
+
+PRC_EC2_LIST = "arn:aws:pricing:::price-list/aws/AmazonEC2/USD/20260101000000/us-east-1"
+
+
+def pricing_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """The built-in catalog is fixed; every operation reads EC2 prices."""
+    op = endpoint.operation
+    if op == "DescribeServices":
+        return {"ServiceCode": "AmazonEC2", "FormatVersion": "aws_v1", "MaxResults": 10}
+    if op == "GetAttributeValues":
+        return {"ServiceCode": "AmazonEC2", "AttributeName": "instanceType", "MaxResults": 10}
+    if op == "GetProducts":
+        return {"ServiceCode": "AmazonEC2", "FormatVersion": "aws_v1", "MaxResults": 10,
+                "Filters": [{"Type": "TERM_MATCH", "Field": "instanceType", "Value": "t3.micro"}]}
+    if op == "ListPriceLists":
+        return {"ServiceCode": "AmazonEC2", "EffectiveDate": int(time.time()), "CurrencyCode": "USD", "RegionCode": "us-east-1"}
+    if op == "GetPriceListFileUrl":
+        return {"PriceListArn": PRC_EC2_LIST, "FileFormat": "json"}
+    return payload
+
+
+def ppm_distribution(index: int = 0) -> str:
+    """A distribution ARN no other subscription holds (index keeps ARNs made in one call apart)."""
+    return f"arn:aws:cloudfront::123456789012:distribution/E{time.time_ns()}X{index}"
+
+
+def ppm_new(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], tier: str = "FREE",
+            approval: str = "IMMEDIATE", resources: int = 1) -> tuple[str, str]:
+    data = run_aws_json(aws_bin, endpoint_url, region, "pricing-plan-manager", "create-subscription", env, ["--cli-input-json", json.dumps({
+        "planFamily": "CloudFront", "planTier": tier, "approvalMode": approval, "resourceArns": [ppm_distribution(i) for i in range(resources)],
+    })])
+    if not isinstance(data, dict):
+        return "", ""
+    return str((data.get("subscription") or {}).get("arn") or ""), str(data.get("eTag") or "")
+
+
+def ppm_active(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> tuple[str, str]:
+    """A Free subscription waited on until its sync finishes."""
+    arn, etag = ppm_new(aws_bin, endpoint_url, region, env)
+    for _ in range(20):
+        data = run_aws_json(aws_bin, endpoint_url, region, "pricing-plan-manager", "get-subscription", env, ["--arn", arn])
+        if isinstance(data, dict) and (data.get("subscription") or {}).get("status") == "ACTIVE":
+            return arn, str(data.get("eTag") or etag)
+        time.sleep(0.25)
+    return arn, etag
+
+
+def pricingplanmanager_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Each subscription change gets a subscription of its own, addressed with its current ETag."""
+    op = endpoint.operation
+    if op == "CreateSubscription":
+        return {"planFamily": "CloudFront", "planTier": "PRO", "approvalMode": "IMMEDIATE", "resourceArns": [ppm_distribution()],
+                "clientToken": f"stackyard-{time.time_ns()}"}
+    if op == "GetSubscription":
+        return {"arn": ppm_new(aws_bin, endpoint_url, region, env)[0]}
+    if op == "ListSubscriptions":
+        return {}
+    if op == "ApprovePaidSubscription":
+        arn, etag = ppm_new(aws_bin, endpoint_url, region, env, "PRO", "MANUAL")
+        return {"arn": arn, "ifMatch": etag}
+    if op == "UpdateSubscription":
+        arn, etag = ppm_active(aws_bin, endpoint_url, region, env)
+        return {"arn": arn, "ifMatch": etag, "planTier": "BUSINESS"}
+    if op == "CancelSubscription":
+        arn, etag = ppm_new(aws_bin, endpoint_url, region, env)
+        return {"arn": arn, "ifMatch": etag}
+    if op == "CancelSubscriptionChange":
+        arn, etag = ppm_new(aws_bin, endpoint_url, region, env)
+        data = run_aws_json(aws_bin, endpoint_url, region, "pricing-plan-manager", "cancel-subscription", env,
+                            ["--arn", arn, "--if-match", etag])
+        return {"arn": arn, "ifMatch": str((data or {}).get("eTag") or "") if isinstance(data, dict) else ""}
+    if op == "AssociateResourcesToSubscription":
+        arn, etag = ppm_new(aws_bin, endpoint_url, region, env)
+        return {"arn": arn, "ifMatch": etag, "resourceArns": [ppm_distribution()]}
+    if op == "DisassociateResourcesFromSubscription":
+        arn, etag = ppm_new(aws_bin, endpoint_url, region, env, resources=2)
+        data = run_aws_json(aws_bin, endpoint_url, region, "pricing-plan-manager", "get-subscription", env, ["--arn", arn])
+        resources = ((data or {}).get("subscription") or {}).get("resourceArns") or [] if isinstance(data, dict) else []
+        return {"arn": arn, "ifMatch": etag, "resourceArns": resources[:1]}
+    return payload
+
+
+def cur_definition(name: str, bucket: str, time_unit: str = "DAILY") -> dict:
+    return {
+        "ReportName": name, "TimeUnit": time_unit, "Format": "textORcsv", "Compression": "GZIP",
+        "AdditionalSchemaElements": ["RESOURCES"], "S3Bucket": bucket, "S3Prefix": "cur", "S3Region": "us-east-1",
+        "AdditionalArtifacts": ["REDSHIFT"], "RefreshClosedReports": True, "ReportVersioning": "CREATE_NEW_REPORT",
+    }
+
+
+def cur_new_report(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], bucket: str) -> str:
+    name = f"stackyard-cur-{time.time_ns()}"
+    run_aws_json(aws_bin, endpoint_url, region, "cur", "put-report-definition", env,
+                 ["--cli-input-json", json.dumps({"ReportDefinition": cur_definition(name, bucket)})])
+    return name
+
+
+def costandusagereportservice_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A bucket in Stackyard S3 and a shared report; Put and Delete get reports of their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("costandusagereportservice", {})
+    if not state.get("bucket"):
+        bucket = f"stackyard-cur-{time.time_ns()}"
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", bucket])
+        state["bucket"] = bucket
+        state["report"] = cur_new_report(aws_bin, endpoint_url, region, env, bucket)
+    bucket, report = str(state["bucket"]), str(state["report"])
+    if op == "PutReportDefinition":
+        return {"ReportDefinition": cur_definition(f"stackyard-cur-{time.time_ns()}", bucket),
+                "Tags": [{"Key": "team", "Value": "finance"}]}
+    if op == "ModifyReportDefinition":
+        return {"ReportName": report, "ReportDefinition": cur_definition(report, bucket, "HOURLY")}
+    if op == "DeleteReportDefinition":
+        return {"ReportName": cur_new_report(aws_bin, endpoint_url, region, env, bucket)}
+    if op == "DescribeReportDefinitions":
+        return {"MaxResults": 5}
+    if op == "TagResource":
+        return {"ReportName": report, "Tags": [{"Key": "env", "Value": "coverage"}]}
+    if op == "UntagResource":
+        return {"ReportName": report, "TagKeys": ["env"]}
+    if op == "ListTagsForResource":
+        return {"ReportName": report}
+    return payload
+
+
+def bcmrecommendedactions_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Actions are derived from other billing state; list every one in a single page."""
+    if endpoint.operation == "ListRecommendedActions":
+        return {"maxResults": 100, "filter": {"actions": [{"key": "SEVERITY", "matchOption": "NOT_EQUALS", "values": ["UNKNOWN"]}]}}
     return payload
 
 
@@ -43423,6 +45217,425 @@ def voiceid_hydrate_payload(
     return payload
 
 
+def ccmp_cli(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], cli: str, op: str, args: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, cli, op, env, ["--cli-input-json", json.dumps(args)])
+    return data if isinstance(data, dict) else {}
+
+
+def ccmp_new_instance(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """A Connect instance of its own, for offboarding operations."""
+    data = run_aws_json(aws_bin, endpoint_url, region, "connect", "create-instance", env, [
+        "--identity-management-type", "CONNECT_MANAGED", "--inbound-calls-enabled", "--outbound-calls-enabled",
+        "--instance-alias", cnx_unique("sycmp-")])
+    return str((data or {}).get("Id") or "")
+
+
+def ccmp_onboard(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], cli: str, instance: str) -> None:
+    """Onboard instance to Outbound Campaigns and wait for the job to succeed."""
+    args = {"connectInstanceId": instance}
+    ccmp_cli(aws_bin, endpoint_url, region, env, cli, "start-instance-onboarding-job", {**args, "encryptionConfig": {"enabled": False}})
+    for _ in range(40):
+        job = ccmp_cli(aws_bin, endpoint_url, region, env, cli, "get-instance-onboarding-job-status", args)
+        if (job.get("connectInstanceOnboardingJobStatus") or {}).get("status") == "SUCCEEDED":
+            return
+        time.sleep(0.1)
+
+
+CCMP_FLOW = "contact-flow-000001"
+CCMP_QUEUE = "queue-000001"
+CCMP_INSTANCE = "instance-000001"
+
+
+def ccmp_v1_campaign(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], states: Sequence[str] = ()) -> str:
+    cid = str(ccmp_cli(aws_bin, endpoint_url, region, env, "connectcampaigns", "create-campaign", {
+        "name": cnx_unique("sy-"), "connectInstanceId": CCMP_INSTANCE,
+        "dialerConfig": {"progressiveDialerConfig": {"bandwidthAllocation": 0.5}},
+        "outboundCallConfig": {"connectContactFlowId": CCMP_FLOW, "connectQueueId": CCMP_QUEUE}}).get("id") or "")
+    for op in states:
+        ccmp_cli(aws_bin, endpoint_url, region, env, "connectcampaigns", op, {"id": cid})
+    return cid
+
+
+def connectcampaigns_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Outbound Campaigns v1 on the seeded Connect instance; state transitions
+    and offboarding get campaigns and instances of their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("connectcampaigns", {})
+    if not state.get("campaign"):
+        ccmp_onboard(aws_bin, endpoint_url, region, env, "connectcampaigns", CCMP_INSTANCE)
+        state["campaign"] = ccmp_v1_campaign(aws_bin, endpoint_url, region, env, ["start-campaign"])
+    cid = state["campaign"]
+    arn = f"arn:aws:connect-campaigns:{region}:123456789012:campaign/{cid}"
+    inst = {"connectInstanceId": CCMP_INSTANCE}
+    if op == "CreateCampaign":
+        return {"name": cnx_unique("sy-"), "connectInstanceId": CCMP_INSTANCE, "tags": {"env": "coverage"},
+                "dialerConfig": {"predictiveDialerConfig": {"bandwidthAllocation": 1, "dialingCapacity": 0.5}},
+                "outboundCallConfig": {"connectContactFlowId": CCMP_FLOW, "connectQueueId": CCMP_QUEUE,
+                                       "answerMachineDetectionConfig": {"enableAnswerMachineDetection": True}}}
+    transitions = {"DeleteCampaign": [], "StartCampaign": [], "PauseCampaign": ["start-campaign"],
+                   "ResumeCampaign": ["start-campaign", "pause-campaign"], "StopCampaign": ["start-campaign"]}
+    if op in transitions:
+        return {"id": ccmp_v1_campaign(aws_bin, endpoint_url, region, env, transitions[op])}
+    if op in ("DeleteConnectInstanceConfig", "DeleteInstanceOnboardingJob"):
+        fresh = ccmp_new_instance(aws_bin, endpoint_url, region, env)
+        ccmp_onboard(aws_bin, endpoint_url, region, env, "connectcampaigns", fresh)
+        return {"connectInstanceId": fresh}
+    if op == "StartInstanceOnboardingJob":
+        return {**inst, "encryptionConfig": {"enabled": False}}
+    if op in ("GetConnectInstanceConfig", "GetInstanceOnboardingJobStatus"):
+        return inst
+    if op == "PutDialRequestBatch":
+        return {"id": cid, "dialRequests": [{"clientToken": cnx_unique("d"), "phoneNumber": "+15550100",
+                "expirationTime": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 3600)), "attributes": {"k": "v"}}]}
+    if op == "GetCampaignStateBatch":
+        return {"campaignIds": [cid]}
+    if op == "ListCampaigns":
+        return {"maxResults": 10, "filters": {"instanceIdFilter": {"value": CCMP_INSTANCE, "operator": "Eq"}}}
+    if op == "UpdateCampaignName":
+        return {"id": cid, "name": cnx_unique("renamed-")}
+    if op == "UpdateCampaignDialerConfig":
+        return {"id": cid, "dialerConfig": {"progressiveDialerConfig": {"bandwidthAllocation": 0.8}}}
+    if op == "UpdateCampaignOutboundCallConfig":
+        return {"id": cid, "connectContactFlowId": CCMP_FLOW, "connectSourcePhoneNumber": "+15550199"}
+    if op == "TagResource":
+        return {"arn": arn, "tags": {"team": "coverage"}}
+    if op == "UntagResource":
+        return {"arn": arn, "tagKeys": ["team"]}
+    if op == "ListTagsForResource":
+        return {"arn": arn}
+    if op in ("DescribeCampaign", "GetCampaignState"):
+        return {"id": cid}
+    return payload
+
+
+def ccmp_v2_campaign(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], states: Sequence[str] = ()) -> str:
+    cid = str(ccmp_cli(aws_bin, endpoint_url, region, env, "connectcampaignsv2", "create-campaign", ccmp_v2_create_args()).get("id") or "")
+    for op in states:
+        ccmp_cli(aws_bin, endpoint_url, region, env, "connectcampaignsv2", op, {"id": cid})
+    return cid
+
+
+CCMP_V2_TELEPHONY = {"connectQueueId": CCMP_QUEUE, "outboundMode": {"progressive": {"bandwidthAllocation": 1}},
+                     "defaultOutboundConfig": {"connectContactFlowId": CCMP_FLOW, "ringTimeout": 30}}
+CCMP_V2_SMS = {"outboundMode": {"agentless": {}}, "defaultOutboundConfig": {
+    "connectSourcePhoneNumberArn": "arn:aws:connect:us-east-1:123456789012:phone-number/p1",
+    "wisdomTemplateArn": "arn:aws:wisdom:us-east-1:123456789012:template/t1"}}
+CCMP_V2_HOURS = {"openHours": {"dailyHours": {"MONDAY": [{"startTime": "T09:00", "endTime": "T17:00"}]}}}
+CCMP_V2_SOURCE = {"eventTrigger": {"customerProfilesDomainArn": "arn:aws:profile:us-east-1:123456789012:domains/coverage"}}
+
+
+def ccmp_v2_create_args() -> dict:
+    return {"name": cnx_unique("sy2-"), "connectInstanceId": CCMP_INSTANCE, "tags": {"env": "coverage"},
+            "channelSubtypeConfig": {"telephony": CCMP_V2_TELEPHONY, "sms": CCMP_V2_SMS},
+            "source": CCMP_V2_SOURCE,
+            "communicationTimeConfig": {"localTimeZoneConfig": {"defaultTimeZone": "UTC"}, "telephony": CCMP_V2_HOURS, "sms": CCMP_V2_HOURS},
+            "entryLimitsConfig": {"maxEntryCount": 3, "minEntryInterval": "PT1H"}}
+
+
+def connectcampaignsv2_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Outbound Campaigns v2 on the seeded Connect instance; deletes, state
+    transitions and offboarding get resources of their own."""
+    op = endpoint.operation
+    cli = "connectcampaignsv2"
+    state = RUNTIME_STATE.setdefault("connectcampaignsv2", {})
+    if not state.get("campaign"):
+        ccmp_onboard(aws_bin, endpoint_url, region, env, cli, CCMP_INSTANCE)
+        state["campaign"] = ccmp_v2_campaign(aws_bin, endpoint_url, region, env, ["start-campaign"])
+    cid = state["campaign"]
+    arn = f"arn:aws:connect-campaigns:{region}:123456789012:campaign/{cid}"
+    inst = {"connectInstanceId": CCMP_INSTANCE}
+    lam = {"lambda": {"functionArn": f"arn:aws:lambda:{region}:123456789012:function:sycov"}}
+    limits = {"allChannelSubtypes": {"communicationLimitsList": [{"maxCountPerRecipient": 2, "frequency": 1, "unit": "DAY"}]}}
+    if op == "CreateCampaign":
+        return {**ccmp_v2_create_args(), "schedule": {"startTime": "2026-01-01T00:00:00Z", "endTime": "2030-01-01T00:00:00Z"},
+                "communicationLimitsOverride": {**limits, "instanceLimitsHandling": "OPT_IN"}}
+    transitions = {"DeleteCampaign": [], "StartCampaign": [], "PauseCampaign": ["start-campaign"],
+                   "ResumeCampaign": ["start-campaign", "pause-campaign"], "StopCampaign": ["start-campaign"]}
+    if op in transitions:
+        return {"id": ccmp_v2_campaign(aws_bin, endpoint_url, region, env, transitions[op])}
+    if op == "DeleteCampaignChannelSubtypeConfig":
+        return {"id": ccmp_v2_campaign(aws_bin, endpoint_url, region, env), "channelSubtype": "SMS"}
+    if op == "DeleteCampaignCommunicationTime":
+        return {"id": ccmp_v2_campaign(aws_bin, endpoint_url, region, env), "config": "SMS"}
+    if op == "DeleteCampaignCommunicationLimits":
+        return {"id": ccmp_v2_campaign(aws_bin, endpoint_url, region, env), "config": "ALL_CHANNEL_SUBTYPES"}
+    if op == "DeleteCampaignEntryLimits":
+        return {"id": ccmp_v2_campaign(aws_bin, endpoint_url, region, env)}
+    if op in ("DeleteConnectInstanceConfig", "DeleteInstanceOnboardingJob"):
+        fresh = ccmp_new_instance(aws_bin, endpoint_url, region, env)
+        ccmp_onboard(aws_bin, endpoint_url, region, env, cli, fresh)
+        extra = {"campaignDeletionPolicy": "DELETE_ALL"} if op == "DeleteConnectInstanceConfig" else {}
+        return {"connectInstanceId": fresh, **extra}
+    if op == "DeleteConnectInstanceIntegration":
+        ccmp_cli(aws_bin, endpoint_url, region, env, cli, "put-connect-instance-integration", {**inst, "integrationConfig": lam})
+        return {**inst, "integrationIdentifier": lam}
+    if op == "PutConnectInstanceIntegration":
+        return {**inst, "integrationConfig": {"qConnect": {"knowledgeBaseArn": f"arn:aws:wisdom:{region}:123456789012:knowledge-base/kb1"}}}
+    if op == "ListConnectInstanceIntegrations":
+        return {**inst, "maxResults": 10}
+    if op == "PutInstanceCommunicationLimits":
+        return {**inst, "communicationLimitsConfig": limits}
+    if op == "StartInstanceOnboardingJob":
+        return {**inst, "encryptionConfig": {"enabled": False}}
+    if op in ("GetConnectInstanceConfig", "GetInstanceOnboardingJobStatus", "GetInstanceCommunicationLimits"):
+        if op == "GetInstanceCommunicationLimits":
+            ccmp_cli(aws_bin, endpoint_url, region, env, cli, "put-instance-communication-limits", {**inst, "communicationLimitsConfig": limits})
+        return inst
+    expires = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 3600))
+    if op == "PutOutboundRequestBatch":
+        return {"id": cid, "outboundRequests": [{"clientToken": cnx_unique("o"), "expirationTime": expires,
+                "channelSubtypeParameters": {"telephony": {"destinationPhoneNumber": "+15550100", "attributes": {"k": "v"}}}}]}
+    if op == "PutProfileOutboundRequestBatch":
+        return {"id": cid, "profileOutboundRequests": [{"clientToken": cnx_unique("p"), "profileId": "0123456789abcdef0123456789abcdef", "expirationTime": expires}]}
+    if op == "GetCampaignStateBatch":
+        return {"campaignIds": [cid]}
+    if op == "ListCampaigns":
+        return {"maxResults": 10, "filters": {"instanceIdFilter": {"value": CCMP_INSTANCE, "operator": "Eq"}}}
+    updates = {
+        "UpdateCampaignName": {"name": cnx_unique("renamed-")},
+        "UpdateCampaignChannelSubtypeConfig": {"channelSubtypeConfig": {"telephony": CCMP_V2_TELEPHONY, "sms": CCMP_V2_SMS}},
+        "UpdateCampaignCommunicationLimits": {"communicationLimitsOverride": {**limits, "instanceLimitsHandling": "OPT_OUT"}},
+        "UpdateCampaignCommunicationTime": {"communicationTimeConfig": {"localTimeZoneConfig": {"defaultTimeZone": "UTC"}, "telephony": CCMP_V2_HOURS}},
+        "UpdateCampaignEntryLimits": {"entryLimitsConfig": {"maxEntryCount": 5, "minEntryInterval": "PT2H"}},
+        "UpdateCampaignFlowAssociation": {"connectCampaignFlowArn": f"arn:aws:connect:{region}:123456789012:instance/{CCMP_INSTANCE}/contact-flow/{CCMP_FLOW}"},
+        "UpdateCampaignSchedule": {"schedule": {"startTime": "2026-01-01T00:00:00Z", "endTime": "2031-01-01T00:00:00Z", "refreshFrequency": "PT1H"}},
+        "UpdateCampaignSource": {"source": CCMP_V2_SOURCE},
+    }
+    if op in updates:
+        return {"id": cid, **updates[op]}
+    if op == "TagResource":
+        return {"arn": arn, "tags": {"team": "coverage"}}
+    if op == "UntagResource":
+        return {"arn": arn, "tagKeys": ["team"]}
+    if op == "ListTagsForResource":
+        return {"arn": arn}
+    if op in ("DescribeCampaign", "GetCampaignState"):
+        return {"id": cid}
+    return payload
+
+
+def apint_cli(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, args: dict) -> dict:
+    return ccmp_cli(aws_bin, endpoint_url, region, env, "appintegrations", op, args)
+
+
+def apint_application(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    return apint_cli(aws_bin, endpoint_url, region, env, "create-application", {
+        "Name": cnx_unique("syapp-"), "Namespace": cnx_unique("sy.app."),
+        "ApplicationSourceConfig": {"ExternalUrlConfig": {"AccessUrl": "https://app.example.com"}}})
+
+
+def apint_data(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    return apint_cli(aws_bin, endpoint_url, region, env, "create-data-integration", {
+        "Name": cnx_unique("sydi-"), "KmsKey": "alias/coverage", "SourceURI": "Salesforce://AppFlow/orders",
+        "ScheduleConfig": {"ScheduleExpression": "rate(1 hour)", "Object": "Order"}})
+
+
+def apint_event(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    name = cnx_unique("syev-")
+    apint_cli(aws_bin, endpoint_url, region, env, "create-event-integration", {
+        "Name": name, "EventFilter": {"Source": "aws.cases"}, "EventBridgeBus": "default"})
+    return name
+
+
+def appintegrations_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """AppIntegrations applications, data integrations (with an association)
+    and event integrations on the default EventBridge bus; deletes get their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("appintegrations", {})
+    if not state.get("event"):
+        app = apint_application(aws_bin, endpoint_url, region, env)
+        di = apint_data(aws_bin, endpoint_url, region, env)
+        assoc = apint_cli(aws_bin, endpoint_url, region, env, "create-data-integration-association", {
+            "DataIntegrationIdentifier": di.get("Id"), "ClientId": "coverage", "DestinationURI": "arn://connect/coverage",
+            "ExecutionConfiguration": {"ExecutionMode": "ON_DEMAND", "OnDemandConfiguration": {"StartTime": "1700000000"}}})
+        state.update({"app": app.get("Id"), "app_arn": app.get("Arn"), "di": di.get("Id"), "di_arn": di.get("Arn"),
+                      "assoc": assoc.get("DataIntegrationAssociationId"), "event": apint_event(aws_bin, endpoint_url, region, env)})
+    app, di, ev = state["app"], state["di"], state["event"]
+    if op == "CreateApplication":
+        return {"Name": cnx_unique("syapp-"), "Namespace": cnx_unique("sy.new."), "Description": "coverage",
+                "ApplicationSourceConfig": {"ExternalUrlConfig": {"AccessUrl": "https://app.example.com", "ApprovedOrigins": ["https://example.com"]}},
+                "Subscriptions": [{"Event": "sy.app::Ping"}], "Publications": [{"Event": "sy.app::Pong", "Schema": "{}"}],
+                "Permissions": ["User.Details.View"], "Tags": {"env": "coverage"}}
+    if op == "CreateDataIntegration":
+        return {"Name": cnx_unique("sydi-"), "KmsKey": "alias/coverage", "SourceURI": "Salesforce://AppFlow/accounts",
+                "ScheduleConfig": {"ScheduleExpression": "rate(1 day)", "Object": "Account"}, "Tags": {"env": "coverage"}}
+    if op == "CreateDataIntegrationAssociation":
+        return {"DataIntegrationIdentifier": di, "ClientId": "coverage", "DestinationURI": "arn://connect/second",
+                "ExecutionConfiguration": {"ExecutionMode": "SCHEDULED", "ScheduleConfiguration": {"ScheduleExpression": "rate(1 hour)"}}}
+    if op == "CreateEventIntegration":
+        return {"Name": cnx_unique("syev-"), "Description": "coverage", "EventFilter": {"Source": "aws.cases"}, "EventBridgeBus": "default"}
+    if op == "DeleteApplication":
+        return {"Arn": apint_application(aws_bin, endpoint_url, region, env).get("Id")}
+    if op == "DeleteDataIntegration":
+        return {"DataIntegrationIdentifier": apint_data(aws_bin, endpoint_url, region, env).get("Id")}
+    if op == "DeleteEventIntegration":
+        return {"Name": apint_event(aws_bin, endpoint_url, region, env)}
+    if op in ("GetApplication", "ListApplicationAssociations"):
+        key = "Arn" if op == "GetApplication" else "ApplicationId"
+        return {key: app}
+    if op == "UpdateApplication":
+        return {"Arn": app, "Description": "updated", "IframeConfig": {"Allow": ["clipboard-write"]}}
+    if op in ("GetDataIntegration", "UpdateDataIntegration"):
+        extra = {"Description": "updated"} if op == "UpdateDataIntegration" else {}
+        return {"Identifier": di, **extra}
+    if op == "ListDataIntegrationAssociations":
+        return {"DataIntegrationIdentifier": di, "MaxResults": 10}
+    if op == "UpdateDataIntegrationAssociation":
+        return {"DataIntegrationIdentifier": di, "DataIntegrationAssociationIdentifier": state["assoc"],
+                "ExecutionConfiguration": {"ExecutionMode": "ON_DEMAND", "OnDemandConfiguration": {"StartTime": "1700000000", "EndTime": "1700003600"}}}
+    if op in ("GetEventIntegration", "UpdateEventIntegration"):
+        extra = {"Description": "updated"} if op == "UpdateEventIntegration" else {}
+        return {"Name": ev, **extra}
+    if op == "ListEventIntegrationAssociations":
+        return {"EventIntegrationName": ev, "MaxResults": 10}
+    if op in ("ListApplications", "ListDataIntegrations", "ListEventIntegrations"):
+        return {"MaxResults": 10}
+    if op == "TagResource":
+        return {"resourceArn": state["di_arn"], "tags": {"team": "coverage"}}
+    if op == "UntagResource":
+        return {"resourceArn": state["di_arn"], "tagKeys": ["team"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": state["di_arn"]}
+    return payload
+
+
+def chlth_cli(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, args: dict) -> dict:
+    return ccmp_cli(aws_bin, endpoint_url, region, env, "connecthealth", op, args)
+
+
+def chlth_scribe_body() -> bytes:
+    """A medical scribe request stream: configuration, one second of 16 kHz
+    PCM silence and the end of the session."""
+    config = {"postStreamActionSettings": {
+        "outputS3Uri": "s3://stackyard-connecthealth/notes",
+        "clinicalNoteGenerationSettings": {"noteTemplateSettings": {"managedTemplate": {"templateType": "HISTORY_AND_PHYSICAL"}}},
+        "medicalCodeGenerationSettings": {"enabled": True}},
+        "channelDefinitions": [{"channelId": 0, "participantRole": "CLINICIAN"}, {"channelId": 1, "participantRole": "PATIENT"}]}
+    return (aws_event_frame("configurationEvent", config) + aws_event_frame("binaryAudioEvent", bytes(32000))
+            + aws_event_frame("sessionControlEvent", {"type": "END_OF_SESSION"}))
+
+
+def chlth_scribe_headers(payload: dict) -> dict[str, str]:
+    return {
+        "Content-Type": "application/vnd.amazon.eventstream",
+        "x-amzn-medscribe-session-id": str(payload.get("sessionId") or ""),
+        "x-amzn-medscribe-domain-id": str(payload.get("domainId") or ""),
+        "x-amzn-medscribe-subscription-id": str(payload.get("subscriptionId") or ""),
+        "x-amzn-medscribe-language-code": "en-US",
+        "x-amzn-medscribe-sample-rate": "16000",
+        "x-amzn-medscribe-media-encoding": "pcm",
+    }
+
+
+def chlth_scribe(endpoint_url: str, region: str, env: dict[str, str], payload: dict) -> int:
+    """Run one medical scribe session (no CLI command exists for the stream)."""
+    url = endpoint_url.rstrip("/") + "/medical-scribe-stream/"
+    body = chlth_scribe_body()
+    signed = sigv4_sign(method="POST", url=url, body=body, service="health-agent", region=region,
+                        access_key=env.get("AWS_ACCESS_KEY_ID", ""), secret_key=env.get("AWS_SECRET_ACCESS_KEY", ""),
+                        session_token=env.get("AWS_SESSION_TOKEN", ""), extra_headers=chlth_scribe_headers(payload))
+    req = urlrequest.Request(url=url, method="POST", data=body, headers=signed)
+    try:
+        with urlrequest.urlopen(req, timeout=20.0) as resp:
+            resp.read()
+            return int(resp.status)
+    except urlerror.HTTPError as err:
+        return int(err.code)
+    except (urlerror.URLError, OSError):
+        return 0
+
+
+def chlth_domain(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    return str(chlth_cli(aws_bin, endpoint_url, region, env, "create-domain", {"name": cnx_unique("sy-")}).get("domainId") or "")
+
+
+def chlth_dataset(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], domain: str) -> str:
+    return str(chlth_cli(aws_bin, endpoint_url, region, env, "create-dataset", {"domainId": domain, "name": cnx_unique("syds-"), "config": {
+        "medicalCoding": {"s3InputPath": "s3://stackyard-connecthealth/in", "s3OutputPath": "s3://stackyard-connecthealth/out"}}}).get("datasetId") or "")
+
+
+CHLTH_INSIGHTS_JOB = {
+    "patientContext": {"patientId": "patient-1", "pronouns": "THEY_THEM"}, "insightsContext": {"insightsType": "PRE_VISIT"},
+    "encounterContext": {"encounterReason": "annual checkup"}, "userContext": {"role": "CLINICIAN", "userId": "clinician-1"},
+    "inputDataConfig": {"s3Sources": [{"uri": "s3://stackyard-connecthealth/records"}]},
+    "outputDataConfig": {"s3OutputPath": "s3://stackyard-connecthealth/insights"}}
+
+
+def connecthealth_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """A Connect Health domain with an active subscription, an ACTIVE dataset,
+    coding and insights jobs and a finished scribe session; deletes and
+    subscription toggles get resources of their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("connecthealth", {})
+    if not state.get("session"):
+        d = chlth_domain(aws_bin, endpoint_url, region, env)
+        sub = chlth_cli(aws_bin, endpoint_url, region, env, "create-subscription", {"domainId": d})
+        ds = chlth_dataset(aws_bin, endpoint_url, region, env, d)
+        time.sleep(0.4)  # datasets go CREATING -> ACTIVE
+        job = chlth_cli(aws_bin, endpoint_url, region, env, "start-medical-coding-job", {"domainId": d, "text": "Patient reports a cough.",
+                        "outputDataConfig": {"s3OutputPath": "s3://stackyard-connecthealth/coding"}, "datasetId": ds})
+        insights = chlth_cli(aws_bin, endpoint_url, region, env, "start-patient-insights-job", {"domainId": d, **CHLTH_INSIGHTS_JOB})
+        session = str(uuid.uuid4())
+        chlth_scribe(endpoint_url, region, env, {"domainId": d, "subscriptionId": sub.get("subscriptionId"), "sessionId": session})
+        state.update({"domain": d, "domain_arn": f"arn:aws:health-agent:{region}:123456789012:domain/{d}", "sub": sub.get("subscriptionId"),
+                      "dataset": ds, "job": job.get("jobId"), "insights": insights.get("jobId"), "session": session})
+    d, sub = state["domain"], state["sub"]
+    base = {"domainId": d}
+    if op == "CreateDomain":
+        return {"name": cnx_unique("sy-"), "kmsKeyArn": f"arn:aws:kms:{region}:123456789012:key/abcd-1234", "tags": {"env": "coverage"}}
+    if op == "DeleteDomain":
+        return {"domainId": chlth_domain(aws_bin, endpoint_url, region, env)}
+    if op == "ListDomains":
+        return {"status": "ACTIVE", "maxResults": 10}
+    if op in ("GetDomain", "CreateSubscription", "SubmitFeedback", "ListSubscriptions", "ListDatasets",
+              "StartMedicalCodingJob", "StartPatientInsightsJob", "CreateDataset"):
+        extra = {
+            "SubmitFeedback": {"artifactSourceId": state["session"], "subscriptionId": sub, "artifactType": "CLINICAL_DOC",
+                               "signedArtifactS3Uri": "s3://stackyard-connecthealth/signed/note.json", "comments": "Accurate note."},
+            "ListSubscriptions": {"maxResults": 10},
+            "ListDatasets": {"maxResults": 10},
+            "StartMedicalCodingJob": {"text": "Follow-up for hypertension.", "outputDataConfig": {"s3OutputPath": "s3://stackyard-connecthealth/coding"},
+                                      "encounterContext": {"encounterType": "IN_PERSON", "encounterReason": "follow up"}},
+            "StartPatientInsightsJob": CHLTH_INSIGHTS_JOB,
+            "CreateDataset": {"name": cnx_unique("syds-"), "config": {"medicalCoding": {
+                "s3InputPath": "s3://stackyard-connecthealth/in", "s3OutputPath": "s3://stackyard-connecthealth/out"}}},
+        }.get(op, {})
+        return {**base, **extra}
+    if op in ("ActivateSubscription", "DeactivateSubscription"):
+        fresh = str(chlth_cli(aws_bin, endpoint_url, region, env, "create-subscription", base).get("subscriptionId") or "")
+        if op == "ActivateSubscription":
+            chlth_cli(aws_bin, endpoint_url, region, env, "deactivate-subscription", {**base, "subscriptionId": fresh})
+        return {**base, "subscriptionId": fresh}
+    if op == "GetSubscription":
+        return {**base, "subscriptionId": sub}
+    if op == "GetDataset":
+        return {**base, "datasetId": state["dataset"]}
+    if op == "DeleteDataset":
+        return {**base, "datasetId": chlth_dataset(aws_bin, endpoint_url, region, env, d)}
+    if op == "GetMedicalCodingJob":
+        return {**base, "jobId": state["job"]}
+    if op == "GetPatientInsightsJob":
+        return {**base, "jobId": state["insights"]}
+    if op in ("GetMedicalScribeListeningSession", "StartMedicalScribeListeningSession"):
+        session = state["session"] if op == "GetMedicalScribeListeningSession" else str(uuid.uuid4())
+        return {**base, "subscriptionId": sub, "sessionId": session}
+    if op == "TagResource":
+        return {"resourceArn": state["domain_arn"], "tags": {"team": "coverage"}}
+    if op == "UntagResource":
+        return {"resourceArn": state["domain_arn"], "tagKeys": ["team"]}
+    if op == "ListTagsForResource":
+        return {"resourceArn": state["domain_arn"]}
+    return payload
+
+
 def hydrate_payload_with_service_state(
     aws_bin: str,
     endpoint: Endpoint,
@@ -43440,6 +45653,14 @@ def hydrate_payload_with_service_state(
         return lexruntimeservice_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "voiceid":
         return voiceid_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "bedrockdataautomation":
+        return bedrockdataautomation_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "bedrockdataautomationruntime":
+        return bedrockdataautomationruntime_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "sagemakerjobruntime":
+        return sagemakerjobruntime_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "sagemakertrainingsessionruntime":
+        return sagemakertrainingsessionruntime_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "mturk":
         return mturk_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "workdocs":
@@ -43481,6 +45702,14 @@ def hydrate_payload_with_service_state(
         return connectparticipant_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "connectcontactlens":
         return connectcontactlens_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "connectcampaigns":
+        return connectcampaigns_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "connectcampaignsv2":
+        return connectcampaignsv2_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "appintegrations":
+        return appintegrations_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "connecthealth":
+        return connecthealth_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "pinpointemail":
         return pinpointemail_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "pinpointsmsvoice":
@@ -43537,8 +45766,56 @@ def hydrate_payload_with_service_state(
         return lambdamicrovms_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "cloud9":
         return cloud9_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "interconnect":
+        return interconnect_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "workspacesinstances":
+        return workspacesinstances_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "computeoptimizerautomation":
+        return computeoptimizerautomation_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "accountaccess":
+        return accountaccess_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "iamtoolbox":
+        return iamtoolbox_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "signin":
+        return signin_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "supportauthz":
+        return supportauthz_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "signerdata":
+        return signerdata_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "billing":
+        return bill_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "pricing":
+        return pricing_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "pricingplanmanager":
+        return pricingplanmanager_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "costandusagereportservice":
+        return costandusagereportservice_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "bcmrecommendedactions":
+        return bcmrecommendedactions_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "invoicing":
         return invoicing_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "agentregistry":
+        return agentregistry_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "agentregistrycontrol":
+        return agentregistrycontrol_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "uxc":
+        return uxc_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "sustainability":
+        return sustainability_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "simpledbv2":
+        return simpledbv2_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "workmailmessageflow":
+        return workmailmessageflow_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "migrationhubconfig":
+        return migrationhubconfig_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "marketplacediscovery":
+        return mpdisc_hydrate_payload(endpoint, payload)
+    if endpoint.service == "marketplacecommerceanalytics":
+        return mpca_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "partnercentralbenefits":
+        return pcben_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "partnercentralchannel":
+        return pcchan_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "budgets":
         return budgets_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "costoptimizationhub":
@@ -64150,6 +66427,13 @@ IOT_DATA_SHADOW_OPERATIONS = {
 }
 
 
+SMJR_OUTFILE_OPERATIONS = {
+    ("sagemakerjobruntime", "Sample"),
+    ("sagemakerjobruntime", "SampleWithResponseStream"),
+    ("sagemakertrainingsessionruntime", "SampleTrainingSession"),
+    ("sagemakertrainingsessionruntime", "SampleTrainingSessionWithResponseStream"),
+}
+
 KVS_MEDIA_OUTFILE_OPERATIONS = {
     ("kinesisvideomedia", "GetMedia"),
     ("kinesisvideoarchivedmedia", "GetClip"),
@@ -64736,7 +67020,22 @@ def run_endpoint(
             detail="ok(raw_put_media)" if ok else (response_text[:300] or f"http {status_code}"),
             command="raw:kinesisvideomedia.PutMedia",
         )
+    if endpoint.service == "accountaccessruntime":
+        ok, detail = run_accountaccessruntime_endpoint(aws_bin, endpoint, endpoint_url, region, env)
+        return Result(
+            endpoint=endpoint,
+            status="success" if ok else "service_error",
+            returncode=0 if ok else 1,
+            duration_ms=int((time.time() - started) * 1000),
+            detail=detail,
+            command=f"raw:accountaccessruntime.{endpoint.operation}",
+        )
     if endpoint.service == "cloudfrontkeyvaluestore":
+        env = cloudfrontkeyvaluestore_cli_env(env, endpoint_url)
+    if endpoint.service == "connecthealth":
+        # Runtime and streaming operations carry host prefixes (runtime.,
+        # streaming.) that don't resolve on a local endpoint; proxy the CLI
+        # through Stackyard the same way.
         env = cloudfrontkeyvaluestore_cli_env(env, endpoint_url)
     if endpoint.service == "lambda" and endpoint.operation == "Invoke":
         lambda_ensure_function(aws_bin, endpoint_url, region, env)
@@ -65605,6 +67904,9 @@ def run_endpoint(
         # direct REST path so coverage exercises Stackyard state, not client-side
         # URI-label translation.
         input_err = "unavailable_in_cli"
+    if endpoint.service == "signin" and endpoint.operation in SIGNIN_CONTROL_PLANE_OPERATIONS:
+        # The CLI resolves these to the fixed AWS control-plane endpoint.
+        input_err = "unavailable_in_cli"
     if input_err == "unavailable_in_cli":
         if endpoint.service == "ec2" and endpoint.operation in EC2_FORCE_RAW_FALLBACK_OPERATIONS:
             # Keep the EC2 raw Query path independent from awscli skeletons so
@@ -65855,6 +68157,9 @@ def run_endpoint(
     if endpoint.service == "mediastoredata":
         # Data plane calls go to the container's own endpoint.
         cli_endpoint_url = mediastoredata_fixture(aws_bin, endpoint_url, region, env)["endpoint"]
+    if endpoint.service == "signerdata":
+        cli_endpoint_url = signerdata_cli_endpoint(endpoint_url)
+        env = cloudfrontkeyvaluestore_cli_env(env, endpoint_url)
     base_cmd = [
         *aws_cli_base_cmd(aws_bin, env),
         "--output",
@@ -66043,7 +68348,7 @@ def run_endpoint(
     elif endpoint.service == "appsync" and endpoint.operation in appsync_outfile_ops:
         cp, cmd, extra_output_text = run_appsync_outfile_operation(endpoint, base_cmd, payload, env)
         text = "\n".join(part for part in [cp.stdout.strip(), cp.stderr.strip(), extra_output_text.strip()] if part).strip()
-    elif endpoint.service == "geomaps" or (endpoint.service, endpoint.operation) in KVS_MEDIA_OUTFILE_OPERATIONS or (endpoint.service, endpoint.operation) in IOT_DATA_SHADOW_OPERATIONS or (endpoint.service, endpoint.operation) in {("glacier", "GetJobOutput"), ("mediastoredata", "GetObject"), ("polly", "SynthesizeSpeech"), ("schemas", "GetCodeBindingSource"), ("sagemakergeospatial", "GetTile")}:
+    elif endpoint.service == "geomaps" or (endpoint.service, endpoint.operation) in KVS_MEDIA_OUTFILE_OPERATIONS or (endpoint.service, endpoint.operation) in IOT_DATA_SHADOW_OPERATIONS or (endpoint.service, endpoint.operation) in {("glacier", "GetJobOutput"), ("mediastoredata", "GetObject"), ("polly", "SynthesizeSpeech"), ("workmailmessageflow", "GetRawMessageContent"), ("schemas", "GetCodeBindingSource"), ("sagemakergeospatial", "GetTile")} or (endpoint.service, endpoint.operation) in SMJR_OUTFILE_OPERATIONS:
         # Both take every member as a flag and write the body to an outfile.
         cp, cmd, extra_output_text = run_kvs_media_outfile_operation(endpoint, base_cmd, payload, env)
         text = "\n".join(part for part in [cp.stdout.strip(), cp.stderr.strip()] if part).strip()

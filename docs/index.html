@@ -67,6 +67,10 @@
         <a href="#chime">Chime</a>
         <a href="#connect">Connect</a>
         <a href="#connectcases">Connect Cases</a>
+        <a href="#connectcampaigns">Connect Outbound Campaigns</a>
+        <a href="#connectcampaignsv2">Connect Outbound Campaigns V2</a>
+        <a href="#appintegrations">AppIntegrations</a>
+        <a href="#connecthealth">Connect Health</a>
         <a href="#connectparticipant">Connect Participant</a>
         <a href="#connectcontactlens">Connect Contact Lens</a>
         <a href="#cleanrooms">Clean Rooms</a>
@@ -148,7 +152,20 @@
         <a href="#qdeveloper">AWS Q Developer</a>
         <a href="#qbusiness">Amazon Q Business</a>
         <a href="#organizations">Organizations</a>
+        <a href="#accountaccess">Account Access</a>
+        <a href="#accountaccessruntime">Account Access Runtime</a>
+        <a href="#iamtoolbox">IAM Toolbox</a>
+        <a href="#signin">Sign-In</a>
+        <a href="#supportauthz">SupportAuthZ</a>
+        <a href="#signerdata">Signer Data</a>
         <a href="#cloud9">Cloud9</a>
+        <a href="#agentregistrycontrol">Agent Registry Control Plane</a>
+        <a href="#agentregistry">Agent Registry</a>
+        <a href="#uxc">User Experience Customization</a>
+        <a href="#sustainability">Sustainability</a>
+        <a href="#simpledbv2">SimpleDB v2</a>
+        <a href="#workmailmessageflow">WorkMail Message Flow</a>
+        <a href="#migrationhubconfig">Migration Hub Config</a>
         <a href="#cloudcontrolapi">Cloud Control API</a>
         <a href="#controlcatalog">Control Catalog</a>
         <a href="#controltower">Control Tower</a>
@@ -190,6 +207,7 @@
         <a href="#applicationautoscaling">Application Auto Scaling</a>
         <a href="#aws-autoscaling">AWS Auto Scaling</a>
         <a href="#compute-optimizer">Compute Optimizer</a>
+        <a href="#computeoptimizerautomation">Compute Optimizer Automation</a>
         <a href="#ecr">ECR</a>
         <a href="#ecrpublic">ECR Public</a>
         <a href="#ecs">ECS</a>
@@ -263,6 +281,10 @@
         <a href="#servicequotas">Service Quotas</a>
         <a href="#support">Support</a>
         <a href="#marketplace">Marketplace</a>
+        <a href="#marketplacediscovery">Marketplace Discovery</a>
+        <a href="#marketplacecommerceanalytics">Marketplace Commerce Analytics</a>
+        <a href="#partnercentralbenefits">Partner Central Benefits</a>
+        <a href="#partnercentralchannel">Partner Central Channel</a>
         <a href="#partner-central">Partner Central</a>
         <a href="#supportapp">Support App in Slack</a>
         <a href="#trustedadvisor">Trusted Advisor</a>
@@ -334,6 +356,7 @@
         <a href="#recyclebin">Recycle Bin</a>
         <a href="#route53">Route 53</a>
         <a href="#networkmanager">Network Manager</a>
+        <a href="#interconnect">Interconnect</a>
         <a href="#route53profiles">Route 53 Profiles</a>
         <a href="#serverlessrepo">Serverless Application Repository</a>
         <a href="#route53domains">Route 53 Domains</a>
@@ -342,6 +365,11 @@
         <a href="#budgets">Budgets</a>
         <a href="#costoptimizationhub">Cost Optimization Hub</a>
         <a href="#invoicing">Invoicing</a>
+        <a href="#billing">Billing</a>
+        <a href="#pricing">Price List</a>
+        <a href="#pricingplanmanager">Pricing Plan Manager</a>
+        <a href="#costandusagereportservice">Cost and Usage Reports</a>
+        <a href="#bcmrecommendedactions">Recommended Actions</a>
         <a href="#bcmdataexports">Data Exports</a>
         <a href="#applicationcostprofiler">Application Cost Profiler</a>
         <a href="#bcmdashboards">Billing and Cost Management Dashboards</a>
@@ -356,6 +384,10 @@
         <a href="#lookoutequipment">Lookout for Equipment</a>
         <a href="#machinelearning">Machine Learning</a>
         <a href="#sagemakergeospatial">SageMaker Geospatial</a>
+        <a href="#bedrockdataautomation">Bedrock Data Automation</a>
+        <a href="#bedrockdataautomationruntime">Bedrock Data Automation Runtime</a>
+        <a href="#sagemakerjobruntime">SageMaker Job Runtime</a>
+        <a href="#sagemakertrainingsessionruntime">SageMaker Training Session Runtime</a>
         <a href="#cloudsearch">CloudSearch</a>
         <a href="#cloudsearchdomain">CloudSearch Domain</a>
         <a href="#kendraranking">Kendra Intelligent Ranking</a>
@@ -388,6 +420,7 @@
         <a href="#wickr">Wickr</a>
         <a href="#workmail">WorkMail</a>
         <a href="#workspaces">WorkSpaces</a>
+        <a href="#workspacesinstances">WorkSpaces Instances</a>
         <a href="#workspaces-appstream2">WorkSpaces Applications</a>
         <a href="#workspaces-core">WorkSpaces Core API Service</a>
         <a href="#workspaces-web">WorkSpaces Secure Browser</a>
@@ -2636,6 +2669,207 @@
         <tr><td><code>UpdateLayout</code></td></tr>
         <tr><td><code>UpdateRelatedItem</code></td></tr>
         <tr><td><code>UpdateTemplate</code></td></tr>
+        </tbody>
+        </table>
+        </details>
+        </section>
+
+        <section id="connectcampaigns" class="service">
+
+        <div class="service-header">
+        <h2>Amazon Connect Outbound Campaigns</h2>
+        <p>SigV4 signed with service <code>connect-campaigns</code>. REST JSON (paths outside <code>/v2/</code>; V2 shares the signing name). An Amazon Connect instance is onboarded with StartInstanceOnboardingJob (IN_PROGRESS, then SUCCEEDED) before campaigns are created on it; campaigns reference the instance's contact flows and queues in the Connect store, and predictive or progressive dialers need a queue. Campaigns go Initialized, Running, Paused and Stopped (StartCampaign needs a finished onboarding job; wrong transitions return InvalidCampaignStateException with the state). PutDialRequestBatch takes requests only for running campaigns, is idempotent by client token and fails expired requests. Offboarding is refused while the instance still has campaigns.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: connect-campaigns</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon Connect Outbound Campaigns API action catalog.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateCampaign</code></td></tr>
+        <tr><td><code>DeleteCampaign</code></td></tr>
+        <tr><td><code>DeleteConnectInstanceConfig</code></td></tr>
+        <tr><td><code>DeleteInstanceOnboardingJob</code></td></tr>
+        <tr><td><code>DescribeCampaign</code></td></tr>
+        <tr><td><code>GetCampaignState</code></td></tr>
+        <tr><td><code>GetCampaignStateBatch</code></td></tr>
+        <tr><td><code>GetConnectInstanceConfig</code></td></tr>
+        <tr><td><code>GetInstanceOnboardingJobStatus</code></td></tr>
+        <tr><td><code>ListCampaigns</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>PauseCampaign</code></td></tr>
+        <tr><td><code>PutDialRequestBatch</code></td></tr>
+        <tr><td><code>ResumeCampaign</code></td></tr>
+        <tr><td><code>StartCampaign</code></td></tr>
+        <tr><td><code>StartInstanceOnboardingJob</code></td></tr>
+        <tr><td><code>StopCampaign</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateCampaignDialerConfig</code></td></tr>
+        <tr><td><code>UpdateCampaignName</code></td></tr>
+        <tr><td><code>UpdateCampaignOutboundCallConfig</code></td></tr>
+        </tbody>
+        </table>
+        </details>
+        </section>
+
+        <section id="connectcampaignsv2" class="service">
+
+        <div class="service-header">
+        <h2>Amazon Connect Outbound Campaigns V2</h2>
+        <p>SigV4 signed with service <code>connect-campaigns</code>. REST JSON under <code>/v2/</code>, with state of its own (separate from V1). Campaigns carry per-channel settings (the telephony flow and queue are checked in the Connect store; each channel's outbound mode is a union), schedules (end after start), entry and communication limits, communication hours, a flow association and a source; each can be updated or removed (one channel or channel's hours at a time). The same onboarding and Initialized/Running/Paused/Stopped state machine as V1 applies. PutOutboundRequestBatch fails requests for channels the campaign doesn't configure; PutProfileOutboundRequestBatch needs an event-trigger source. Onboarded instances keep integrations (Customer Profiles, Q in Connect, Lambda) and communication limits; DELETE_ALL offboarding deletes the instance's campaigns.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: connect-campaigns</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon Connect Outbound Campaigns V2 API action catalog.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateCampaign</code></td></tr>
+        <tr><td><code>DeleteCampaign</code></td></tr>
+        <tr><td><code>DeleteCampaignChannelSubtypeConfig</code></td></tr>
+        <tr><td><code>DeleteCampaignCommunicationLimits</code></td></tr>
+        <tr><td><code>DeleteCampaignCommunicationTime</code></td></tr>
+        <tr><td><code>DeleteCampaignEntryLimits</code></td></tr>
+        <tr><td><code>DeleteConnectInstanceConfig</code></td></tr>
+        <tr><td><code>DeleteConnectInstanceIntegration</code></td></tr>
+        <tr><td><code>DeleteInstanceOnboardingJob</code></td></tr>
+        <tr><td><code>DescribeCampaign</code></td></tr>
+        <tr><td><code>GetCampaignState</code></td></tr>
+        <tr><td><code>GetCampaignStateBatch</code></td></tr>
+        <tr><td><code>GetConnectInstanceConfig</code></td></tr>
+        <tr><td><code>GetInstanceCommunicationLimits</code></td></tr>
+        <tr><td><code>GetInstanceOnboardingJobStatus</code></td></tr>
+        <tr><td><code>ListCampaigns</code></td></tr>
+        <tr><td><code>ListConnectInstanceIntegrations</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>PauseCampaign</code></td></tr>
+        <tr><td><code>PutConnectInstanceIntegration</code></td></tr>
+        <tr><td><code>PutInstanceCommunicationLimits</code></td></tr>
+        <tr><td><code>PutOutboundRequestBatch</code></td></tr>
+        <tr><td><code>PutProfileOutboundRequestBatch</code></td></tr>
+        <tr><td><code>ResumeCampaign</code></td></tr>
+        <tr><td><code>StartCampaign</code></td></tr>
+        <tr><td><code>StartInstanceOnboardingJob</code></td></tr>
+        <tr><td><code>StopCampaign</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateCampaignChannelSubtypeConfig</code></td></tr>
+        <tr><td><code>UpdateCampaignCommunicationLimits</code></td></tr>
+        <tr><td><code>UpdateCampaignCommunicationTime</code></td></tr>
+        <tr><td><code>UpdateCampaignEntryLimits</code></td></tr>
+        <tr><td><code>UpdateCampaignFlowAssociation</code></td></tr>
+        <tr><td><code>UpdateCampaignName</code></td></tr>
+        <tr><td><code>UpdateCampaignSchedule</code></td></tr>
+        <tr><td><code>UpdateCampaignSource</code></td></tr>
+        </tbody>
+        </table>
+        </details>
+        </section>
+
+        <section id="appintegrations" class="service">
+
+        <div class="service-header">
+        <h2>Amazon AppIntegrations</h2>
+        <p>SigV4 signed with service <code>app-integrations</code>. REST JSON. Applications need a unique namespace; data integrations and event integrations need unique names, and creates are idempotent by client token. Data integration associations run their execution (IN_PROGRESS, then COMPLETED) and restart it when the execution configuration changes; a data integration with associations can't be deleted. Event integrations name an EventBridge bus that must exist in Stackyard's EventBridge. Application and event integration associations are made by Amazon Connect, so their lists are empty. Tags on all three resource kinds.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: app-integrations</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon AppIntegrations API action catalog.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateApplication</code></td></tr>
+        <tr><td><code>CreateDataIntegration</code></td></tr>
+        <tr><td><code>CreateDataIntegrationAssociation</code></td></tr>
+        <tr><td><code>CreateEventIntegration</code></td></tr>
+        <tr><td><code>DeleteApplication</code></td></tr>
+        <tr><td><code>DeleteDataIntegration</code></td></tr>
+        <tr><td><code>DeleteEventIntegration</code></td></tr>
+        <tr><td><code>GetApplication</code></td></tr>
+        <tr><td><code>GetDataIntegration</code></td></tr>
+        <tr><td><code>GetEventIntegration</code></td></tr>
+        <tr><td><code>ListApplicationAssociations</code></td></tr>
+        <tr><td><code>ListApplications</code></td></tr>
+        <tr><td><code>ListDataIntegrationAssociations</code></td></tr>
+        <tr><td><code>ListDataIntegrations</code></td></tr>
+        <tr><td><code>ListEventIntegrationAssociations</code></td></tr>
+        <tr><td><code>ListEventIntegrations</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateApplication</code></td></tr>
+        <tr><td><code>UpdateDataIntegration</code></td></tr>
+        <tr><td><code>UpdateDataIntegrationAssociation</code></td></tr>
+        <tr><td><code>UpdateEventIntegration</code></td></tr>
+        </tbody>
+        </table>
+        </details>
+        </section>
+
+        <section id="connecthealth" class="service">
+
+        <div class="service-header">
+        <h2>Amazon Connect Health</h2>
+        <p>SigV4 signed with service <code>health-agent</code> (AWS Health, signed <code>health</code>, keeps its traffic). REST JSON. Domains own subscriptions (activate/deactivate), medical coding datasets (CREATING, then ACTIVE; DELETING, then gone), medical coding and patient insights jobs (SUBMITTED, IN_PROGRESS, SUCCEEDED, with output under the given S3 path) and medical scribe sessions. StartMedicalScribeListeningSession takes an event stream (configuration, audio and session-control events) for an active subscription and answers with transcript segments timed from the audio; the session's note, transcript, after-visit summary and medical codes then complete. Feedback must name a real session or job. FHIR OAuth tokens are never returned. Deleted domains go DELETING, then disappear.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: health-agent</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon Connect Health API action catalog.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>ActivateSubscription</code></td></tr>
+        <tr><td><code>CreateDataset</code></td></tr>
+        <tr><td><code>CreateDomain</code></td></tr>
+        <tr><td><code>CreateSubscription</code></td></tr>
+        <tr><td><code>DeactivateSubscription</code></td></tr>
+        <tr><td><code>DeleteDataset</code></td></tr>
+        <tr><td><code>DeleteDomain</code></td></tr>
+        <tr><td><code>GetDataset</code></td></tr>
+        <tr><td><code>GetDomain</code></td></tr>
+        <tr><td><code>GetMedicalCodingJob</code></td></tr>
+        <tr><td><code>GetMedicalScribeListeningSession</code></td></tr>
+        <tr><td><code>GetPatientInsightsJob</code></td></tr>
+        <tr><td><code>GetSubscription</code></td></tr>
+        <tr><td><code>ListDatasets</code></td></tr>
+        <tr><td><code>ListDomains</code></td></tr>
+        <tr><td><code>ListSubscriptions</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>StartMedicalCodingJob</code></td></tr>
+        <tr><td><code>StartMedicalScribeListeningSession</code></td></tr>
+        <tr><td><code>StartPatientInsightsJob</code></td></tr>
+        <tr><td><code>SubmitFeedback</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
         </tbody>
         </table>
         </details>
@@ -7984,6 +8218,361 @@
         </ul>
         </details>
         </section>
+        <section id="interconnect" class="service">
+
+        <div class="service-header">
+        <h2>AWS Interconnect</h2>
+        <p>SigV4 signed with service <code>interconnect</code>. Smithy RPC v2 CBOR (<code>POST /service/Interconnect/operation/{Op}</code>, <code>Smithy-Protocol: rpc-v2-cbor</code>, <code>application/cbor</code>) and JSON 1.0 (<code>X-Amz-Target: Interconnect.*</code>, which the AWS CLI uses) reach the same handlers. Four partner environments (Azure, Google Cloud, OCI with limited bandwidth, and the Lumen last-mile provider, which needs an email remote account) and two Direct Connect gateways as attach points (an existing connection can also be named by ARN). Connections move <code>requested</code> (last mile) &rarr; <code>pending</code> &rarr; <code>available</code>; a bandwidth change goes through <code>updating</code>, and DeleteConnection through <code>deleting</code> to <code>deleted</code> (readable for ten minutes). Bandwidths are checked against the environment, billing tiers follow the bandwidth, and activation keys have the form <code>ICX1:&lt;environmentId&gt;:&lt;bandwidth&gt;:&lt;nonce&gt;</code>: DescribeConnectionProposal reads one and AcceptConnectionProposal turns it into a connection once. Client tokens are idempotent; up to 50 connections and 50 tags each. All 13 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: interconnect</span>
+        <span class="meta-pill">API: RPC v2 CBOR / JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Interconnect API action catalog. See <code>internal/server/interconnect_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AcceptConnectionProposal</code></td></tr>
+        <tr><td><code>CreateConnection</code></td></tr>
+        <tr><td><code>DeleteConnection</code></td></tr>
+        <tr><td><code>DescribeConnectionProposal</code></td></tr>
+        <tr><td><code>GetConnection</code></td></tr>
+        <tr><td><code>GetEnvironment</code></td></tr>
+        <tr><td><code>ListAttachPoints</code></td></tr>
+        <tr><td><code>ListConnections</code></td></tr>
+        <tr><td><code>ListEnvironments</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateConnection</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>interconnect</code>: <code>docker compose -f examples/aws/interconnect/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="workspacesinstances" class="service">
+
+        <div class="service-header">
+        <h2>Amazon WorkSpaces Instances</h2>
+        <p>SigV4 signed with service <code>workspaces-instances</code>. Smithy RPC v2 CBOR (<code>POST /service/EUCMIFrontendAPIService/operation/{Op}</code>) and JSON 1.0 (<code>X-Amz-Target: EUCMIFrontendAPIService.*</code>, which the AWS CLI uses) reach the same handlers. CreateWorkspaceInstance launches the managed instance in the EC2 store (image, type, subnet, security groups and instance tag specifications are passed on) and reports ALLOCATING, then ALLOCATED; a launch EC2 refuses leaves ERROR_ALLOCATING with the EC2 error. DeleteWorkspaceInstance terminates the EC2 instance (DEALLOCATING &rarr; DEALLOCATED), and an instance terminated through EC2 shows as DEALLOCATED. Volumes are EC2 volumes: CreateVolume checks size, IOPS and throughput per volume type, Associate/DisassociateVolume attach to the workspace instance's EC2 instance, ModifyVolume allows one change per volume every six hours (VolumeModificationRateExceededException). Instance types list their supported billing mode / platform / tenancy combinations. Client tokens are idempotent; up to 20 live instances. All 14 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: workspaces-instances</span>
+        <span class="meta-pill">API: RPC v2 CBOR / JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon WorkSpaces Instances API action catalog. See <code>internal/server/workspacesinstances_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AssociateVolume</code></td></tr>
+        <tr><td><code>CreateVolume</code></td></tr>
+        <tr><td><code>CreateWorkspaceInstance</code></td></tr>
+        <tr><td><code>DeleteVolume</code></td></tr>
+        <tr><td><code>DeleteWorkspaceInstance</code></td></tr>
+        <tr><td><code>DisassociateVolume</code></td></tr>
+        <tr><td><code>GetWorkspaceInstance</code></td></tr>
+        <tr><td><code>ListInstanceTypes</code></td></tr>
+        <tr><td><code>ListRegions</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>ListWorkspaceInstances</code></td></tr>
+        <tr><td><code>ModifyVolume</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>workspaces-instances</code>: <code>docker compose -f examples/aws/workspaces-instances/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="computeoptimizerautomation" class="service">
+
+        <div class="service-header">
+        <h2>AWS Compute Optimizer Automation</h2>
+        <p>SigV4 signed with service <code>aco-automation</code>. Smithy RPC v2 CBOR (<code>POST /service/ComputeOptimizerAutomationService/operation/{Op}</code>) and JSON 1.0 (<code>X-Amz-Target: ComputeOptimizerAutomationService.*</code>, which the AWS CLI uses) reach the same handlers. Everything but the enrollment calls answers OptInRequiredException until UpdateEnrollmentConfiguration sets Active. Recommended actions are derived from the EC2 store's EBS volumes on every read: an unattached volume gets SnapshotAndDeleteUnattachedEbsVolume (savings: its storage less a snapshot's), a gp2 volume UpgradeEbsVolumeType to gp3; IDs are stable hashes. StartAutomationEvent applies the action in EC2 (snapshot and delete, or modify to gp3) and the event moves Ready &rarr; InProgress &rarr; Complete; RollbackAutomationEvent recreates the volume from its snapshot or restores the volume type (RollbackReady &rarr; RollbackInProgress &rarr; RollbackComplete). Automation rules carry criteria (string, numeric and tag comparisons, IfExists variants), cron/rate schedules and a revision every change (including tags) bumps; stale revisions are refused. Rule previews, action and event summaries, member accounts and organization enrollment configurations are kept per store. All 27 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: aco-automation</span>
+        <span class="meta-pill">API: RPC v2 CBOR / JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Compute Optimizer Automation API action catalog. See <code>internal/server/computeoptimizerautomation_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AssociateAccounts</code></td></tr>
+        <tr><td><code>CreateAutomationRule</code></td></tr>
+        <tr><td><code>DeleteAutomationRule</code></td></tr>
+        <tr><td><code>DeleteOrganizationEnrollmentConfiguration</code></td></tr>
+        <tr><td><code>DisassociateAccounts</code></td></tr>
+        <tr><td><code>GetAutomationEvent</code></td></tr>
+        <tr><td><code>GetAutomationRule</code></td></tr>
+        <tr><td><code>GetEnrollmentConfiguration</code></td></tr>
+        <tr><td><code>ListAccounts</code></td></tr>
+        <tr><td><code>ListAutomationEventSteps</code></td></tr>
+        <tr><td><code>ListAutomationEventSummaries</code></td></tr>
+        <tr><td><code>ListAutomationEvents</code></td></tr>
+        <tr><td><code>ListAutomationRulePreview</code></td></tr>
+        <tr><td><code>ListAutomationRulePreviewSummaries</code></td></tr>
+        <tr><td><code>ListAutomationRules</code></td></tr>
+        <tr><td><code>ListOrganizationEnrollmentConfigurations</code></td></tr>
+        <tr><td><code>ListOrganizationalUnits</code></td></tr>
+        <tr><td><code>ListRecommendedActionSummaries</code></td></tr>
+        <tr><td><code>ListRecommendedActions</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>PutOrganizationEnrollmentConfiguration</code></td></tr>
+        <tr><td><code>RollbackAutomationEvent</code></td></tr>
+        <tr><td><code>StartAutomationEvent</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateAutomationRule</code></td></tr>
+        <tr><td><code>UpdateEnrollmentConfiguration</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>compute-optimizer-automation</code>: <code>docker compose -f examples/aws/compute-optimizer-automation/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="accountaccess" class="service">
+
+        <div class="service-header">
+        <h2>AWS Account Access</h2>
+        <p>SigV4 signed with service <code>account-access</code>. REST JSON API (<code>/applications</code>, <code>/entitlements</code>, <code>/tags/{resourceArn}</code>). One application per account, created against the Stackyard IAM Identity Center instance: CREATE_IN_PROGRESS, then ACTIVE with a tenant ID, or CREATE_FAILED with RESOURCE_NOT_FOUND_ERROR when the instance doesn't exist (a failed application is replaced by the next create). CreateApplication is idempotent for the same instance and an AlreadyCreatedException for another. Entitlements grant an Identity Center user or group (checked in the Identity Store) an IAM role: roles in the Stackyard account must exist in IAM, roles in other accounts must belong to an Organizations account, whose name is reported. Entitlements are idempotent, capped at 500 per application and filterable by principal, role and account; deletes are idempotent. Up to 50 tags (no <code>aws:</code> keys). All 11 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: account-access</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Account Access API action catalog. See <code>internal/server/accountaccess_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateApplication</code></td></tr>
+        <tr><td><code>CreateEntitlement</code></td></tr>
+        <tr><td><code>DeleteApplication</code></td></tr>
+        <tr><td><code>DeleteEntitlement</code></td></tr>
+        <tr><td><code>GetApplication</code></td></tr>
+        <tr><td><code>GetEntitlement</code></td></tr>
+        <tr><td><code>ListApplications</code></td></tr>
+        <tr><td><code>ListEntitlements</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>account-access</code>: <code>docker compose -f examples/aws/account-access/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="accountaccessruntime" class="service">
+
+        <div class="service-header">
+        <h2>AWS Account Access Runtime</h2>
+        <p>Bearer-token REST JSON API (<code>GET /access</code>, <code>GET /access/credentials</code>), routed by path ahead of the Account Access control plane, which shares the <code>account-access</code> signing name. Tokens come from the Stackyard sign-in helper <code>POST /_stackyard/account-access/tenants/{tenantId}/tokens</code> with <code>{"userId": ...}</code> (an Identity Store user of an ACTIVE tenant): random, valid for one hour, bound to the tenant and user and checked on every call; deleting the application ends them. ListRoles returns the roles the user is entitled to directly or through Identity Store group membership; GetRoleCredentials returns random credentials for an entitled role (AccessDeniedException otherwise) lasting 900 seconds up to the role's IAM maximum session duration. The AWS CLI only sends bearer tokens over HTTPS. All 2 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">Auth: account-access (bearer token)</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Account Access Runtime API action catalog. See <code>internal/server/accountaccessruntime_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetRoleCredentials</code></td></tr>
+        <tr><td><code>ListRoles</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>account-access-runtime</code>: <code>docker compose -f examples/aws/account-access-runtime/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="iamtoolbox" class="service">
+
+        <div class="service-header">
+        <h2>IAM Toolbox</h2>
+        <p>SigV4 signed with service <code>iam</code>. REST JSON API (<code>GET /authorization-details/{authorizationId}</code> and <code>.../policy</code>); only these paths are claimed, so the IAM query API keeps the rest of the <code>iam</code> traffic. Authorization details are recorded when a Stackyard service denies a request on policy grounds (a sign-in denied by the AWS Sign-In resource-based policy) and the denial message carries the authorization ID. Each record keeps the request context, the evaluations with their matched statements and a copy of every evaluated policy as it was; up to 500 records for 24 hours. All 2 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: iam</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: IAM Toolbox API action catalog. See <code>internal/server/iamtoolbox_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetRequestAuthorizationDetails</code></td></tr>
+        <tr><td><code>GetRequestAuthorizationPolicy</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>iam-toolbox</code>: <code>docker compose -f examples/aws/iam-toolbox/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="signin" class="service">
+
+        <div class="service-header">
+        <h2>AWS Sign-In</h2>
+        <p>SigV4 signed with service <code>signin</code>; CreateOAuth2Token and CreateOAuth2TokenWithTokenExchange are unauthenticated. Sign-in sessions start at the Stackyard helper <code>POST /_stackyard/signin/authorize</code> (an IAM user or role ARN, a devtools client, a redirect URI and an S256 PKCE challenge), which stands in for the browser login and enforces the account's Sign-In resource-based policy. Authorization codes are single use and expire in five minutes; CreateOAuth2Token returns random 15-minute credentials, a refresh token that rotates on use and an ID token. Sessions (GetSession, ListSessions, BatchRevokeSessions) belong to their principal; revoking one, or RevokeOAuth2TokenWithIAM, ends its tokens. CreateBearerToken, CreateOAuth2TokenWithIAM and token exchange issue random bearer tokens checked by IntrospectOAuth2TokenWithIAM; only token hashes are stored and no Get or List call returns a token. Permission statements are data-perimeter Denies (source IP or VPC, VPC endpoint, Region, excluded principal; up to 20, idempotent by client token); a denied sign-in is recorded with IAM Toolbox. Console authorization configuration targets accounts checked against Organizations. The CLI sends control-plane operations to the fixed AWS endpoint whatever <code>--endpoint-url</code> says. All 16 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: signin</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Sign-In API action catalog. See <code>internal/server/signin_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>BatchRevokeSessions</code></td></tr>
+        <tr><td><code>CreateBearerToken</code></td></tr>
+        <tr><td><code>CreateOAuth2Token</code></td></tr>
+        <tr><td><code>CreateOAuth2TokenWithIAM</code></td></tr>
+        <tr><td><code>CreateOAuth2TokenWithTokenExchange</code></td></tr>
+        <tr><td><code>DeleteConsoleAuthorizationConfiguration</code></td></tr>
+        <tr><td><code>DeleteResourcePermissionStatement</code></td></tr>
+        <tr><td><code>GetConsoleAuthorizationConfiguration</code></td></tr>
+        <tr><td><code>GetResourcePolicy</code></td></tr>
+        <tr><td><code>GetSession</code></td></tr>
+        <tr><td><code>IntrospectOAuth2TokenWithIAM</code></td></tr>
+        <tr><td><code>ListResourcePermissionStatements</code></td></tr>
+        <tr><td><code>ListSessions</code></td></tr>
+        <tr><td><code>PutConsoleAuthorizationConfiguration</code></td></tr>
+        <tr><td><code>PutResourcePermissionStatement</code></td></tr>
+        <tr><td><code>RevokeOAuth2TokenWithIAM</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>signin</code>: <code>docker compose -f examples/aws/signin/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="supportauthz" class="service">
+
+        <div class="service-header">
+        <h2>AWS SupportAuthZ</h2>
+        <p>SigV4 signed with service <code>supportauthz</code>. REST JSON API (<code>/support-permits</code>, <code>/support-permit-requests</code>, <code>/actions</code>, <code>/tags/{resourceArn}</code>). Support permits name catalogued support actions (or all) on resources (or all in the Region) and must be signed with an enabled ECC_NIST_P384 SIGN_VERIFY key from Stackyard KMS. A permit is ACTIVE inside its allowAfter/allowBefore window and INACTIVE outside it; names are unique (ConflictException) and <code>clientToken</code> is idempotent; deletes report DELETING, then the permit is gone. Operator permit requests arrive through the Stackyard helper <code>POST /_stackyard/supportauthz/permit-requests</code>, are ACCEPTED when a permit is created for their support case and can be REJECTED while PENDING. Up to 200 permits and 50 tags each. All 11 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: supportauthz</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS SupportAuthZ API action catalog. See <code>internal/server/supportauthz_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateSupportPermit</code></td></tr>
+        <tr><td><code>DeleteSupportPermit</code></td></tr>
+        <tr><td><code>GetAction</code></td></tr>
+        <tr><td><code>GetSupportPermit</code></td></tr>
+        <tr><td><code>ListActions</code></td></tr>
+        <tr><td><code>ListSupportPermitRequests</code></td></tr>
+        <tr><td><code>ListSupportPermits</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>RejectSupportPermitRequest</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>supportauthz</code>: <code>docker compose -f examples/aws/supportauthz/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="signerdata" class="service">
+
+        <div class="service-header">
+        <h2>AWS Signer Data Plane</h2>
+        <p>SigV4 signed with service <code>signer</code> and served at <code>data-signer.*</code>: GetRevocationStatus is the same request as Signer's own, so only requests sent to the data-signer host are claimed and Signer keeps the rest. Revocation is read from the Signer store: a signing profile revocation covers signatures made at or after its effective time, a signing job revocation every signature of the job; the response lists the supplied ARNs that are revoked. The platform must exist and match the job's. All 1 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: signer</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Signer Data Plane API action catalog. See <code>internal/server/signerdata_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetRevocationStatus</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>signer-data</code>: <code>docker compose -f examples/aws/signer-data/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
 
         <section id="cloud9" class="service">
 
@@ -8023,6 +8612,245 @@
         <summary>Examples</summary>
         <ul>
         <li><code>cloud9</code>: <code>docker compose -f examples/aws/cloud9/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="agentregistrycontrol" class="service">
+
+        <div class="service-header">
+        <h2>AWS Agent Registry (control plane)</h2>
+        <p>SigV4 signed with service <code>agent-registry</code> (shared with the data plane; the router picks the plane by path). Registries go CREATING, UPDATING and DELETING for a second before READY or removal; names are unique, <code>clientToken</code> is idempotent, KMS keys are checked against Stackyard KMS, and the discovery authorizer type follows the JWT authorizer configuration. UpdateRegistry and UpdateRegistryRecord apply <code>optionalValue</code> wrappers with PATCH semantics (a wrapper without a value clears the member). Records need the descriptor their type calls for (JSON data for MCP, agent, skill and web-bot descriptors; <code>s3://</code> sources only for skills), custom metadata of strings and booleans, and an optional skill package checked against its SHA-256; compliance with the registry's custom metadata schema (required keys and property types) is reported. Records go CREATING to DRAFT, are submitted (auto-approved under APPROVE_ALL) and curated to APPROVED, REJECTED or DEPRECATED; an update returns a record to DRAFT while its approved revision stays discoverable. Publishers verify a domain with a DNS TXT challenge: Stackyard has no DNS, so verification succeeds after a second, except under the reserved <code>.invalid</code> TLD, which always fails; ValidatePublisher restarts it with a new challenge. Approved records get one publisher association and a unique <code>urn:air:</code> public identifier, approved or rejected by a curator. Limits: 50 registries, 200 records each, 20 publishers, 100 associations per publisher, 50 tags. All 24 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: agent-registry</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Agent Registry (control plane) API action catalog. See <code>internal/server/agentregistrycontrol_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AssociatePublisher</code></td></tr>
+        <tr><td><code>CreatePublisher</code></td></tr>
+        <tr><td><code>CreateRegistry</code></td></tr>
+        <tr><td><code>CreateRegistryRecord</code></td></tr>
+        <tr><td><code>DeletePublisher</code></td></tr>
+        <tr><td><code>DeleteRegistry</code></td></tr>
+        <tr><td><code>DeleteRegistryRecord</code></td></tr>
+        <tr><td><code>DisassociatePublisher</code></td></tr>
+        <tr><td><code>GetPublisher</code></td></tr>
+        <tr><td><code>GetRegistry</code></td></tr>
+        <tr><td><code>GetRegistryRecord</code></td></tr>
+        <tr><td><code>ListPublisherAssociations</code></td></tr>
+        <tr><td><code>ListPublishers</code></td></tr>
+        <tr><td><code>ListRegistries</code></td></tr>
+        <tr><td><code>ListRegistryRecords</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>SubmitRegistryRecordForApproval</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdatePublisherAssociationApprovalStatus</code></td></tr>
+        <tr><td><code>UpdateRegistry</code></td></tr>
+        <tr><td><code>UpdateRegistryRecord</code></td></tr>
+        <tr><td><code>UpdateRegistryRecordStatus</code></td></tr>
+        <tr><td><code>ValidatePublisher</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>agent-registry-control</code>: <code>docker compose -f examples/aws/agent-registry-control/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="agentregistry" class="service">
+
+        <div class="service-header">
+        <h2>AWS Agent Registry (data plane)</h2>
+        <p>SigV4 signed with service <code>agent-registry</code>; served from the control plane's state. Only the approved revision of each record in a READY registry is discoverable, and <code>s3://</code> descriptor sources are never returned. BatchGetDiscoverableRegistryRecord reports missing records per ID; ListDiscoverableRegistryRecords filters by record type and descriptor type; SearchDiscoverableRegistryRecords ranks keyword matches on names, descriptions and descriptor data (at most 20 results for HYBRID/SEMANTIC, 1000 for KEYWORD) and takes metadata filters on <code>name</code>, <code>recordType</code>, <code>descriptorType</code> and <code>customMetadata.*</code>. All 3 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: agent-registry</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Agent Registry (data plane) API action catalog. See <code>internal/server/agentregistry_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>BatchGetDiscoverableRegistryRecord</code></td></tr>
+        <tr><td><code>ListDiscoverableRegistryRecords</code></td></tr>
+        <tr><td><code>SearchDiscoverableRegistryRecords</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>agent-registry</code>: <code>docker compose -f examples/aws/agent-registry/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="uxc" class="service">
+
+        <div class="service-header">
+        <h2>AWS User Experience Customization (UXC)</h2>
+        <p>SigV4 signed with service <code>uxc</code>. One set of customizations per account: UpdateAccountCustomizations changes only the members sent; visible services must come from ListServices (paged with 32+ character tokens) and visible Regions from the EC2 store's Region list. All 3 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: uxc</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS User Experience Customization (UXC) API action catalog. See <code>internal/server/uxc_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetAccountCustomizations</code></td></tr>
+        <tr><td><code>ListServices</code></td></tr>
+        <tr><td><code>UpdateAccountCustomizations</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>uxc</code>: <code>docker compose -f examples/aws/uxc/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="sustainability" class="service">
+
+        <div class="service-header">
+        <h2>AWS Sustainability</h2>
+        <p>SigV4 signed with service <code>sustainability</code>. Estimates come from Stackyard state: every running EC2 instance, S3 bucket and DynamoDB table contributes a fixed hourly footprint from its launch or creation time until now, split into scope 1, 2 and 3 (location- and market-based) emissions in MTCO2e and water withdrawals in m3. Results are bucketed by MONTHLY, QUARTERLY or YEARLY calendar or fiscal periods (FiscalYearStartMonth; at most 120 periods), grouped and filtered by USAGE_ACCOUNT_ID, REGION and SERVICE, and paged. Dimension-value operations list the values active in the period. All 4 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: sustainability</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Sustainability API action catalog. See <code>internal/server/sustainability_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetEstimatedCarbonEmissions</code></td></tr>
+        <tr><td><code>GetEstimatedCarbonEmissionsDimensionValues</code></td></tr>
+        <tr><td><code>GetEstimatedWaterAllocation</code></td></tr>
+        <tr><td><code>GetEstimatedWaterAllocationDimensionValues</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>sustainability</code>: <code>docker compose -f examples/aws/sustainability/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="simpledbv2" class="service">
+
+        <div class="service-header">
+        <h2>Amazon SimpleDB v2</h2>
+        <p>SigV4 signed with service <code>sdb</code>; only <code>/v2/</code> paths are claimed. StartDomainExport writes a data file and a manifest under <code>{prefix}/AWSSimpleDB/{exportId}/{domain}/</code> in the Stackyard S3 store (the caller and <code>sdb.amazonaws.com</code> are checked against the bucket policy) and reports PENDING, IN_PROGRESS, then SUCCEEDED or FAILED (missing bucket, owner mismatch, access denied). Client tokens are idempotent and conflict when reused with other parameters; KMS key IDs need s3SseAlgorithm KMS; at most 1000 exports are kept. Stackyard has no SimpleDB v1 query API, so exports hold zero items. All 3 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: sdb</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon SimpleDB v2 API action catalog. See <code>internal/server/simpledbv2_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetExport</code></td></tr>
+        <tr><td><code>ListExports</code></td></tr>
+        <tr><td><code>StartDomainExport</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>simpledbv2</code>: <code>docker compose -f examples/aws/simpledbv2/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="workmailmessageflow" class="service">
+
+        <div class="service-header">
+        <h2>Amazon WorkMail Message Flow</h2>
+        <p>SigV4 signed with service <code>workmailmessageflow</code>. Stackyard has no SMTP front end, so messages arrive with <code>POST /_stackyard/workmailmessageflow/organizations/{organizationId}/messages</code> (raw MIME, up to 4 MiB; the organization must exist in the WorkMail store and a recipient must be on one of its mail domains; <code>?frozen=true</code> marks a redirected message). GetRawMessageContent returns the bytes as <code>application/octet-stream</code>. PutRawMessageContent replaces a message with an S3 object (version optional) that must be valid MIME with a From header: missing objects are InvalidContentLocation, invalid MIME is MessageRejected and redirected messages are MessageFrozen. At most 1000 messages and 64 MiB are held. All 2 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: workmailmessageflow</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon WorkMail Message Flow API action catalog. See <code>internal/server/workmailmessageflow_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetRawMessageContent</code></td></tr>
+        <tr><td><code>PutRawMessageContent</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>workmail-message-flow</code>: <code>docker compose -f examples/aws/workmail-message-flow/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="migrationhubconfig" class="service">
+
+        <div class="service-header">
+        <h2>AWS Migration Hub Config</h2>
+        <p>SigV4 signed with service <code>mgh</code>. JSON 1.1 API with <code>X-Amz-Target: AWSMigrationHubMultiAccountService.*</code>; Migration Hub shares the signing name and keeps its <code>AWSMigrationHub.*</code> traffic. The account has at most one home Region control: the Region must be one the EC2 store knows, the target is the calling account, a repeated request is idempotent and a different Region is refused until the control is deleted. DryRun returns DryRunOperation. All 4 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: mgh</span>
+        <span class="meta-pill">API: JSON 1.1</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Migration Hub Config API action catalog. See <code>internal/server/migrationhubconfig_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateHomeRegionControl</code></td></tr>
+        <tr><td><code>DeleteHomeRegionControl</code></td></tr>
+        <tr><td><code>DescribeHomeRegionControls</code></td></tr>
+        <tr><td><code>GetHomeRegion</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>migrationhub-config</code>: <code>docker compose -f examples/aws/migrationhub-config/docker-compose.yml up --build</code></li>
         </ul>
         </details>
         </section>
@@ -22967,7 +23795,7 @@
 
         <div class="service-header">
         <h2>Amazon SageMaker</h2>
-        <p>SigV4 signed with service <code>sagemaker</code>. SageMaker control plane exposes an AWS JSON 1.1 API over <code>POST /</code> with <code>Content-Type: application/x-amz-json-1.1</code> and <code>X-Amz-Target: SageMaker.&lt;Action&gt;</code>. Current planning in Stackyard tracks staged implementation across all 379 documented actions and 728 documented API data types. Feature groups, device fleets, devices, edge deployment plans and trial components keep real state (validated against the CLI 2.42.1 model) for SageMaker Feature Store Runtime, Edge Manager and Metrics.</p>
+        <p>SigV4 signed with service <code>sagemaker</code>. SageMaker control plane exposes an AWS JSON 1.1 API over <code>POST /</code> with <code>Content-Type: application/x-amz-json-1.1</code> and <code>X-Amz-Target: SageMaker.&lt;Action&gt;</code>. Current planning in Stackyard tracks staged implementation across all 389 documented actions and 728 documented API data types. Feature groups, device fleets, devices, edge deployment plans, trial components, jobs and training sessions keep real state (validated against the CLI 2.42.1 model) for SageMaker Feature Store Runtime, Edge Manager, Metrics, Job Runtime and Training Session Runtime.</p>
         </div>
         <div class="service-meta">
         <span class="meta-pill">SigV4: sagemaker</span>
@@ -27714,6 +28542,202 @@
         </ul>
         </details>
         </section>
+        <section id="billing" class="service">
+
+        <div class="service-header">
+        <h2>AWS Billing</h2>
+        <p>SigV4 signed with service <code>billing</code>. JSON 1.0 API with <code>X-Amz-Target: AWSBilling.*</code>; only requests signed for billing (or unsigned to a <code>billing.*</code> host) are claimed, ahead of the generic cost-management router. The PRIMARY view always exists; CUSTOM views take 1 to 10 source views and an optional data filter (LINKED_ACCOUNT values must be account IDs), report CREATING or UPDATING for a second after a change and then HEALTHY. Cycles are refused; a view with derived views needs <code>force</code> to delete, and its derived views turn UNHEALTHY (SOURCE_VIEW_NOT_FOUND) and can't be used as sources (BillingViewHealthStatusException). Credits draw down 5% of their initial amount at the close of each month they are active (the open month is an estimate), which drives remaining amounts, allocation history and exhaust dates; promo codes redeem once into a credit whose amount derives from the code, SplitCredit portions must add up to the remaining amount, TransferCredit moves it to another organization account, both with dry runs and client tokens. Billing preferences default to sharing enabled; RI and credit sharing changes are kept as *_HISTORY entries, and disabling credit sharing shows on the account's credits. Two private pricing addenda can be associated with their contract documents; outcome attestations need an associated contract, stay within the summary's ceiling and go PENDING_CANCELLATION then CANCELLED when cancelled; ppa-0002 blocks self-service attestation. Enterprise and Business support charges are derived from each organization account's deterministic monthly spend with the published tier percentages and minimums. All 34 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: billing</span>
+        <span class="meta-pill">API: JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Billing API action catalog. See <code>internal/server/billing_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AssociateContract</code></td></tr>
+        <tr><td><code>AssociateSourceViews</code></td></tr>
+        <tr><td><code>CancelContractualInvestmentAttestation</code></td></tr>
+        <tr><td><code>CreateBillingView</code></td></tr>
+        <tr><td><code>CreateContractualInvestmentAttestation</code></td></tr>
+        <tr><td><code>DeleteBillingView</code></td></tr>
+        <tr><td><code>DisassociateContract</code></td></tr>
+        <tr><td><code>DisassociateSourceViews</code></td></tr>
+        <tr><td><code>GetBillingPreferences</code></td></tr>
+        <tr><td><code>GetBillingView</code></td></tr>
+        <tr><td><code>GetContractInformation</code></td></tr>
+        <tr><td><code>GetCreditAllocationHistory</code></td></tr>
+        <tr><td><code>GetCredits</code></td></tr>
+        <tr><td><code>GetEnterpriseSupportChargeSummary</code></td></tr>
+        <tr><td><code>GetEnterpriseSupportContractDetails</code></td></tr>
+        <tr><td><code>GetResourcePolicy</code></td></tr>
+        <tr><td><code>ListBillingViewSegments</code></td></tr>
+        <tr><td><code>ListBillingViews</code></td></tr>
+        <tr><td><code>ListBusinessSupportAccountCharges</code></td></tr>
+        <tr><td><code>ListBusinessSupportSubscriptionHistory</code></td></tr>
+        <tr><td><code>ListContracts</code></td></tr>
+        <tr><td><code>ListContractualInvestmentAttestations</code></td></tr>
+        <tr><td><code>ListContractualInvestmentSummaries</code></td></tr>
+        <tr><td><code>ListContractualInvestments</code></td></tr>
+        <tr><td><code>ListEnterpriseSupportLinkedAccountCharges</code></td></tr>
+        <tr><td><code>ListSourceViewsForBillingView</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>RedeemCredits</code></td></tr>
+        <tr><td><code>SplitCredit</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>TransferCredit</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateBillingPreferences</code></td></tr>
+        <tr><td><code>UpdateBillingView</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>billing</code>: <code>docker compose -f examples/aws/billing/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="pricing" class="service">
+
+        <div class="service-header">
+        <h2>AWS Price List Service</h2>
+        <p>SigV4 signed with service <code>pricing</code>. JSON 1.1 API with <code>X-Amz-Target: AWSPriceListService.*</code>, claimed ahead of the generic cost-management router. A built-in catalog (EC2 instance types for Linux and Windows, three S3 storage classes and Lambda duration and requests in us-east-1, us-west-2 and eu-west-1, published 2026-01-01) backs DescribeServices, GetAttributeValues and GetProducts (TERM_MATCH, EQUALS, CONTAINS, ANY_OF and NONE_OF filters on attributes, <code>ServiceCode</code>, <code>sku</code> and <code>productFamily</code>). SKUs and prices are deterministic. ListPriceLists lists one USD price list per Region for effective dates on or after publication; GetPriceListFileUrl returns a URL on Stackyard (<code>/_stackyard/pricing/price-lists/</code>) that serves the list as <code>application/json</code> or <code>text/csv</code>. All 5 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: pricing</span>
+        <span class="meta-pill">API: JSON 1.1</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Price List Service API action catalog. See <code>internal/server/pricing_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>DescribeServices</code></td></tr>
+        <tr><td><code>GetAttributeValues</code></td></tr>
+        <tr><td><code>GetPriceListFileUrl</code></td></tr>
+        <tr><td><code>GetProducts</code></td></tr>
+        <tr><td><code>ListPriceLists</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>pricing</code>: <code>docker compose -f examples/aws/pricing/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="pricingplanmanager" class="service">
+
+        <div class="service-header">
+        <h2>AWS Pricing Plan Manager</h2>
+        <p>SigV4 signed with service <code>pricingplanmanager</code>. REST JSON API (<code>POST /v1/&lt;Operation&gt;</code>); only requests signed for pricingplanmanager are claimed. Subscriptions are for the <code>CloudFront</code> plan family (FREE, PRO, BUSINESS, PREMIUM) over 1 to 10 CloudFront distribution ARNs, each distribution in one subscription. Every change needs <code>If-Match</code> equal to the subscription's current <code>ETag</code> (ConflictException otherwise). Paid plans created with MANUAL approval wait in PENDING_APPROVAL until ApprovePaidSubscription; new, approved and upgraded subscriptions are SYNC_IN_PROGRESS for a second, then ACTIVE. Downgrades and cancellations are scheduled for the first of next month and applied when that date passes (a cancelled subscription is then gone); CancelSubscriptionChange withdraws them. All 9 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: pricingplanmanager</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Pricing Plan Manager API action catalog. See <code>internal/server/pricingplanmanager_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>ApprovePaidSubscription</code></td></tr>
+        <tr><td><code>AssociateResourcesToSubscription</code></td></tr>
+        <tr><td><code>CancelSubscription</code></td></tr>
+        <tr><td><code>CancelSubscriptionChange</code></td></tr>
+        <tr><td><code>CreateSubscription</code></td></tr>
+        <tr><td><code>DisassociateResourcesFromSubscription</code></td></tr>
+        <tr><td><code>GetSubscription</code></td></tr>
+        <tr><td><code>ListSubscriptions</code></td></tr>
+        <tr><td><code>UpdateSubscription</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>pricingplanmanager</code>: <code>docker compose -f examples/aws/pricing-plan-manager/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="costandusagereportservice" class="service">
+
+        <div class="service-header">
+        <h2>AWS Cost and Usage Report Service</h2>
+        <p>SigV4 signed with service <code>cur</code>. JSON 1.1 API with <code>X-Amz-Target: AWSOrigamiServiceGatewayService.*</code>, claimed ahead of the generic cost-management router. Report definitions must name an existing Stackyard S3 bucket and, if set, an existing billing view; Parquet goes with Parquet compression, ATHENA needs Parquet with OVERWRITE_REPORT and no other artifact, REDSHIFT and QUICKSIGHT need textORcsv. Names are unique (DuplicateReportNameException), at most 50 reports (ReportLimitReachedException), and a report can't be renamed. DescribeReportDefinitions reports SUCCESS while the bucket exists and ERROR_NO_BUCKET once it is gone. All 7 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: cur</span>
+        <span class="meta-pill">API: JSON 1.1</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Cost and Usage Report Service API action catalog. See <code>internal/server/costandusagereportservice_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>DeleteReportDefinition</code></td></tr>
+        <tr><td><code>DescribeReportDefinitions</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>ModifyReportDefinition</code></td></tr>
+        <tr><td><code>PutReportDefinition</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>costandusagereportservice</code>: <code>docker compose -f examples/aws/cur/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="bcmrecommendedactions" class="service">
+
+        <div class="service-header">
+        <h2>AWS Billing and Cost Management Recommended Actions</h2>
+        <p>SigV4 signed with service <code>bcm-recommended-actions</code>. JSON 1.0 API with <code>X-Amz-Target: AWSBillingAndCostManagementRecommendedActions.*</code>. Actions are derived on every call: CREATE_BUDGET while the account has no budget, REVIEW_BUDGETS_EXCEEDED for each budget whose actual spend is over its limit, ENABLE_COST_OPTIMIZATION_HUB until the account opts in (then REVIEW_SAVINGS_OPPORTUNITY_RECOMMENDATIONS), ADD_ALTERNATE_BILLING_CONTACT until a billing alternate contact is set, and the Free Tier days and credits remaining while on the free plan. FEATURE, SEVERITY and TYPE filters with EQUALS or NOT_EQUALS. Its one operation is implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: bcm-recommended-actions</span>
+        <span class="meta-pill">API: JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Billing and Cost Management Recommended Actions API action catalog. See <code>internal/server/bcmrecommendedactions_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>ListRecommendedActions</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>bcmrecommendedactions</code>: <code>docker compose -f examples/aws/bcm-recommended-actions/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
         <section id="bcmdataexports" class="service">
 
         <div class="service-header">
@@ -28424,6 +29448,161 @@
         <summary>Examples</summary>
         <ul>
         <li><code>sagemaker-geospatial</code>: <code>docker compose -f examples/aws/sagemaker-geospatial/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="bedrockdataautomation" class="service">
+
+        <div class="service-header">
+        <h2>Data Automation for Amazon Bedrock</h2>
+        <p>SigV4 signed with service <code>bedrock</code>. REST JSON API. Blueprints (JSON-object schemas checked on write) with LIVE and DEVELOPMENT stages, CopyBlueprintStage and numbered versions; projects (ASYNC or SYNC) whose blueprint and library references must exist, IN_PROGRESS until first read; libraries of vocabulary entities changed only by ingestion jobs whose inline or S3 payload is validated and whose report is written to S3 (IN_PROGRESS until fetched, then COMPLETED, COMPLETED_WITH_ERRORS or FAILED); blueprint optimization that reads each sample's asset and ground truth from S3, writes the optimized schema to S3 and goes Created -&gt; InProgress -&gt; Success (or ClientError), updating the blueprint stage; client tokens, filters, paging and tags. S3 is read and written as <code>bedrock.amazonaws.com</code> on the caller's behalf, so bucket policies apply to both. Only requests signed for bedrock without an X-Amz-Target whose path is one of this API's are claimed (the shared tagging paths only for Data Automation ARNs), so Bedrock, Bedrock Runtime and Agents keep theirs. All 27 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: bedrock</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Data Automation for Amazon Bedrock API action catalog. See <code>internal/server/bedrockdataautomation_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CopyBlueprintStage</code></td></tr>
+        <tr><td><code>CreateBlueprint</code></td></tr>
+        <tr><td><code>CreateBlueprintVersion</code></td></tr>
+        <tr><td><code>CreateDataAutomationLibrary</code></td></tr>
+        <tr><td><code>CreateDataAutomationProject</code></td></tr>
+        <tr><td><code>DeleteBlueprint</code></td></tr>
+        <tr><td><code>DeleteDataAutomationLibrary</code></td></tr>
+        <tr><td><code>DeleteDataAutomationProject</code></td></tr>
+        <tr><td><code>GetBlueprint</code></td></tr>
+        <tr><td><code>GetBlueprintOptimizationStatus</code></td></tr>
+        <tr><td><code>GetDataAutomationLibrary</code></td></tr>
+        <tr><td><code>GetDataAutomationLibraryEntity</code></td></tr>
+        <tr><td><code>GetDataAutomationLibraryIngestionJob</code></td></tr>
+        <tr><td><code>GetDataAutomationProject</code></td></tr>
+        <tr><td><code>InvokeBlueprintOptimizationAsync</code></td></tr>
+        <tr><td><code>InvokeDataAutomationLibraryIngestionJob</code></td></tr>
+        <tr><td><code>ListBlueprints</code></td></tr>
+        <tr><td><code>ListDataAutomationLibraries</code></td></tr>
+        <tr><td><code>ListDataAutomationLibraryEntities</code></td></tr>
+        <tr><td><code>ListDataAutomationLibraryIngestionJobs</code></td></tr>
+        <tr><td><code>ListDataAutomationProjects</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateBlueprint</code></td></tr>
+        <tr><td><code>UpdateDataAutomationLibrary</code></td></tr>
+        <tr><td><code>UpdateDataAutomationProject</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>bedrock-data-automation</code>: <code>docker compose -f examples/aws/bedrock-data-automation/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="bedrockdataautomationruntime" class="service">
+
+        <div class="service-header">
+        <h2>Runtime for Amazon Bedrock Data Automation</h2>
+        <p>SigV4 signed with service <code>bedrock</code>. JSON 1.1 API with <code>X-Amz-Target: AmazonBedrockKeystoneRuntimeService.*</code>, claimed ahead of the Bedrock router. InvokeDataAutomationAsync runs an ASYNC project (or a list of blueprints) over one object read from Stackyard's S3 (bounded to 10 MiB, authorized for the caller and <code>bedrock.amazonaws.com</code>) and writes job_metadata.json, standard output and custom output under the output prefix; GetDataAutomationStatus goes Created -&gt; InProgress -&gt; Success (or ClientError when the input can't be read or the output can't be written). InvokeDataAutomation answers inline for SYNC projects from bytes or S3. Modality comes from the extension (honouring modality routing) or the content; documents yield text, pages and statistics, and blueprint fields are filled from &quot;name: value&quot; lines, the best-matching blueprint winning. Client tokens and tags. All 6 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: bedrock</span>
+        <span class="meta-pill">API: JSON 1.1</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Runtime for Amazon Bedrock Data Automation API action catalog. See <code>internal/server/bedrockdataautomationruntime_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetDataAutomationStatus</code></td></tr>
+        <tr><td><code>InvokeDataAutomation</code></td></tr>
+        <tr><td><code>InvokeDataAutomationAsync</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>bedrock-data-automation-runtime</code>: <code>docker compose -f examples/aws/bedrock-data-automation-runtime/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="sagemakerjobruntime" class="service">
+
+        <div class="service-header">
+        <h2>SageMaker Job Runtime</h2>
+        <p>SigV4 signed with service <code>sagemaker</code>. REST JSON API. Rollouts of AgentRFT and AgentRFTEvaluation jobs created with SageMaker CreateJob (which Stackyard now implements with DescribeJob, ListJobs, StopJob and DeleteJob): Sample opens a trajectory and returns a deterministic chat completion (SampleWithResponseStream streams it as server-sent events), UpdateReward records rewards (client tokens make retries safe) and CompleteRollout closes the trajectory as ready or failed. Unknown jobs are ResourceNotFoundException; stopped jobs, other categories and completed trajectories are refused. Only this API's paths without an X-Amz-Target are claimed, so SageMaker and its other runtimes keep theirs. All 4 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: sagemaker</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: SageMaker Job Runtime API action catalog. See <code>internal/server/sagemakerjobruntime_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CompleteRollout</code></td></tr>
+        <tr><td><code>Sample</code></td></tr>
+        <tr><td><code>SampleWithResponseStream</code></td></tr>
+        <tr><td><code>UpdateReward</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>sagemaker-job-runtime</code>: <code>docker compose -f examples/aws/sagemaker-job-runtime/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="sagemakertrainingsessionruntime" class="service">
+
+        <div class="service-header">
+        <h2>SageMaker Training Session Runtime</h2>
+        <p>SigV4 signed with service <code>sagemaker</code>. REST JSON API. Operations on training sessions created with SageMaker CreateTrainingSession (which Stackyard now implements with Describe, List, Stop and Delete): forward, forwardBackward, optimizerStep, saveWeights, saveState and loadState must arrive in sequence-number order (client tokens return the same operation); sampling, prompt logprobs and loading saved weights for sampling; SampleTrainingSession (and its streaming variant) for blob requests. Operations go Pending -&gt; InProgress -&gt; Completed (or Failed) as results are fetched. Results are deterministic: losses fall with optimizer steps and sampled tokens depend on prompt, seed and weights. Each operation updates the session's LastReceivedSequenceNumber and BillableTokenUsage; a stopped session refuses operations. All 6 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: sagemaker</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: SageMaker Training Session Runtime API action catalog. See <code>internal/server/sagemakertrainingsessionruntime_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>ExecuteSamplingOperation</code></td></tr>
+        <tr><td><code>ExecuteTrainingOperation</code></td></tr>
+        <tr><td><code>GetSamplingOperationResult</code></td></tr>
+        <tr><td><code>GetTrainingOperationResult</code></td></tr>
+        <tr><td><code>SampleTrainingSession</code></td></tr>
+        <tr><td><code>SampleTrainingSessionWithResponseStream</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>sagemaker-training-session-runtime</code>: <code>docker compose -f examples/aws/sagemaker-training-session-runtime/docker-compose.yml up --build</code></li>
         </ul>
         </details>
         </section>
@@ -32816,6 +33995,168 @@
         </details>
         </section>
 
+        <section id="marketplacediscovery" class="service">
+
+        <div class="service-header">
+        <h2>AWS Marketplace Discovery</h2>
+        <p>SigV4 signed with service <code>aws-marketplace</code>. REST JSON API (<code>POST /2026-02-05/getListing</code>, <code>/searchListings</code>, ...). Only POSTs to these exact paths are claimed, so the Marketplace Catalog router keeps every other <code>aws-marketplace</code> request. Buyers browse a built-in catalog of four listings (SaaS, AMI, container and professional services), each with its product, public and private offers, an offer set, offer terms (legal, support, validity, pricing by model and free trials), fulfillment options and listing attributes (case studies, trust center certifications and FAQ). SearchListings matches search text and filters (category, publisher, fulfillment type, pricing model and unit, certificates, ratings and more; values OR within a filter, filters AND), sorts by relevance or rating and pages with opaque tokens; SearchFacets counts the matching listings per facet value; ListPurchaseOptions filters offers and offer sets by product, seller, type and visibility. Unknown IDs are ResourceNotFoundException; malformed tokens are ValidationException with reason INVALID_PAGINATION_TOKEN. All 10 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: aws-marketplace</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Marketplace Discovery API action catalog. See <code>internal/server/marketplacediscovery_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetListing</code></td></tr>
+        <tr><td><code>GetOffer</code></td></tr>
+        <tr><td><code>GetOfferSet</code></td></tr>
+        <tr><td><code>GetOfferTerms</code></td></tr>
+        <tr><td><code>GetProduct</code></td></tr>
+        <tr><td><code>ListFulfillmentOptions</code></td></tr>
+        <tr><td><code>ListListingAttributes</code></td></tr>
+        <tr><td><code>ListPurchaseOptions</code></td></tr>
+        <tr><td><code>SearchFacets</code></td></tr>
+        <tr><td><code>SearchListings</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>marketplacediscovery</code>: <code>docker compose -f examples/aws/marketplace-discovery/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="marketplacecommerceanalytics" class="service">
+
+        <div class="service-header">
+        <h2>AWS Marketplace Commerce Analytics</h2>
+        <p>SigV4 signed with service <code>marketplacecommerceanalytics</code>. JSON 1.1 API with <code>X-Amz-Target: MarketplaceCommerceAnalytics20150701.*</code>. GenerateDataSet and StartSupportDataExport write the data set as <code>&lt;prefix&gt;/&lt;dataSetType&gt;_&lt;date&gt;.csv</code> (the data set's columns; Stackyard has no Marketplace sales, so no rows) and a <code>.meta.json</code> file into a bucket in the Stackyard S3 store, authorized for the caller and the <code>marketplacecommerceanalytics.amazonaws.com</code> principal (a bucket policy can deny it), then publish the outcome (S3 locations, or diagnostics when the bucket is missing or refuses the write) to the SNS topic, which must exist in the Stackyard SNS store. Role ARNs must be IAM role ARNs, dates can't be in the future and up to 5 customer-defined values are echoed. The service has no per-operation API reference; operations follow the AWS CLI 2.42.1 model. Both operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: marketplacecommerceanalytics</span>
+        <span class="meta-pill">API: JSON 1.1</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Marketplace Commerce Analytics API action catalog. See <code>internal/server/marketplacecommerceanalytics_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GenerateDataSet</code></td></tr>
+        <tr><td><code>StartSupportDataExport</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>marketplacecommerceanalytics</code>: <code>docker compose -f examples/aws/marketplace-commerce-analytics/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="partnercentralbenefits" class="service">
+
+        <div class="service-header">
+        <h2>AWS Partner Central Benefits</h2>
+        <p>SigV4 signed with service <code>partnercentral-benefits</code>. JSON 1.0 API with <code>X-Amz-Target: PartnerCentralBenefitsService.*</code>; requests signed for Partner Central Selling stay with that router. A built-in benefit catalog (MAP, POC credits, MDF cash, training access and a retired ISV program) in the AWS and Sandbox catalogs, each with a request schema. Applications are drafted (PENDING_SUBMISSION, idempotent per ClientToken), updated with revision checks, and submitted once their details carry the fields the schema requires; review takes three seconds and ends APPROVED, or ACTION_REQUIRED when no partner contact is named. Approval allocates the benefit once per fulfillment type (credits with codes, cash disbursements or access), active for a year. Recall returns an application in review to draft; amendments (Name, Description or BenefitApplicationDetails.&lt;field&gt;) change submitted ones and resubmit ACTION_REQUIRED ones; cancel ends unapproved ones. Up to 10 associated resources, 500 applications and 200 tags per resource. All 17 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: partnercentral-benefits</span>
+        <span class="meta-pill">API: JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Partner Central Benefits API action catalog. See <code>internal/server/partnercentralbenefits_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AmendBenefitApplication</code></td></tr>
+        <tr><td><code>AssociateBenefitApplicationResource</code></td></tr>
+        <tr><td><code>CancelBenefitApplication</code></td></tr>
+        <tr><td><code>CreateBenefitApplication</code></td></tr>
+        <tr><td><code>DisassociateBenefitApplicationResource</code></td></tr>
+        <tr><td><code>GetBenefit</code></td></tr>
+        <tr><td><code>GetBenefitAllocation</code></td></tr>
+        <tr><td><code>GetBenefitApplication</code></td></tr>
+        <tr><td><code>ListBenefitAllocations</code></td></tr>
+        <tr><td><code>ListBenefitApplications</code></td></tr>
+        <tr><td><code>ListBenefits</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>RecallBenefitApplication</code></td></tr>
+        <tr><td><code>SubmitBenefitApplication</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateBenefitApplication</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>partnercentralbenefits</code>: <code>docker compose -f examples/aws/partnercentral-benefits/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="partnercentralchannel" class="service">
+
+        <div class="service-header">
+        <h2>AWS Partner Central Channel</h2>
+        <p>SigV4 signed with service <code>partnercentral-channel</code>. JSON 1.0 API with <code>X-Amz-Target: PartnerCentralChannel.*</code>. Program management accounts start PENDING with a PROGRAM_MANAGEMENT_ACCOUNT handshake to their account and turn ACTIVE when it is accepted (INACTIVE when rejected or canceled); display names are unique among live accounts. Only the receiving account (Stackyard's is 123456789012) can accept or reject a handshake, only the sender can cancel, and pending handshakes expire after 15 days. Relationships hang off active accounts (unique per association type and account). START_SERVICE_PERIOD and REVOKE_SERVICE_PERIOD handshakes start or end a relationship's service period when accepted. Managed services attestation contracts cover MANAGED_SERVICES_END_CUSTOMER relationships: PENDING for a second until the customer countersigns, then ACCEPTED until their end date (EXPIRED after), or CANCELED. Revisions, client tokens, filters, UpdatedAt sorting, pagination and up to 50 tags per resource. All 21 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: partnercentral-channel</span>
+        <span class="meta-pill">API: JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Partner Central Channel API action catalog. See <code>internal/server/partnercentralchannel_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AcceptChannelHandshake</code></td></tr>
+        <tr><td><code>CancelChannelContract</code></td></tr>
+        <tr><td><code>CancelChannelHandshake</code></td></tr>
+        <tr><td><code>CreateChannelContract</code></td></tr>
+        <tr><td><code>CreateChannelHandshake</code></td></tr>
+        <tr><td><code>CreateProgramManagementAccount</code></td></tr>
+        <tr><td><code>CreateRelationship</code></td></tr>
+        <tr><td><code>DeleteProgramManagementAccount</code></td></tr>
+        <tr><td><code>DeleteRelationship</code></td></tr>
+        <tr><td><code>GetChannelContract</code></td></tr>
+        <tr><td><code>GetRelationship</code></td></tr>
+        <tr><td><code>ListChannelContracts</code></td></tr>
+        <tr><td><code>ListChannelHandshakes</code></td></tr>
+        <tr><td><code>ListProgramManagementAccounts</code></td></tr>
+        <tr><td><code>ListRelationships</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>RejectChannelHandshake</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateProgramManagementAccount</code></td></tr>
+        <tr><td><code>UpdateRelationship</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>partnercentralchannel</code>: <code>docker compose -f examples/aws/partnercentral-channel/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
         <section id="partner-central" class="service">
         <div class="service-header">
         <h2>AWS Partner Central</h2>
