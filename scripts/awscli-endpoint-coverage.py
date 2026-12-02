@@ -364,6 +364,7 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "ivsrealtime": {"cli": "ivs-realtime", "ops_file": REPO_ROOT / "internal/server/ivsrealtime_ops.go"},
     "mediapackage": {"cli": "mediapackagev2", "ops_file": REPO_ROOT / "internal/server/mediapackage_ops.go"},
     "mediaconnect": {"cli": "mediaconnect", "ops_file": REPO_ROOT / "internal/server/mediaconnect_ops.go"},
+    "mediaconvert": {"cli": "mediaconvert", "ops_file": REPO_ROOT / "internal/server/mediaconvert_ops.go"},
     "groundstation": {"cli": "groundstation", "ops_file": REPO_ROOT / "internal/server/groundstation_ops.go"},
     "mediatailor": {"cli": "mediatailor", "ops_file": REPO_ROOT / "internal/server/mediatailor_ops.go"},
     "partnercentralselling": {
@@ -2451,6 +2452,9 @@ SERVICE_ALIASES = {
     "bedrock-data-automation": "bedrockdataautomation",
     "bedrockdataautomationruntime": "bedrockdataautomationruntime",
     "bedrock-data-automation-runtime": "bedrockdataautomationruntime",
+    "mediaconvert": "mediaconvert",
+    "media-convert": "mediaconvert",
+    "awselementalmediaconvert": "mediaconvert",
     "sagemakerjobruntime": "sagemakerjobruntime",
     "sagemakertrainingsessionruntime": "sagemakertrainingsessionruntime",
     "sagemaker-geospatial": "sagemakergeospatial",
@@ -3557,6 +3561,7 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "sagemakergeospatial": {},
     "bedrockdataautomation": {},
     "bedrockdataautomationruntime": {},
+    "mediaconvert": {},
     "sagemakerjobruntime": {},
     "sagemakertrainingsessionruntime": {},
     "outposts": {},
@@ -45236,6 +45241,132 @@ def connecthealth_hydrate_payload(
     return payload
 
 
+MCV_BUCKET = "stackyard-mediaconvert-coverage"
+MCV_ROLE = "arn:aws:iam::123456789012:role/stackyard-role"
+MCV_INPUT = f"s3://{MCV_BUCKET}/in/source.mp4"
+MCV_PRESET_SETTINGS = {"ContainerSettings": {"Container": "MP4"},
+                       "VideoDescription": {"Width": 1280, "Height": 720, "CodecSettings": {"Codec": "H_264"}}}
+
+
+def mcv_call(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, args: dict) -> dict:
+    return fc_call(aws_bin, endpoint_url, region, env, op, args, cli="mediaconvert")
+
+
+def mcv_unique(prefix: str) -> str:
+    return f"sy-{prefix}-{time.time_ns()}"
+
+
+def mcv_job_args(preset: str) -> dict:
+    """A job with its own output prefix, writing one MP4 through preset."""
+    return {"Role": MCV_ROLE, "UserMetadata": {"suite": "coverage"}, "Settings": {
+        "Inputs": [{"FileInput": MCV_INPUT}],
+        "OutputGroups": [{"OutputGroupSettings": {"Type": "FILE_GROUP_SETTINGS",
+                                                  "FileGroupSettings": {"Destination": f"s3://{MCV_BUCKET}/out/{mcv_unique('job')}/"}},
+                          "Outputs": [{"Preset": preset, "NameModifier": "_720"}]}]}}
+
+
+def mcv_new(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], kind: str, fx: dict) -> str:
+    """A new queue, preset, job template or job; returns its name (id for jobs)."""
+    call = lambda op, args: mcv_call(aws_bin, endpoint_url, region, env, op, args)
+    if kind == "job":
+        return str((call("CreateJob", mcv_job_args(fx["preset"])).get("Job") or {}).get("Id") or "")
+    name = mcv_unique(kind)
+    if kind == "queue":
+        call("CreateQueue", {"Name": name, "Description": "coverage"})
+    elif kind == "preset":
+        call("CreatePreset", {"Name": name, "Category": "coverage", "Settings": MCV_PRESET_SETTINGS})
+    else:
+        call("CreateJobTemplate", {"Name": name, "Queue": fx["queue"], "Settings": {"OutputGroups": [
+            {"OutputGroupSettings": {"Type": "FILE_GROUP_SETTINGS", "FileGroupSettings": {"Destination": f"s3://{MCV_BUCKET}/tmpl/"}},
+             "Outputs": [{"Preset": fx["preset"], "NameModifier": "_tmpl"}]}]}})
+    return name
+
+
+def mcv_cert(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    data = run_aws_json(aws_bin, endpoint_url, region, "acm", "request-certificate", env,
+                        ["--domain-name", f"{mcv_unique('mcv')}.example.com", "--validation-method", "DNS"])
+    return str((data or {}).get("CertificateArn") or "") if isinstance(data, dict) else ""
+
+
+def mcv_fixture(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    """An input object, a queue, a preset, a job template using both and a
+    job, shared by the reads and updates; the role is Stackyard's seeded one."""
+    state = RUNTIME_STATE.setdefault("mediaconvert", {})
+    if state.get("Job"):
+        return state
+    s3_ensure_bucket(aws_bin, endpoint_url, region, env, MCV_BUCKET, track_as_primary=False)
+    s3_put_object_bytes(aws_bin, endpoint_url, region, env, MCV_BUCKET, "in/source.mp4", b"stackyard source video")
+    state["queue"] = mcv_new(aws_bin, endpoint_url, region, env, "queue", state)
+    state["preset"] = mcv_new(aws_bin, endpoint_url, region, env, "preset", state)
+    state["template"] = mcv_new(aws_bin, endpoint_url, region, env, "template", state)
+    state["job"] = mcv_new(aws_bin, endpoint_url, region, env, "job", state)
+    return state
+
+
+def mediaconvert_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Shared fixtures for reads and updates; cancels, deletes, shares and
+    disassociations get resources of their own."""
+    op = endpoint.operation
+    fx = mcv_fixture(aws_bin, endpoint_url, region, env)
+    new = lambda kind: mcv_new(aws_bin, endpoint_url, region, env, kind, fx)
+    call = lambda o, args: mcv_call(aws_bin, endpoint_url, region, env, o, args)
+    queue_arn = f"arn:aws:mediaconvert:{region}:123456789012:queues/{fx['queue']}"
+
+    def cert() -> str:
+        """One ACM certificate per run, shared by associate and disassociate."""
+        if not fx.get("cert"):
+            fx["cert"] = mcv_cert(aws_bin, endpoint_url, region, env)
+        return fx["cert"]
+
+    def associated_cert() -> str:
+        call("AssociateCertificate", {"Arn": cert()})
+        return cert()
+
+    simple = {
+        "AssociateCertificate": lambda: {"Arn": cert()},
+        "DisassociateCertificate": lambda: {"Arn": associated_cert()},
+        "CancelJob": lambda: {"Id": new("job")},
+        "CreateJob": lambda: mcv_job_args(fx["preset"]) | {"Queue": fx["queue"], "Tags": {"env": "coverage"}},
+        "CreateJobTemplate": lambda: {"Name": mcv_unique("template"), "Description": "coverage", "Queue": fx["queue"],
+                                      "Settings": {"OutputGroups": [{"OutputGroupSettings": {"Type": "FILE_GROUP_SETTINGS", "FileGroupSettings": {
+                                          "Destination": f"s3://{MCV_BUCKET}/tmpl/"}}, "Outputs": [{"Preset": fx["preset"]}]}]}},
+        "CreatePreset": lambda: {"Name": mcv_unique("preset"), "Settings": MCV_PRESET_SETTINGS, "Tags": {"env": "coverage"}},
+        "CreateQueue": lambda: {"Name": mcv_unique("queue"), "Description": "coverage", "Status": "ACTIVE"},
+        "CreateResourceShare": lambda: {"JobId": new("job"), "SupportCaseId": "case-coverage"},
+        "DeleteJobTemplate": lambda: {"Name": new("template")},
+        "DeletePreset": lambda: {"Name": new("preset")},
+        "DeleteQueue": lambda: {"Name": new("queue")},
+        "DeletePolicy": lambda: {},
+        "GetPolicy": lambda: {},
+        "PutPolicy": lambda: {"Policy": {"HttpInputs": "ALLOWED", "HttpsInputs": "ALLOWED", "S3Inputs": "ALLOWED"}},
+        "DescribeEndpoints": lambda: {"MaxResults": 1},
+        "GetJob": lambda: {"Id": fx["job"]},
+        "GetJobTemplate": lambda: {"Name": fx["template"]},
+        "GetPreset": lambda: {"Name": fx["preset"]},
+        "GetQueue": lambda: {"Name": fx["queue"]},
+        "GetJobsQueryResults": lambda: {"Id": str(call("StartJobsQuery", {"FilterList": [{"Key": "queue", "Values": [fx["queue"]]}]}).get("Id") or "")},
+        "StartJobsQuery": lambda: {"FilterList": [{"Key": "fileInput", "Values": [MCV_INPUT]}], "MaxResults": 10},
+        "ListJobTemplates": lambda: {"ListBy": "NAME", "MaxResults": 10},
+        "ListJobs": lambda: {"Queue": fx["queue"], "MaxResults": 10},
+        "SearchJobs": lambda: {"InputFile": "source.mp4", "MaxResults": 10},
+        "ListPresets": lambda: {"ListBy": "SYSTEM", "MaxResults": 10},
+        "ListQueues": lambda: {"MaxResults": 10},
+        "ListVersions": lambda: {"MaxResults": 10},
+        "Probe": lambda: {"InputFiles": [{"FileUrl": MCV_INPUT}]},
+        "TagResource": lambda: {"Arn": queue_arn, "Tags": {"env": "coverage"}},
+        "UntagResource": lambda: {"Arn": queue_arn, "TagKeys": ["env"]},
+        "ListTagsForResource": lambda: {"Arn": queue_arn},
+        "UpdateJobTemplate": lambda: {"Name": fx["template"], "Description": "updated"},
+        "UpdatePreset": lambda: {"Name": fx["preset"], "Description": "updated"},
+        "UpdateQueue": lambda: {"Name": fx["queue"], "Description": "updated", "Status": "ACTIVE"},
+    }
+    if op in simple:
+        return simple[op]()
+    return payload
+
+
 def hydrate_payload_with_service_state(
     aws_bin: str,
     endpoint: Endpoint,
@@ -45251,6 +45382,8 @@ def hydrate_payload_with_service_state(
         return bedrockdataautomation_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "bedrockdataautomationruntime":
         return bedrockdataautomationruntime_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "mediaconvert":
+        return mediaconvert_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "sagemakerjobruntime":
         return sagemakerjobruntime_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "sagemakertrainingsessionruntime":

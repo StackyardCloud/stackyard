@@ -2192,6 +2192,14 @@ const SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/mediapackage-vod/docker-compose.yml"
   },
   {
+    id: "mediaconvert",
+    name: "Elemental MediaConvert",
+    category: "integration",
+    summary: "Queues (on-demand and reserved), presets and job templates with a system catalog, and jobs that read their input from Stackyard S3 and write placeholder outputs per output group, going SUBMITTED, PROGRESSING and COMPLETE or ERROR.",
+    docsHref: "../../../index.html#mediaconvert",
+    exampleHref: "../../../../examples/aws/mediaconvert/docker-compose.yml"
+  },
+  {
     id: "mediaconnect",
     name: "Elemental MediaConnect",
     category: "integration",

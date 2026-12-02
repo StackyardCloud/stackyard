@@ -330,6 +330,7 @@
         <a href="#mediastoredata">Elemental MediaStore Data</a>
         <a href="#mediapackagevod">Elemental MediaPackage VOD</a>
         <a href="#mediatailor">Elemental MediaTailor</a>
+        <a href="#mediaconvert">Elemental MediaConvert</a>
         <a href="#mediaconnect">Elemental MediaConnect</a>
         <a href="#ground-station">Ground Station</a>
         <a href="#deadline-cloud">Deadline Cloud</a>
@@ -32674,6 +32675,68 @@
         </section>
 
 
+        <section id="mediaconvert" class="service">
+
+        <div class="service-header">
+        <h2>AWS Elemental MediaConvert</h2>
+        <p>SigV4 signed with service <code>mediaconvert</code>. REST JSON under <code>/2017-08-29/</code>; DescribeEndpoints returns the Stackyard endpoint itself. Jobs go SUBMITTED, PROGRESSING (PROBING, TRANSCODING, UPLOADING) and COMPLETE or ERROR, one step per read, and start only while their queue is ACTIVE and has a free slot (concurrentJobs, or reservedSlots on RESERVED queues); blocked jobs follow their hop destinations. The upload step reads every input from Stackyard S3 and writes deterministic placeholder files for each output group (file, HLS, DASH, CMAF, Smooth Streaming) to the destination prefix, authorized for the caller and <code>mediaconvert.amazonaws.com</code>; a refused or missing input fails the job with the same error. Job roles in the Stackyard account must exist in IAM, certificates in ACM. System presets and job templates form a small built-in catalog; job state changes go to the default EventBridge bus.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: mediaconvert</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: <a href="https://docs.aws.amazon.com/mediaconvert/latest/apireference/resources.html">MediaConvert API resources</a> (34 actions).</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AssociateCertificate</code></td></tr>
+        <tr><td><code>CancelJob</code></td></tr>
+        <tr><td><code>CreateJob</code></td></tr>
+        <tr><td><code>CreateJobTemplate</code></td></tr>
+        <tr><td><code>CreatePreset</code></td></tr>
+        <tr><td><code>CreateQueue</code></td></tr>
+        <tr><td><code>CreateResourceShare</code></td></tr>
+        <tr><td><code>DeleteJobTemplate</code></td></tr>
+        <tr><td><code>DeletePolicy</code></td></tr>
+        <tr><td><code>DeletePreset</code></td></tr>
+        <tr><td><code>DeleteQueue</code></td></tr>
+        <tr><td><code>DescribeEndpoints</code></td></tr>
+        <tr><td><code>DisassociateCertificate</code></td></tr>
+        <tr><td><code>GetJob</code></td></tr>
+        <tr><td><code>GetJobTemplate</code></td></tr>
+        <tr><td><code>GetJobsQueryResults</code></td></tr>
+        <tr><td><code>GetPolicy</code></td></tr>
+        <tr><td><code>GetPreset</code></td></tr>
+        <tr><td><code>GetQueue</code></td></tr>
+        <tr><td><code>ListJobTemplates</code></td></tr>
+        <tr><td><code>ListJobs</code></td></tr>
+        <tr><td><code>ListPresets</code></td></tr>
+        <tr><td><code>ListQueues</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>ListVersions</code></td></tr>
+        <tr><td><code>Probe</code></td></tr>
+        <tr><td><code>PutPolicy</code></td></tr>
+        <tr><td><code>SearchJobs</code></td></tr>
+        <tr><td><code>StartJobsQuery</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateJobTemplate</code></td></tr>
+        <tr><td><code>UpdatePreset</code></td></tr>
+        <tr><td><code>UpdateQueue</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>mediaconvert</code>: <code>docker compose -f examples/aws/mediaconvert/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
         <section id="mediaconnect" class="service">
 
         <div class="service-header">
