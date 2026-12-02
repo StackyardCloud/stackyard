@@ -93,6 +93,7 @@ SHARED_SERVERS = (
     (re.compile(r"\bbudServe\(|\bbudRun\("), "budgets.go"),
     (re.compile(r"&cxnAPI\{"), "codeconnections.go"),
     (re.compile(r"\*tsmStore\)"), "timestreamwrite.go"),
+    (re.compile(r"\bpcbenServe\("), "partnercentralbenefits.go"),
     (re.compile(r"&aaccAPI\{"), "accountaccess_rest.go"),
     (re.compile(r"\bc9Serve\("), "cloud9.go"),
 )
