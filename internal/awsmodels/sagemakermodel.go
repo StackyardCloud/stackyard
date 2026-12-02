@@ -13,5 +13,5 @@ var sagemakerModelJSON []byte
 
 var sagemakerModel = sync.OnceValue(func() *Model { return mustLoadModel("sagemaker", sagemakerModelJSON) })
 
-// SageMakerResourceModel returns the validation model for the SageMaker control-plane operations backed by real state (feature groups, device fleets, devices, edge deployment plans and trial components).
+// SageMakerResourceModel returns the validation model for the SageMaker control-plane operations backed by real state (feature groups, device fleets, devices, edge deployment plans, trial components, jobs and training sessions).
 func SageMakerResourceModel() *Model { return sagemakerModel() }

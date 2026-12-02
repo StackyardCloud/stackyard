@@ -23,8 +23,8 @@ func sagemakerRequest(t *testing.T, ts *httptest.Server, action, payload string)
 }
 
 func TestSageMakerStage0CatalogCoverage(t *testing.T) {
-	if len(sagemakerOperations) != 379 {
-		t.Fatalf("expected 379 SageMaker operations from docs, got %d", len(sagemakerOperations))
+	if len(sagemakerOperations) != 389 {
+		t.Fatalf("expected 389 SageMaker operations from docs, got %d", len(sagemakerOperations))
 	}
 	if len(sagemakerOperationByName) != len(sagemakerOperations) {
 		t.Fatalf("expected unique operation names")
