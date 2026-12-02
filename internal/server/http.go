@@ -3100,6 +3100,8 @@ func (s *Server) handleS3AWSRouter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.handleMigrationHubConfigJSONRouter(w, r) {
+		return
+	}
 	// Marketplace Discovery claims only POSTs to its own /2026-02-05/* paths
 	// signed aws-marketplace, ahead of the Marketplace router that claims every
 	// aws-marketplace request. Marketplace Commerce Analytics and Partner
