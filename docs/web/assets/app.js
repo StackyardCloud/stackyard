@@ -855,6 +855,38 @@ const SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/connect-cases/docker-compose.yml"
   },
   {
+    id: "connectcampaigns",
+    name: "Connect Outbound Campaigns",
+    category: "integration",
+    summary: "Emulate outbound campaigns on Connect instances: onboarding jobs, campaigns tied to Connect contact flows and queues, start/pause/resume/stop state, idempotent dial requests and tags.",
+    docsHref: "../../../index.html#connectcampaigns",
+    exampleHref: "../../../../examples/aws/connect-campaigns/docker-compose.yml"
+  },
+  {
+    id: "connectcampaignsv2",
+    name: "Connect Outbound Campaigns V2",
+    category: "integration",
+    summary: "Emulate V2 outbound campaigns: telephony, SMS, email and WhatsApp channel settings, schedules, entry and communication limits, communication hours, sources, instance integrations and outbound requests.",
+    docsHref: "../../../index.html#connectcampaignsv2",
+    exampleHref: "../../../../examples/aws/connect-campaigns-v2/docker-compose.yml"
+  },
+  {
+    id: "appintegrations",
+    name: "AppIntegrations",
+    category: "integration",
+    summary: "Emulate AppIntegrations applications, data integrations with executing associations, and event integrations on EventBridge buses checked in the EventBridge store.",
+    docsHref: "../../../index.html#appintegrations",
+    exampleHref: "../../../../examples/aws/app-integrations/docker-compose.yml"
+  },
+  {
+    id: "connecthealth",
+    name: "Connect Health",
+    category: "integration",
+    summary: "Emulate Connect Health domains, subscriptions, medical coding datasets and jobs, patient insights jobs, medical scribe streaming sessions and feedback.",
+    docsHref: "../../../index.html#connecthealth",
+    exampleHref: "../../../../examples/aws/connect-health/docker-compose.yml"
+  },
+  {
     id: "connectparticipant",
     name: "Connect Participant",
     category: "integration",
