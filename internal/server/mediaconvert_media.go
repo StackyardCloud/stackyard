@@ -8,8 +8,11 @@ import (
 )
 
 // The S3 side of MediaConvert. A job's plan is worked out when it is
-// submitted (inputs, the placeholder objects each output group writes, and
-// output details); the upload step reads every input and writes every
+// submitted (inputs, the bucket and key of each file its output groups
+// write, and output details); keys are bounded to S3's 1024 bytes before
+// they are built, the plan counts toward the store's byte budget, and the
+// write list is dropped once the job ends. The upload step builds each
+// placeholder body as it writes, reads every input and writes every
 // output on the caller's behalf as mediaconvert.amazonaws.com, authorized
 // with authorizeServiceS3As. A refused or missing input fails the job with
 // the same error, and nothing is written unless every input and every
@@ -27,13 +30,42 @@ const (
 	mcvInputDurationMs = 10000
 	mcvErrInput        = 1030
 	mcvErrOutput       = 1432
+	mcvMaxKeyBytes     = 1024 // S3's object key limit
+	mcvMaxURIBytes     = 2048 // destinations and file inputs
+	mcvMaxNameBytes    = 256  // nameModifier and extension
 )
 
 type mcvPlan struct {
 	inputs                   []string
-	writes                   []bdaWrite
+	writes                   []mcvTarget
 	details                  []any
 	audioCodecs, videoCodecs []string
+}
+
+// mcvTarget is one file a job writes; its body is built at write time.
+type mcvTarget struct{ bucket, key string }
+
+// bytes is what the plan holds in memory, for the store's byte budget.
+func (p mcvPlan) bytes() int {
+	n := 0
+	for _, w := range p.writes {
+		n += len(w.bucket) + len(w.key)
+	}
+	for _, list := range [][]string{p.inputs, p.audioCodecs, p.videoCodecs} {
+		for _, v := range list {
+			n += len(v)
+		}
+	}
+	return n
+}
+
+// writeBytes is what the write list alone holds.
+func (p mcvPlan) writeBytes() int {
+	n := 0
+	for _, w := range p.writes {
+		n += len(w.bucket) + len(w.key)
+	}
+	return n
 }
 
 type mcvRun struct {
@@ -84,6 +116,9 @@ func (st *mcvStore) checkOutputGroups(settings map[string]any) ([]mcvGroup, *bda
 			return nil, mcvBad("output group %d needs 1 to %d outputs", gi+1, mcvMaxOutputs)
 		}
 		grp := mcvGroup{typ: typ, dest: fcStr(fcObj(ogs, mcvGroupKeys[typ]), "destination")}
+		if len(grp.dest) > mcvMaxURIBytes {
+			return nil, mcvBad("output group %d destination is longer than %d bytes", gi+1, mcvMaxURIBytes)
+		}
 		for _, o := range outputs {
 			res, err := st.resolveOutput(o)
 			if err != nil {
@@ -109,6 +144,9 @@ func (st *mcvStore) resolveOutput(o map[string]any) (mcvOut, *bdaErr) {
 	}
 	vd := fcObj(settings, "videoDescription")
 	res := mcvOut{mod: fcStr(o, "nameModifier"), ext: fcStr(o, "extension"), video: vd != nil, width: 1920, height: 1080}
+	if len(res.mod) > mcvMaxNameBytes || len(res.ext) > mcvMaxNameBytes {
+		return mcvOut{}, mcvBad("nameModifier and extension are at most %d bytes", mcvMaxNameBytes)
+	}
 	if w, ok := fcNum(vd, "width"); ok {
 		res.width = int(w)
 	}
@@ -129,14 +167,18 @@ func (st *mcvStore) resolveOutput(o map[string]any) (mcvOut, *bdaErr) {
 }
 
 // planJob works out what a job reads and writes.
-func (st *mcvStore) planJob(id string, settings map[string]any) (mcvPlan, *bdaErr) {
+func (st *mcvStore) planJob(settings map[string]any) (mcvPlan, *bdaErr) {
 	plan := mcvPlan{}
 	inputs := fcObjList(settings["inputs"])
 	if len(inputs) == 0 || len(inputs) > mcvMaxInputs {
 		return plan, mcvBad("a job needs 1 to %d inputs", mcvMaxInputs)
 	}
 	for _, in := range inputs {
-		plan.inputs = append(plan.inputs, fcStr(in, "fileInput"))
+		uri := fcStr(in, "fileInput")
+		if len(uri) > mcvMaxURIBytes {
+			return plan, mcvBad("fileInput is longer than %d bytes", mcvMaxURIBytes)
+		}
+		plan.inputs = append(plan.inputs, uri)
 	}
 	groups, err := st.checkOutputGroups(settings)
 	if err != nil {
@@ -151,6 +193,9 @@ func (st *mcvStore) planJob(id string, settings map[string]any) (mcvPlan, *bdaEr
 	for gi, g := range groups {
 		if !strings.HasPrefix(g.dest, "s3://") {
 			return plan, mcvBad("output group %d needs an s3:// destination", gi+1)
+		}
+		if n := mcvLongestKey(g, base); n > mcvMaxKeyBytes {
+			return plan, mcvBad("output group %d would write an object key of %d bytes; S3 keys are at most %d", gi+1, n, mcvMaxKeyBytes)
 		}
 		keys := mcvGroupFiles(g, base)
 		if len(plan.writes)+len(keys) > mcvMaxWrites {
@@ -174,8 +219,7 @@ func (st *mcvStore) planJob(id string, settings map[string]any) (mcvPlan, *bdaEr
 				return plan, mcvBad("two outputs write %s; give them different nameModifier values", k)
 			}
 			seen[k] = true
-			plan.writes = append(plan.writes, bdaWrite{bucket: bucket, key: key, contentType: mcvContentType(k),
-				body: []byte(fmt.Sprintf("Stackyard MediaConvert placeholder\njob: %s\nfile: %s\n", id, k))})
+			plan.writes = append(plan.writes, mcvTarget{bucket: bucket, key: key})
 		}
 	}
 	for _, o := range fcObjList(settings["outputGroups"]) {
@@ -191,6 +235,26 @@ func (st *mcvStore) planJob(id string, settings map[string]any) (mcvPlan, *bdaEr
 		}
 	}
 	return plan, nil
+}
+
+// mcvLongestKey is the length of the longest object key mcvGroupFiles
+// would build for g, worked out without building any of them.
+func mcvLongestKey(g mcvGroup, inputBase string) int {
+	prefix, base := g.dest, inputBase
+	if !strings.HasSuffix(g.dest, "/") {
+		i := strings.LastIndex(g.dest, "/")
+		prefix, base = g.dest[:i+1], g.dest[i+1:]
+	}
+	_, keyPrefix, _ := pszS3Path(prefix)
+	longest := len(".ismc") // the longest manifest suffix
+	for _, o := range g.outputs {
+		suffix := len("_00001.ts")
+		if g.typ == "FILE_GROUP_SETTINGS" || g.typ == "" {
+			suffix = 1 + len(o.ext)
+		}
+		longest = max(longest, len(o.mod)+suffix)
+	}
+	return len(keyPrefix) + len(base) + longest
 }
 
 // mcvGroupFiles names the files an output group writes, as MediaConvert
@@ -289,13 +353,15 @@ func (s *Server) mcvExecute(run mcvRun) mcvResult {
 	}
 	for _, w := range run.plan.writes {
 		if _, err := s.s3.GetBucket(w.bucket); err != nil || !s.authorizeServiceS3As(run.caller, mcvServicePrincipal, w.bucket, w.key, "s3:PutObject") {
-			res.errCode, res.errMsg = mcvErrOutput, fmt.Sprintf("Unable to write to output file [%s]: access denied or the bucket does not exist", w.uri())
+			res.errCode, res.errMsg = mcvErrOutput, fmt.Sprintf("Unable to write to output file [s3://%s/%s]: access denied or the bucket does not exist", w.bucket, w.key)
 			return res
 		}
 	}
 	for _, w := range run.plan.writes {
-		if _, err := s.s3.PutObject(w.bucket, w.key, w.contentType, w.body, nil, "", ""); err != nil {
-			res.errCode, res.errMsg = mcvErrOutput, fmt.Sprintf("Unable to write to output file [%s]: %v", w.uri(), err)
+		uri := "s3://" + w.bucket + "/" + w.key
+		body := []byte(fmt.Sprintf("Stackyard MediaConvert placeholder\njob: %s\nfile: %s\n", run.id, uri))
+		if _, err := s.s3.PutObject(w.bucket, w.key, mcvContentType(w.key), body, nil, "", ""); err != nil {
+			res.errCode, res.errMsg = mcvErrOutput, fmt.Sprintf("Unable to write to output file [%s]: %v", uri, err)
 			return res
 		}
 	}

@@ -88,17 +88,18 @@ func (s *Server) mcvCreateJob(in map[string]any) (map[string]any, *bdaErr) {
 	}
 	now := time.Now().UTC()
 	id := fmt.Sprintf("%d-%s", now.UnixMilli(), strings.ReplaceAll(uuid.NewString(), "-", "")[:6])
-	plan, err := st.planJob(id, fcObj(fields, "settings"))
+	plan, err := st.planJob(fcObj(fields, "settings"))
 	if err != nil {
 		return nil, err
 	}
 	raw, _ := json.Marshal(fields)
-	if st.bytes+len(raw) > mcvMaxStoredBytes {
+	size := len(raw) + plan.bytes()
+	if st.bytes+size > mcvMaxStoredBytes {
 		return nil, mcvQuota("Stackyard keeps at most %d bytes of MediaConvert settings", mcvMaxStoredBytes)
 	}
 	j := &mcvJob{id: id, arn: mcvARN("jobs", id), queue: mcvRefName("queues", fcStr(fields, "queue")), fields: fields,
 		status: "SUBMITTED", submitted: now, queuedAt: now, hops: fcObjList(fields["hopDestinations"]), plan: plan,
-		caller: s3CallerIn(in), share: "NOT_SHARED", size: len(raw)}
+		caller: s3CallerIn(in), share: "NOT_SHARED", size: size}
 	st.bytes += j.size
 	st.jobs[id] = j
 	st.order = append(st.order, id)
@@ -349,6 +350,15 @@ func (st *mcvStore) hop(j *mcvJob, now time.Time) (eventbridge.EventEntry, bool)
 	return st.mcvEvent(j, "QUEUE_HOP", map[string]any{"previousQueue": mcvARN("queues", from)}), true
 }
 
+// release drops a finished job's write list and gives its bytes back to
+// the store budget. A run already in flight keeps its own copy.
+func (st *mcvStore) release(j *mcvJob) {
+	freed := j.plan.writeBytes()
+	j.plan.writes = nil
+	j.size -= freed
+	st.bytes -= freed
+}
+
 func (st *mcvStore) finish(results []mcvResult) []eventbridge.EventEntry {
 	if len(results) == 0 {
 		return nil
@@ -367,6 +377,7 @@ func (st *mcvStore) finish(results []mcvResult) []eventbridge.EventEntry {
 			continue // canceled while uploading
 		}
 		j.finished, j.phase = now, ""
+		st.release(j)
 		if res.errCode != 0 {
 			j.status, j.errCode, j.errMsg = "ERROR", res.errCode, res.errMsg
 			events = append(events, st.mcvEvent(j, "ERROR", map[string]any{"errorCode": res.errCode, "errorMessage": res.errMsg}))
@@ -403,6 +414,7 @@ func (s *Server) mcvCancelJob(id string) (map[string]any, *bdaErr) {
 		return nil, mcvConflict("job %s is %s and can't be canceled", id, j.status)
 	}
 	j.status, j.finished, j.phase = "CANCELED", time.Now().UTC(), ""
+	st.release(j)
 	ev := st.mcvEvent(j, "CANCELED", nil)
 	st.mu.Unlock()
 	s.mcvEmit([]eventbridge.EventEntry{ev})

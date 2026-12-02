@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -354,4 +355,78 @@ func TestMediaConvertAccountOperations(t *testing.T) {
 	if status, _ := mcvStatus(t, ts, http.MethodDelete, "/certificates/"+url.PathEscape(cert), ""); status != http.StatusNotFound {
 		t.Fatalf("disassociate twice: %d", status)
 	}
+}
+
+// Object keys are bounded to S3's 1024 bytes before they are built.
+func TestMediaConvertKeyLengthBounds(t *testing.T) {
+	_, ts := mcvTestServer(t)
+	long := "s3://mcv/" + strings.Repeat("d", 1020) + "/"
+	mod := strings.Repeat("m", 200)
+	for name, body := range map[string]string{
+		"key over 1024":         mcvJobBody(t, nil, "s3://mcv/in.mp4", long),
+		"destination over 2048": mcvJobBody(t, nil, "s3://mcv/in.mp4", "s3://mcv/"+strings.Repeat("d", 2100)+"/"),
+		"modifier pushes key over": `{"role":"` + mcvTestRole + `","settings":{"inputs":[{"fileInput":"s3://mcv/in.mp4"}],"outputGroups":[{"outputGroupSettings":{"type":"FILE_GROUP_SETTINGS","fileGroupSettings":{"destination":"s3://mcv/` +
+			strings.Repeat("d", 820) + `/"}},"outputs":[{"nameModifier":"` + mod + `"}]}]}}`,
+	} {
+		status, out := mcvStatus(t, ts, http.MethodPost, "/jobs", body)
+		if status != http.StatusBadRequest || out["__type"] != "BadRequestException" {
+			t.Errorf("%s: %d %v", name, status, out)
+		}
+	}
+	// Just under the limit is accepted.
+	ok := `{"role":"` + mcvTestRole + `","settings":{"inputs":[{"fileInput":"s3://mcv/in.mp4"}],"outputGroups":[{"outputGroupSettings":{"type":"FILE_GROUP_SETTINGS","fileGroupSettings":{"destination":"s3://mcv/` +
+		strings.Repeat("d", 800) + `/"}},"outputs":[{"nameModifier":"` + mod + `"}]}]}}`
+	mcvOK(t, ts, http.MethodPost, "/jobs", ok, http.StatusCreated)
+}
+
+// Planned output keys count toward the store's byte budget, so many large
+// jobs hit ServiceQuotaExceededException instead of growing memory; a
+// finished job gives its write list back.
+func TestMediaConvertPlansCountTowardBudget(t *testing.T) {
+	srv, ts := mcvTestServer(t)
+	dest := "s3://mcv/" + strings.Repeat("d", 700) + "/"
+	outputs := make([]any, mcvMaxOutputs)
+	for i := range outputs {
+		outputs[i] = map[string]any{"nameModifier": fmt.Sprintf("_%03d%s", i, strings.Repeat("m", 250))}
+	}
+	groups := make([]any, mcvMaxGroups)
+	for i := range groups {
+		groups[i] = map[string]any{"outputGroupSettings": map[string]any{"type": "FILE_GROUP_SETTINGS",
+			"fileGroupSettings": map[string]any{"destination": fmt.Sprintf("%sg%02d/", dest, i)}}, "outputs": outputs}
+	}
+	raw, _ := json.Marshal(map[string]any{"role": mcvTestRole, "settings": map[string]any{
+		"inputs": []any{map[string]any{"fileInput": "s3://mcv/in.mp4"}}, "outputGroups": groups}})
+	var ids []string
+	quota := false
+	for i := 0; i < mcvMaxJobs && !quota; i++ {
+		status, out := mcvStatus(t, ts, http.MethodPost, "/jobs", string(raw))
+		switch {
+		case status == http.StatusCreated:
+			ids = append(ids, fcStr(fcObj(out, "job"), "id"))
+		case status == http.StatusPaymentRequired && out["__type"] == "ServiceQuotaExceededException":
+			quota = true
+		default:
+			t.Fatalf("job %d: %d %v", i, status, out)
+		}
+	}
+	// Each job plans 400 keys of ~1 KiB, so the budget is reached long
+	// before the job cap.
+	if !quota || len(ids) >= mcvMaxJobs/2 {
+		t.Fatalf("budget not enforced: %d jobs created, quota=%v", len(ids), quota)
+	}
+	srv.mediaConvert.mu.Lock()
+	used := srv.mediaConvert.bytes
+	srv.mediaConvert.mu.Unlock()
+	if used > mcvMaxStoredBytes || used < mcvMaxStoredBytes/2 {
+		t.Fatalf("store bytes %d against a budget of %d", used, mcvMaxStoredBytes)
+	}
+	// Canceling a job releases its write list, making room for another.
+	mcvOK(t, ts, http.MethodDelete, "/jobs/"+ids[0], "", http.StatusAccepted)
+	srv.mediaConvert.mu.Lock()
+	freed := used - srv.mediaConvert.bytes
+	srv.mediaConvert.mu.Unlock()
+	if freed < 300<<10 {
+		t.Fatalf("cancel freed only %d bytes", freed)
+	}
+	mcvOK(t, ts, http.MethodPost, "/jobs", string(raw), http.StatusCreated)
 }
