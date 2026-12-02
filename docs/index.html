@@ -278,6 +278,9 @@
         <a href="#marketplacecommerceanalytics">Marketplace Commerce Analytics</a>
         <a href="#partnercentralbenefits">Partner Central Benefits</a>
         <a href="#partnercentralchannel">Partner Central Channel</a>
+        <a href="#partnercentralaccount">Partner Central Account</a>
+        <a href="#partnercentralrevenuemeasurement">Partner Central Revenue Measurement</a>
+        <a href="#marketplaceentitlementservice">Marketplace Entitlement Service</a>
         <a href="#partner-central">Partner Central</a>
         <a href="#supportapp">Support App in Slack</a>
         <a href="#trustedadvisor">Trusted Advisor</a>
@@ -33624,6 +33627,144 @@
         <summary>Examples</summary>
         <ul>
         <li><code>partnercentralchannel</code>: <code>docker compose -f examples/aws/partnercentral-channel/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="partnercentralaccount" class="service">
+
+        <div class="service-header">
+        <h2>AWS Partner Central Account</h2>
+        <p>SigV4 signed with service <code>partnercentral-account</code>. JSON 1.0 API with <code>X-Amz-Target: PartnerCentralAccount.*</code>, served ahead of Partner Central Selling (which keeps requests signed for it). A catalog holds one partner (this account, 123456789012). Email addresses are verified with SendEmailVerificationCode: Stackyard can't deliver email, so the code it sends is always <code>123456</code>; codes are single use and expire after 15 minutes. Profile update tasks, qualifications association and disassociation tasks and account verifications run asynchronously (IN_PROGRESS or PENDING_CUSTOMER_ACTION, then SUCCEEDED; a profile whose logo isn't an image URL FAILS review). Connection invitations sent to other accounts stay PENDING until canceled or until they expire after 15 days; one addressed to this account itself arrives as a received invitation that can be accepted (opening a connection) or rejected, subject to the revisioned connection preferences. Client tokens, Reason-carrying errors, filters, pagination and partner tags. All 34 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: partnercentral-account</span>
+        <span class="meta-pill">API: JSON 1.0</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Partner Central Account API action catalog. See <code>internal/server/partnercentralaccount_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AcceptConnectionInvitation</code></td></tr>
+        <tr><td><code>AssociateAwsTrainingCertificationEmailDomain</code></td></tr>
+        <tr><td><code>CancelConnection</code></td></tr>
+        <tr><td><code>CancelConnectionInvitation</code></td></tr>
+        <tr><td><code>CancelProfileUpdateTask</code></td></tr>
+        <tr><td><code>CreateConnectionInvitation</code></td></tr>
+        <tr><td><code>CreatePartner</code></td></tr>
+        <tr><td><code>DisassociateAwsTrainingCertificationEmailDomain</code></td></tr>
+        <tr><td><code>GetAllianceLeadContact</code></td></tr>
+        <tr><td><code>GetConnection</code></td></tr>
+        <tr><td><code>GetConnectionInvitation</code></td></tr>
+        <tr><td><code>GetConnectionPreferences</code></td></tr>
+        <tr><td><code>GetPartner</code></td></tr>
+        <tr><td><code>GetProfileUpdateTask</code></td></tr>
+        <tr><td><code>GetProfileVisibility</code></td></tr>
+        <tr><td><code>GetQualificationsAssociationDetails</code></td></tr>
+        <tr><td><code>GetQualificationsAssociationTask</code></td></tr>
+        <tr><td><code>GetQualificationsDisassociationTask</code></td></tr>
+        <tr><td><code>GetVerification</code></td></tr>
+        <tr><td><code>ListConnectionInvitations</code></td></tr>
+        <tr><td><code>ListConnections</code></td></tr>
+        <tr><td><code>ListPartners</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>PutAllianceLeadContact</code></td></tr>
+        <tr><td><code>PutProfileVisibility</code></td></tr>
+        <tr><td><code>RejectConnectionInvitation</code></td></tr>
+        <tr><td><code>SendEmailVerificationCode</code></td></tr>
+        <tr><td><code>StartProfileUpdateTask</code></td></tr>
+        <tr><td><code>StartQualificationsAssociationTask</code></td></tr>
+        <tr><td><code>StartQualificationsDisassociationTask</code></td></tr>
+        <tr><td><code>StartVerification</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateConnectionPreferences</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>partnercentralaccount</code>: <code>docker compose -f examples/aws/partnercentral-account/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="partnercentralrevenuemeasurement" class="service">
+
+        <div class="service-header">
+        <h2>AWS Partner Central Revenue Measurement</h2>
+        <p>Smithy RPC v2 CBOR only (<code>POST /service/PartnerCentralRevenueMeasurement/operation/&lt;Op&gt;</code>), signed with service <code>partnercentral</code> (SigV4 or SigV4a, which the AWS CLI uses). Revenue attributions and Marketplace revenue shares are revisioned: updates name the revision they are based on (REVISION_MISMATCH otherwise) and older revisions stay readable. StartRevenueAttributionAllocationsTask queues CREATE/UPDATE allocation records; the task completes asynchronously, reports records that can't apply (unknown offers or allocations, invalid periods or percentages, immutable entities, caps) in its error list and makes a new attribution revision. Products and OFFER entities resolve against the Marketplace Discovery catalog. Share allocations can't overlap an active one. Client tokens, filters, sorting, pagination and tags. All 19 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: partnercentral</span>
+        <span class="meta-pill">API: RPC v2 CBOR</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Partner Central Revenue Measurement API action catalog. See <code>internal/server/partnercentralrevenuemeasurement_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>CreateMarketplaceRevenueShare</code></td></tr>
+        <tr><td><code>CreateMarketplaceRevenueShareAllocation</code></td></tr>
+        <tr><td><code>CreateRevenueAttribution</code></td></tr>
+        <tr><td><code>GetMarketplaceRevenueShare</code></td></tr>
+        <tr><td><code>GetMarketplaceRevenueShareAllocation</code></td></tr>
+        <tr><td><code>GetRevenueAttribution</code></td></tr>
+        <tr><td><code>GetRevenueAttributionAllocation</code></td></tr>
+        <tr><td><code>GetRevenueAttributionAllocationsTask</code></td></tr>
+        <tr><td><code>ListMarketplaceRevenueShareAllocations</code></td></tr>
+        <tr><td><code>ListMarketplaceRevenueShares</code></td></tr>
+        <tr><td><code>ListRevenueAttributionAllocations</code></td></tr>
+        <tr><td><code>ListRevenueAttributions</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>StartRevenueAttributionAllocationsTask</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateMarketplaceRevenueShare</code></td></tr>
+        <tr><td><code>UpdateMarketplaceRevenueShareAllocation</code></td></tr>
+        <tr><td><code>UpdateRevenueAttribution</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>partnercentralrevenuemeasurement</code>: <code>docker compose -f examples/aws/partnercentral-revenue-measurement/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+        <section id="marketplaceentitlementservice" class="service">
+
+        <div class="service-header">
+        <h2>AWS Marketplace Entitlement Service</h2>
+        <p>Smithy RPC v2 CBOR (<code>/service/AWSMPEntitlementService/operation/GetEntitlements</code>) and JSON (<code>X-Amz-Target: AWSMPEntitlementService.GetEntitlements</code>, which the AWS CLI uses), signed with service <code>aws-marketplace</code>; every other aws-marketplace request stays with the Marketplace router. Entitlements are derived: the Marketplace store's entitlement records granted to the acceptor of each ACTIVE agreement, and the grants of the Marketplace Discovery catalog's CONTRACT offers held by a fixed set of subscribers until the end of the 12-month agreement. CUSTOMER_IDENTIFIER, DIMENSION, CUSTOMER_AWS_ACCOUNT_ID and LICENSE_ARN filters and pagination.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: aws-marketplace</span>
+        <span class="meta-pill">API: RPC v2 CBOR + JSON 1.1</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS Marketplace Entitlement Service API action catalog. See <code>internal/server/marketplaceentitlementservice_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>GetEntitlements</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>marketplaceentitlementservice</code>: <code>docker compose -f examples/aws/marketplace-entitlement/docker-compose.yml up --build</code></li>
         </ul>
         </details>
         </section>
