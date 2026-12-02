@@ -42988,6 +42988,7 @@ def pcchan_hydrate_payload(
         return {"resourceArn": arn, "tagKeys": ["env"]}
     if op == "ListTagsForResource":
         return {"resourceArn": arn}
+    return payload
 
 
 # ---- Identity batch: Account Access (+ Runtime), IAM Toolbox, Sign-In,
