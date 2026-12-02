@@ -85,6 +85,7 @@
         <a href="#flink">Managed Service for Apache Flink</a>
         <a href="#finspace">FinSpace</a>
         <a href="#finspace-management">FinSpace Management</a>
+        <a href="#gamelift">GameLift Servers</a>
         <a href="#gameliftstreams">GameLift Streams</a>
         <a href="#kendra">Kendra</a>
         <a href="#kinesis">Kinesis</a>
@@ -3310,6 +3311,155 @@
         <ul>
         <li><code>finspace-management</code>: <code>docker compose -f examples/aws/finspace-management/docker-compose.yml up --build</code></li>
         <li><code>finspace-management</code>: <code>docker compose -f examples/aws/finspace-management/docker-compose.yml up --build</code></li>
+        </ul>
+        </details>
+        </section>
+
+        <section id="gamelift" class="service">
+
+        <div class="service-header">
+        <h2>Amazon GameLift Servers</h2>
+        <p>SigV4 signed with service <code>gamelift</code>. Smithy RPC v2 CBOR (<code>POST /service/GameLift/operation/{Op}</code>, <code>Smithy-Protocol: rpc-v2-cbor</code>, <code>application/cbor</code>) and JSON (<code>X-Amz-Target: GameLift.*</code>, which the AWS CLI uses) reach the same handlers. Builds read their S3 object as <code>gamelift.amazonaws.com</code> through bucket-policy authorization (a refused object looks missing), or take an upload to a managed location with short-lived upload credentials that only CreateBuild and RequestUploadCredentials return; scripts take a zip or an S3 object. EC2 and Anywhere fleets move <code>NEW</code> &rarr; <code>DOWNLOADING</code> &rarr; <code>VALIDATING</code> &rarr; <code>BUILDING</code> &rarr; <code>ACTIVATING</code> &rarr; <code>ACTIVE</code> (container fleets <code>PENDING</code> &rarr; <code>CREATING</code> &rarr; <code>CREATED</code> &rarr; <code>ACTIVATING</code> &rarr; <code>ACTIVE</code>) with a fleet event per state, per location, capacity (up to 20 instances a location), scaling policies, port settings, runtime configuration, fleet actions, instances, computes and utilization. Game sessions take one server process on a compute (FleetCapacityExceededException when none is free), player sessions go RESERVED &rarr; ACTIVE &rarr; COMPLETED, SearchGameSessions supports a subset of filter and sort expressions, and queue placements try destinations in order until fulfilled or timed out. FlexMatch matches tickets deterministically against a rule-set subset (teams, attribute defaults, batchDistance and =/!= comparison rules), with acceptance, queue placement or STANDALONE completion, backfill and request timeouts. Anywhere computes register in custom locations and get random 15-minute auth tokens (never listed); container group definitions are versioned and deploy to container fleets as fleet deployments; FleetIQ game server groups launch their instances in the EC2 store from the caller's launch template and terminate them on delete; VPC peering checks the peer VPC in EC2. All 120 operations are implemented.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: gamelift</span>
+        <span class="meta-pill">API: RPC v2 CBOR / JSON 1.1</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: Amazon GameLift Servers API action catalog. See <code>internal/server/gamelift_ops.go</code>.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AcceptMatch</code></td></tr>
+        <tr><td><code>ClaimGameServer</code></td></tr>
+        <tr><td><code>CreateAlias</code></td></tr>
+        <tr><td><code>CreateBuild</code></td></tr>
+        <tr><td><code>CreateContainerFleet</code></td></tr>
+        <tr><td><code>CreateContainerGroupDefinition</code></td></tr>
+        <tr><td><code>CreateFleet</code></td></tr>
+        <tr><td><code>CreateFleetLocations</code></td></tr>
+        <tr><td><code>CreateGameServerGroup</code></td></tr>
+        <tr><td><code>CreateGameSession</code></td></tr>
+        <tr><td><code>CreateGameSessionQueue</code></td></tr>
+        <tr><td><code>CreateLocation</code></td></tr>
+        <tr><td><code>CreateMatchmakingConfiguration</code></td></tr>
+        <tr><td><code>CreateMatchmakingRuleSet</code></td></tr>
+        <tr><td><code>CreatePlayerSession</code></td></tr>
+        <tr><td><code>CreatePlayerSessions</code></td></tr>
+        <tr><td><code>CreateScript</code></td></tr>
+        <tr><td><code>CreateVpcPeeringAuthorization</code></td></tr>
+        <tr><td><code>CreateVpcPeeringConnection</code></td></tr>
+        <tr><td><code>DeleteAlias</code></td></tr>
+        <tr><td><code>DeleteBuild</code></td></tr>
+        <tr><td><code>DeleteContainerFleet</code></td></tr>
+        <tr><td><code>DeleteContainerGroupDefinition</code></td></tr>
+        <tr><td><code>DeleteFleet</code></td></tr>
+        <tr><td><code>DeleteFleetLocations</code></td></tr>
+        <tr><td><code>DeleteGameServerGroup</code></td></tr>
+        <tr><td><code>DeleteGameSessionQueue</code></td></tr>
+        <tr><td><code>DeleteLocation</code></td></tr>
+        <tr><td><code>DeleteMatchmakingConfiguration</code></td></tr>
+        <tr><td><code>DeleteMatchmakingRuleSet</code></td></tr>
+        <tr><td><code>DeleteScalingPolicy</code></td></tr>
+        <tr><td><code>DeleteScript</code></td></tr>
+        <tr><td><code>DeleteVpcPeeringAuthorization</code></td></tr>
+        <tr><td><code>DeleteVpcPeeringConnection</code></td></tr>
+        <tr><td><code>DeregisterCompute</code></td></tr>
+        <tr><td><code>DeregisterGameServer</code></td></tr>
+        <tr><td><code>DescribeAlias</code></td></tr>
+        <tr><td><code>DescribeBuild</code></td></tr>
+        <tr><td><code>DescribeCompute</code></td></tr>
+        <tr><td><code>DescribeContainerFleet</code></td></tr>
+        <tr><td><code>DescribeContainerGroupDefinition</code></td></tr>
+        <tr><td><code>DescribeContainerGroupPortMappings</code></td></tr>
+        <tr><td><code>DescribeEC2InstanceLimits</code></td></tr>
+        <tr><td><code>DescribeFleetAttributes</code></td></tr>
+        <tr><td><code>DescribeFleetCapacity</code></td></tr>
+        <tr><td><code>DescribeFleetDeployment</code></td></tr>
+        <tr><td><code>DescribeFleetEvents</code></td></tr>
+        <tr><td><code>DescribeFleetLocationAttributes</code></td></tr>
+        <tr><td><code>DescribeFleetLocationCapacity</code></td></tr>
+        <tr><td><code>DescribeFleetLocationUtilization</code></td></tr>
+        <tr><td><code>DescribeFleetPortSettings</code></td></tr>
+        <tr><td><code>DescribeFleetUtilization</code></td></tr>
+        <tr><td><code>DescribeGameServer</code></td></tr>
+        <tr><td><code>DescribeGameServerGroup</code></td></tr>
+        <tr><td><code>DescribeGameServerInstances</code></td></tr>
+        <tr><td><code>DescribeGameSessionDetails</code></td></tr>
+        <tr><td><code>DescribeGameSessionPlacement</code></td></tr>
+        <tr><td><code>DescribeGameSessionQueues</code></td></tr>
+        <tr><td><code>DescribeGameSessions</code></td></tr>
+        <tr><td><code>DescribeInstances</code></td></tr>
+        <tr><td><code>DescribeMatchmaking</code></td></tr>
+        <tr><td><code>DescribeMatchmakingConfigurations</code></td></tr>
+        <tr><td><code>DescribeMatchmakingRuleSets</code></td></tr>
+        <tr><td><code>DescribePlayerSessions</code></td></tr>
+        <tr><td><code>DescribeRuntimeConfiguration</code></td></tr>
+        <tr><td><code>DescribeScalingPolicies</code></td></tr>
+        <tr><td><code>DescribeScript</code></td></tr>
+        <tr><td><code>DescribeVpcPeeringAuthorizations</code></td></tr>
+        <tr><td><code>DescribeVpcPeeringConnections</code></td></tr>
+        <tr><td><code>GetComputeAccess</code></td></tr>
+        <tr><td><code>GetComputeAuthToken</code></td></tr>
+        <tr><td><code>GetGameSessionLogUrl</code></td></tr>
+        <tr><td><code>GetInstanceAccess</code></td></tr>
+        <tr><td><code>GetPlayerConnectionDetails</code></td></tr>
+        <tr><td><code>ListAliases</code></td></tr>
+        <tr><td><code>ListBuilds</code></td></tr>
+        <tr><td><code>ListCompute</code></td></tr>
+        <tr><td><code>ListContainerFleets</code></td></tr>
+        <tr><td><code>ListContainerGroupDefinitionVersions</code></td></tr>
+        <tr><td><code>ListContainerGroupDefinitions</code></td></tr>
+        <tr><td><code>ListFleetDeployments</code></td></tr>
+        <tr><td><code>ListFleets</code></td></tr>
+        <tr><td><code>ListGameServerGroups</code></td></tr>
+        <tr><td><code>ListGameServers</code></td></tr>
+        <tr><td><code>ListLocations</code></td></tr>
+        <tr><td><code>ListScripts</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>PutScalingPolicy</code></td></tr>
+        <tr><td><code>RegisterCompute</code></td></tr>
+        <tr><td><code>RegisterGameServer</code></td></tr>
+        <tr><td><code>RequestUploadCredentials</code></td></tr>
+        <tr><td><code>ResolveAlias</code></td></tr>
+        <tr><td><code>ResumeGameServerGroup</code></td></tr>
+        <tr><td><code>SearchGameSessions</code></td></tr>
+        <tr><td><code>StartFleetActions</code></td></tr>
+        <tr><td><code>StartGameSessionPlacement</code></td></tr>
+        <tr><td><code>StartMatchBackfill</code></td></tr>
+        <tr><td><code>StartMatchmaking</code></td></tr>
+        <tr><td><code>StopFleetActions</code></td></tr>
+        <tr><td><code>StopGameSessionPlacement</code></td></tr>
+        <tr><td><code>StopMatchmaking</code></td></tr>
+        <tr><td><code>SuspendGameServerGroup</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>TerminateGameSession</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateAlias</code></td></tr>
+        <tr><td><code>UpdateBuild</code></td></tr>
+        <tr><td><code>UpdateContainerFleet</code></td></tr>
+        <tr><td><code>UpdateContainerGroupDefinition</code></td></tr>
+        <tr><td><code>UpdateFleetAttributes</code></td></tr>
+        <tr><td><code>UpdateFleetCapacity</code></td></tr>
+        <tr><td><code>UpdateFleetPortSettings</code></td></tr>
+        <tr><td><code>UpdateGameServer</code></td></tr>
+        <tr><td><code>UpdateGameServerGroup</code></td></tr>
+        <tr><td><code>UpdateGameSession</code></td></tr>
+        <tr><td><code>UpdateGameSessionQueue</code></td></tr>
+        <tr><td><code>UpdateMatchmakingConfiguration</code></td></tr>
+        <tr><td><code>UpdateRuntimeConfiguration</code></td></tr>
+        <tr><td><code>UpdateScript</code></td></tr>
+        <tr><td><code>ValidateMatchmakingRuleSet</code></td></tr>
+        </tbody>
+        </table>
+        </details><details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>gamelift</code>: <code>docker compose -f examples/aws/gamelift/docker-compose.yml up --build</code></li>
         </ul>
         </details>
         </section>

@@ -910,6 +910,14 @@ const SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/finspace-management/docker-compose.yml"
   },
   {
+    id: "gamelift",
+    name: "GameLift Servers",
+    category: "integration",
+    summary: "Emulate GameLift Servers builds, scripts, EC2/Anywhere/container fleets with status transitions and events, game sessions, queues and placements, FlexMatch matchmaking with backfill, FleetIQ game server groups on EC2, and VPC peering, over rpc-v2-cbor or JSON.",
+    docsHref: "../../../index.html#gamelift",
+    exampleHref: "../../../../examples/aws/gamelift/docker-compose.yml"
+  },
+  {
     id: "gameliftstreams",
     name: "GameLift Streams",
     category: "integration",

@@ -604,6 +604,7 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "workmailmessageflow": {"cli": "workmailmessageflow", "ops_file": REPO_ROOT / "internal/server/workmailmessageflow_ops.go"},
     "migrationhubconfig": {"cli": "migrationhub-config", "ops_file": REPO_ROOT / "internal/server/migrationhubconfig_ops.go"},
     "interconnect": {"cli": "interconnect", "ops_file": REPO_ROOT / "internal/server/interconnect_ops.go"},
+    "gamelift": {"cli": "gamelift", "ops_file": REPO_ROOT / "internal/server/gamelift_ops.go"},
     "workspacesinstances": {
         "cli": "workspaces-instances",
         "ops_file": REPO_ROOT / "internal/server/workspacesinstances_ops.go",
@@ -2490,6 +2491,9 @@ SERVICE_ALIASES = {
     "migrationhub-config": "migrationhubconfig",
     "interconnect": "interconnect",
     "awsinterconnect": "interconnect",
+    "gamelift": "gamelift",
+    "amazongamelift": "gamelift",
+    "gameliftservers": "gamelift",
     "workspacesinstances": "workspacesinstances",
     "workspaces-instances": "workspacesinstances",
     "computeoptimizerautomation": "computeoptimizerautomation",
@@ -3553,6 +3557,7 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "workmailmessageflow": {},
     "migrationhubconfig": {},
     "interconnect": {},
+    "gamelift": {},
     "workspacesinstances": {},
     "computeoptimizerautomation": {},
     "marketplacediscovery": {},
@@ -43105,6 +43110,470 @@ def interconnect_hydrate_payload(
     return payload
 
 
+GLFT_ROLE = "arn:aws:iam::123456789012:role/stackyard-gamelift"
+GLFT_IMAGE = "123456789012.dkr.ecr.us-east-1.amazonaws.com/stackyard-game:latest"
+GLFT_ZIP = base64.b64encode(b"stackyard realtime script").decode()
+GLFT_RULES = json.dumps({
+    "ruleLanguageVersion": "1.0",
+    "playerAttributes": [{"name": "skill", "type": "number", "default": 10}],
+    "teams": [{"name": "solo", "minPlayers": 1, "maxPlayers": 1}],
+    "rules": [{"name": "fair", "type": "batchDistance", "batchAttribute": "skill", "maxDistance": 50}],
+})
+
+
+def glft_cli(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], operation: str, body: dict) -> dict:
+    data = run_aws_json(aws_bin, endpoint_url, region, "gamelift", operation, env, ["--cli-input-json", json.dumps(body)])
+    return data if isinstance(data, dict) else {}
+
+
+def glft_uid(prefix: str) -> str:
+    return f"{prefix}-{time.time_ns()}"
+
+
+def glft_poll(fetch, done, tries: int = 40):
+    got = fetch()
+    for _ in range(tries):
+        if done(got):
+            break
+        time.sleep(0.25)
+        got = fetch()
+    return got
+
+
+class GlftFixtures:
+    """Lazily created GameLift fixtures for one coverage run."""
+
+    def __init__(self, aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]):
+        self.args = (aws_bin, endpoint_url, region, env)
+        self.cache: dict[str, object] = {}
+
+    def call(self, operation: str, body: dict) -> dict:
+        return glft_cli(*self.args, operation, body)
+
+    def ec2(self, operation: str, extra: list[str]) -> dict:
+        data = run_aws_json(*self.args[:3], "ec2", operation, self.args[3], extra)
+        return data if isinstance(data, dict) else {}
+
+    def once(self, key: str, make):
+        if key not in self.cache:
+            self.cache[key] = make()
+        return self.cache[key]
+
+    # -- builds, scripts, fleets --
+    def new_build(self) -> str:
+        return str(self.call("create-build", {"Name": glft_uid("build"), "Version": "1.0"}).get("Build", {}).get("BuildId", ""))
+
+    def new_script(self) -> str:
+        return str(self.call("create-script", {"Name": glft_uid("script"), "ZipFile": GLFT_ZIP}).get("Script", {}).get("ScriptId", ""))
+
+    def new_fleet(self, wait: bool = True) -> str:
+        fleet = str(self.call("create-fleet", {
+            "Name": glft_uid("fleet"), "ScriptId": self.script(), "EC2InstanceType": "c5.large",
+            "RuntimeConfiguration": {"ServerProcesses": [{"LaunchPath": "/local/game/index.js", "ConcurrentExecutions": 20}]},
+            "EC2InboundPermissions": [{"FromPort": 7000, "ToPort": 8000, "IpRange": "0.0.0.0/0", "Protocol": "UDP"}],
+        }).get("FleetAttributes", {}).get("FleetId", ""))
+        if wait:
+            glft_poll(lambda: self.call("describe-fleet-attributes", {"FleetIds": [fleet]}),
+                      lambda d: (d.get("FleetAttributes") or [{}])[0].get("Status") == "ACTIVE")
+        return fleet
+
+    def script(self) -> str:
+        return self.once("script", self.new_script)
+
+    def build(self) -> str:
+        return self.once("build", self.new_build)
+
+    def fleet(self) -> str:
+        return self.once("fleet", self.new_fleet)
+
+    def fleet_arn(self) -> str:
+        return f"arn:aws:gamelift:us-east-1:123456789012:fleet/{self.fleet()}"
+
+    def instance(self) -> str:
+        found = self.call("describe-instances", {"FleetId": self.fleet()}).get("Instances") or [{}]
+        return str(found[0].get("InstanceId", ""))
+
+    # -- Anywhere --
+    def location(self) -> str:
+        return self.once("location", lambda: str(self.call("create-location", {"LocationName": glft_uid("custom-cov")})
+                                                     .get("Location", {}).get("LocationName", "")))
+
+    def anywhere(self) -> str:
+        def make() -> str:
+            fleet = str(self.call("create-fleet", {"Name": glft_uid("anywhere"), "ComputeType": "ANYWHERE",
+                                                   "Locations": [{"Location": self.location()}]}).get("FleetAttributes", {}).get("FleetId", ""))
+            glft_poll(lambda: self.call("describe-fleet-attributes", {"FleetIds": [fleet]}),
+                      lambda d: (d.get("FleetAttributes") or [{}])[0].get("Status") == "ACTIVE")
+            self.register(fleet, "cov-compute")
+            return fleet
+        return self.once("anywhere", make)
+
+    def register(self, fleet: str, name: str) -> None:
+        self.call("register-compute", {"FleetId": fleet, "ComputeName": name, "IpAddress": "10.0.0.5", "Location": self.location()})
+
+    # -- sessions, queues, placements --
+    def session(self, max_players: int = 10) -> str:
+        arn = str(self.call("create-game-session", {"FleetId": self.fleet(), "MaximumPlayerSessionCount": max_players,
+                                                    "Name": glft_uid("session")}).get("GameSession", {}).get("GameSessionId", ""))
+        glft_poll(lambda: self.call("describe-game-sessions", {"GameSessionId": arn}),
+                  lambda d: (d.get("GameSessions") or [{}])[0].get("Status") == "ACTIVE")
+        return arn
+
+    def shared_session(self) -> str:
+        def make() -> str:
+            arn = self.session()
+            self.call("create-player-session", {"GameSessionId": arn, "PlayerId": "cov-player"})
+            return arn
+        return self.once("session", make)
+
+    def queue(self) -> str:
+        return self.once("queue", lambda: self.new_queue({}))
+
+    def new_queue(self, extra: dict) -> str:
+        return str(self.call("create-game-session-queue", {"Name": glft_uid("queue"), "TimeoutInSeconds": 60,
+                                                           "Destinations": [{"DestinationArn": self.fleet_arn()}], **extra})
+                   .get("GameSessionQueue", {}).get("Name", ""))
+
+    def placement(self, queue: str) -> str:
+        pid = glft_uid("placement")
+        self.call("start-game-session-placement", {"PlacementId": pid, "GameSessionQueueName": queue, "MaximumPlayerSessionCount": 4})
+        return pid
+
+    # -- matchmaking --
+    def rule_set(self) -> str:
+        return self.once("ruleset", self.new_rule_set)
+
+    def new_rule_set(self) -> str:
+        return str(self.call("create-matchmaking-rule-set", {"Name": glft_uid("rules"), "RuleSetBody": GLFT_RULES})
+                   .get("RuleSet", {}).get("RuleSetName", ""))
+
+    def config(self) -> str:
+        return self.once("config", lambda: self.new_config(True))
+
+    def new_config(self, accept: bool) -> str:
+        body = {"Name": glft_uid("config"), "RequestTimeoutSeconds": 120, "AcceptanceRequired": accept,
+                "RuleSetName": self.rule_set(), "FlexMatchMode": "STANDALONE"}
+        if accept:
+            body["AcceptanceTimeoutSeconds"] = 600
+        return str(self.call("create-matchmaking-configuration", body).get("Configuration", {}).get("Name", ""))
+
+    def ticket(self) -> tuple[str, str]:
+        player = glft_uid("player")
+        tid = str(self.call("start-matchmaking", {"ConfigurationName": self.config(), "Players": [{"PlayerId": player}]})
+                  .get("MatchmakingTicket", {}).get("TicketId", ""))
+        return tid, player
+
+    # -- containers --
+    def new_cgd(self, per_instance: bool = False) -> str:
+        body = {"Name": glft_uid("cgd"), "TotalMemoryLimitMebibytes": 1024, "TotalVcpuLimit": 1, "OperatingSystem": "AMAZON_LINUX_2023"}
+        if per_instance:
+            body["ContainerGroupType"] = "PER_INSTANCE"
+            body["SupportContainerDefinitions"] = [{"ContainerName": "sidecar", "ImageUri": GLFT_IMAGE}]
+        else:
+            body["GameServerContainerDefinition"] = {
+                "ContainerName": "game", "ImageUri": GLFT_IMAGE, "ServerSdkVersion": "5.2.0",
+                "PortConfiguration": {"ContainerPortRanges": [{"FromPort": 7777, "ToPort": 7778, "Protocol": "UDP"}]}}
+        name = str(self.call("create-container-group-definition", body).get("ContainerGroupDefinition", {}).get("Name", ""))
+        glft_poll(lambda: self.call("describe-container-group-definition", {"Name": name}),
+                  lambda d: d.get("ContainerGroupDefinition", {}).get("Status") == "READY")
+        return name
+
+    def cgd(self) -> str:
+        return self.once("cgd", self.new_cgd)
+
+    def container_fleet(self) -> str:
+        def make() -> str:
+            fleet = str(self.call("create-container-fleet", {"FleetRoleArn": GLFT_ROLE, "GameServerContainerGroupDefinitionName": self.cgd()})
+                        .get("ContainerFleet", {}).get("FleetId", ""))
+            glft_poll(lambda: self.call("describe-container-fleet", {"FleetId": fleet}),
+                      lambda d: d.get("ContainerFleet", {}).get("Status") == "ACTIVE")
+            return fleet
+        return self.once("cfleet", make)
+
+    # -- FleetIQ --
+    def launch_template(self) -> str:
+        """A single-use launch template, deleted before the next operation
+        so EC2's own coverage run never sees templates it didn't create."""
+        name = glft_uid("lt-gamelift")
+        self.ec2("create-launch-template", ["--launch-template-name", name, "--launch-template-data",
+                                            json.dumps({"ImageId": "ami-0abcdef1234567890", "InstanceType": "c5.large"})])
+        self.cache.setdefault("lt_pending", [])
+        pending = self.cache["lt_pending"]
+        if isinstance(pending, list):
+            pending.append(name)
+        return name
+
+    def drop_launch_templates(self) -> None:
+        pending = self.cache.pop("lt_pending", [])
+        for name in pending if isinstance(pending, list) else []:
+            self.ec2("delete-launch-template", ["--launch-template-name", name])
+
+    def new_group(self, wait: bool = True) -> str:
+        name = str(self.call("create-game-server-group", {
+            "GameServerGroupName": glft_uid("gsg"), "RoleArn": GLFT_ROLE, "MinSize": 1, "MaxSize": 2,
+            "LaunchTemplate": {"LaunchTemplateName": self.launch_template()},
+            "InstanceDefinitions": [{"InstanceType": "c5.large"}, {"InstanceType": "c5.xlarge"}],
+        }).get("GameServerGroup", {}).get("GameServerGroupName", ""))
+        if wait:
+            glft_poll(lambda: self.call("describe-game-server-group", {"GameServerGroupName": name}),
+                      lambda d: d.get("GameServerGroup", {}).get("Status") == "ACTIVE")
+        return name
+
+    def group(self) -> str:
+        return self.once("group", self.new_group)
+
+    def group_instance(self) -> str:
+        found = self.call("describe-game-server-instances", {"GameServerGroupName": self.group()}).get("GameServerInstances") or [{}]
+        return str(found[0].get("InstanceId", ""))
+
+    def game_server(self) -> str:
+        return self.once("gameserver", self.new_game_server)
+
+    def new_game_server(self) -> str:
+        gid = glft_uid("gs")
+        self.call("register-game-server", {"GameServerGroupName": self.group(), "GameServerId": gid, "InstanceId": self.group_instance(),
+                                           "ConnectionInfo": "10.0.0.9:7777"})
+        return gid
+
+    # -- VPC peering --
+    def new_vpc(self) -> str:
+        return str(self.ec2("create-vpc", ["--cidr-block", "10.40.0.0/16"]).get("Vpc", {}).get("VpcId", ""))
+
+    def vpc(self) -> str:
+        def make() -> str:
+            vpc = self.new_vpc()
+            self.call("create-vpc-peering-authorization", {"GameLiftAwsAccountId": "123456789012", "PeerVpcId": vpc})
+            return vpc
+        return self.once("vpc", make)
+
+    def peered_fleet(self) -> tuple[str, str]:
+        fleet = self.new_fleet(wait=False)
+        self.call("create-vpc-peering-connection", {"FleetId": fleet, "PeerVpcAwsAccountId": "123456789012", "PeerVpcId": self.vpc()})
+        conns = self.call("describe-vpc-peering-connections", {"FleetId": fleet}).get("VpcPeeringConnections") or [{}]
+        return fleet, str(conns[0].get("VpcPeeringConnectionId", ""))
+
+
+def glft_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Shared GameLift fixtures; destructive operations get resources of their own."""
+    op = endpoint.operation
+    fx = RUNTIME_STATE.setdefault("gamelift", {}).get("fx")
+    if not isinstance(fx, GlftFixtures):
+        fx = GlftFixtures(aws_bin, endpoint_url, region, env)
+        RUNTIME_STATE["gamelift"]["fx"] = fx
+    fx.drop_launch_templates()
+    perms = [{"FromPort": 9000, "ToPort": 9001, "IpRange": "10.0.0.0/8", "Protocol": "TCP"}]
+    if op == "AcceptMatch":
+        tid, player = fx.ticket()
+        glft_poll(lambda: fx.call("describe-matchmaking", {"TicketIds": [tid]}),
+                  lambda d: (d.get("TicketList") or [{}])[0].get("Status") == "REQUIRES_ACCEPTANCE")
+        return {"TicketId": tid, "PlayerIds": [player], "AcceptanceType": "ACCEPT"}
+    if op == "ClaimGameServer":
+        return {"GameServerGroupName": fx.group(), "GameServerId": fx.new_game_server(), "GameServerData": "claimed"}
+    if op == "CreateAlias":
+        return {"Name": glft_uid("alias"), "RoutingStrategy": {"Type": "TERMINAL", "Message": "closed for maintenance"}}
+    if op == "CreateBuild":
+        return {"Name": glft_uid("build"), "Version": "1.0", "OperatingSystem": "AMAZON_LINUX_2023"}
+    if op == "CreateContainerFleet":
+        return {"FleetRoleArn": GLFT_ROLE, "GameServerContainerGroupDefinitionName": fx.cgd(), "Description": "coverage"}
+    if op == "CreateContainerGroupDefinition":
+        return {"Name": glft_uid("cgd"), "TotalMemoryLimitMebibytes": 512, "OperatingSystem": "AMAZON_LINUX_2023",
+                "GameServerContainerDefinition": {"ContainerName": "game", "ImageUri": GLFT_IMAGE, "ServerSdkVersion": "5.2.0",
+                                                  "PortConfiguration": {"ContainerPortRanges": [{"FromPort": 7777, "ToPort": 7777, "Protocol": "UDP"}]}}}
+    if op == "CreateFleet":
+        return {"Name": glft_uid("fleet"), "ScriptId": fx.script(), "EC2InstanceType": "c5.large"}
+    if op == "CreateFleetLocations":
+        return {"FleetId": fx.fleet(), "Locations": [{"Location": "us-west-2"}]}
+    if op == "CreateGameServerGroup":
+        return {"GameServerGroupName": glft_uid("gsg"), "RoleArn": GLFT_ROLE, "MinSize": 1, "MaxSize": 2,
+                "LaunchTemplate": {"LaunchTemplateName": fx.launch_template()},
+                "InstanceDefinitions": [{"InstanceType": "c5.large"}, {"InstanceType": "c5.xlarge"}]}
+    if op == "CreateGameSession":
+        return {"FleetId": fx.fleet(), "MaximumPlayerSessionCount": 5, "Name": "coverage"}
+    if op == "CreateGameSessionQueue":
+        return {"Name": glft_uid("queue"), "Destinations": [{"DestinationArn": fx.fleet_arn()}], "TimeoutInSeconds": 60}
+    if op == "CreateLocation":
+        return {"LocationName": glft_uid("custom-loc")}
+    if op == "CreateMatchmakingConfiguration":
+        return {"Name": glft_uid("config"), "RequestTimeoutSeconds": 60, "AcceptanceRequired": False,
+                "RuleSetName": fx.rule_set(), "FlexMatchMode": "STANDALONE"}
+    if op == "CreateMatchmakingRuleSet":
+        return {"Name": glft_uid("rules"), "RuleSetBody": GLFT_RULES}
+    if op == "CreatePlayerSession":
+        return {"GameSessionId": fx.shared_session(), "PlayerId": glft_uid("player")}
+    if op == "CreatePlayerSessions":
+        return {"GameSessionId": fx.shared_session(), "PlayerIds": [glft_uid("p1"), glft_uid("p2")]}
+    if op == "CreateScript":
+        return {"Name": glft_uid("script"), "ZipFile": GLFT_ZIP}
+    if op == "CreateVpcPeeringAuthorization":
+        return {"GameLiftAwsAccountId": "123456789012", "PeerVpcId": fx.vpc()}
+    if op == "CreateVpcPeeringConnection":
+        return {"FleetId": fx.new_fleet(wait=False), "PeerVpcAwsAccountId": "123456789012", "PeerVpcId": fx.vpc()}
+    if op == "DeleteAlias":
+        alias = fx.call("create-alias", {"Name": glft_uid("alias"), "RoutingStrategy": {"Type": "TERMINAL"}})
+        return {"AliasId": alias.get("Alias", {}).get("AliasId", "")}
+    if op == "DeleteBuild":
+        return {"BuildId": fx.new_build()}
+    if op == "DeleteContainerFleet":
+        made = fx.call("create-container-fleet", {"FleetRoleArn": GLFT_ROLE})
+        return {"FleetId": made.get("ContainerFleet", {}).get("FleetId", "")}
+    if op == "DeleteContainerGroupDefinition":
+        return {"Name": fx.new_cgd()}
+    if op == "DeleteFleet":
+        return {"FleetId": fx.new_fleet(wait=False)}
+    if op == "DeleteFleetLocations":
+        fx.call("create-fleet-locations", {"FleetId": fx.fleet(), "Locations": [{"Location": "ap-south-1"}]})
+        return {"FleetId": fx.fleet(), "Locations": ["ap-south-1"]}
+    if op == "DeleteGameServerGroup":
+        return {"GameServerGroupName": fx.new_group(wait=False), "DeleteOption": "FORCE_DELETE"}
+    if op == "DeleteGameSessionQueue":
+        return {"Name": fx.new_queue({})}
+    if op == "DeleteLocation":
+        made = fx.call("create-location", {"LocationName": glft_uid("custom-del")})
+        return {"LocationName": made.get("Location", {}).get("LocationName", "")}
+    if op == "DeleteMatchmakingConfiguration":
+        return {"Name": fx.new_config(False)}
+    if op == "DeleteMatchmakingRuleSet":
+        return {"Name": fx.new_rule_set()}
+    if op == "DeleteScalingPolicy":
+        name = glft_uid("policy")
+        fx.call("put-scaling-policy", {"Name": name, "FleetId": fx.fleet(), "MetricName": "PercentAvailableGameSessions",
+                                       "PolicyType": "TargetBased", "TargetConfiguration": {"TargetValue": 20}})
+        return {"Name": name, "FleetId": fx.fleet()}
+    if op == "DeleteScript":
+        return {"ScriptId": fx.new_script()}
+    if op == "DeleteVpcPeeringAuthorization":
+        vpc = fx.new_vpc()
+        fx.call("create-vpc-peering-authorization", {"GameLiftAwsAccountId": "123456789012", "PeerVpcId": vpc})
+        return {"GameLiftAwsAccountId": "123456789012", "PeerVpcId": vpc}
+    if op == "DeleteVpcPeeringConnection":
+        fleet, conn = fx.peered_fleet()
+        return {"FleetId": fleet, "VpcPeeringConnectionId": conn}
+    if op == "DeregisterCompute":
+        name = glft_uid("compute")
+        fx.register(fx.anywhere(), name)
+        return {"FleetId": fx.anywhere(), "ComputeName": name}
+    if op == "DeregisterGameServer":
+        return {"GameServerGroupName": fx.group(), "GameServerId": fx.new_game_server()}
+    if op in {"DescribeAlias", "ResolveAlias", "UpdateAlias"}:
+        alias = fx.once("alias", lambda: str(fx.call("create-alias", {"Name": glft_uid("alias"), "RoutingStrategy": {
+            "Type": "SIMPLE", "FleetId": fx.fleet()}}).get("Alias", {}).get("AliasId", "")))
+        return {"AliasId": alias, "Description": "updated"} if op == "UpdateAlias" else {"AliasId": alias}
+    if op in {"DescribeBuild", "RequestUploadCredentials"}:
+        return {"BuildId": fx.build()}
+    if op == "UpdateBuild":
+        return {"BuildId": fx.build(), "Name": "renamed", "Version": "1.1"}
+    if op in {"DescribeCompute", "GetComputeAuthToken"}:
+        return {"FleetId": fx.anywhere(), "ComputeName": "cov-compute"}
+    if op == "GetComputeAccess":
+        return {"FleetId": fx.fleet(), "ComputeName": fx.instance()}
+    if op in {"DescribeContainerFleet", "DescribeFleetDeployment"}:
+        return {"FleetId": fx.container_fleet()}
+    if op == "UpdateContainerFleet":
+        return {"FleetId": fx.container_fleet(), "Description": "updated", "InstanceInboundPermissionAuthorizations": perms}
+    if op == "DescribeContainerGroupPortMappings":
+        return {"FleetId": fx.container_fleet(), "ContainerGroupType": "GAME_SERVER"}
+    if op in {"DescribeContainerGroupDefinition", "ListContainerGroupDefinitionVersions"}:
+        return {"Name": fx.cgd()}
+    if op == "UpdateContainerGroupDefinition":
+        return {"Name": fx.cgd(), "VersionDescription": "second version", "TotalMemoryLimitMebibytes": 2048}
+    if op == "DescribeEC2InstanceLimits":
+        return {"EC2InstanceType": "c5.large", "Location": "us-east-1"}
+    if op in {"DescribeFleetAttributes", "DescribeFleetCapacity", "DescribeFleetUtilization"}:
+        return {"FleetIds": [fx.fleet()], "Limit": 10}
+    if op in {"DescribeFleetEvents", "DescribeFleetLocationAttributes", "DescribeFleetPortSettings", "DescribeInstances",
+              "DescribeRuntimeConfiguration", "DescribeScalingPolicies", "ListCompute", "DescribeGameSessions",
+              "DescribeGameSessionDetails", "DescribeVpcPeeringConnections"}:
+        return {"FleetId": fx.fleet()}
+    if op in {"DescribeFleetLocationCapacity", "DescribeFleetLocationUtilization"}:
+        return {"FleetId": fx.fleet(), "Location": "us-east-1"}
+    if op in {"DescribeGameServer", "UpdateGameServer"}:
+        body = {"GameServerGroupName": fx.group(), "GameServerId": fx.game_server()}
+        return {**body, "HealthCheck": "HEALTHY", "UtilizationStatus": "AVAILABLE"} if op == "UpdateGameServer" else body
+    if op in {"DescribeGameServerGroup", "DescribeGameServerInstances", "ListGameServers"}:
+        return {"GameServerGroupName": fx.group()}
+    if op == "UpdateGameServerGroup":
+        return {"GameServerGroupName": fx.group(), "BalancingStrategy": "ON_DEMAND_ONLY"}
+    if op in {"SuspendGameServerGroup", "ResumeGameServerGroup"}:
+        key = "SuspendActions" if op.startswith("Suspend") else "ResumeActions"
+        return {"GameServerGroupName": fx.group(), key: ["REPLACE_INSTANCE_TYPES"]}
+    if op == "DescribeGameSessionPlacement":
+        return {"PlacementId": fx.once("placement", lambda: fx.placement(fx.queue()))}
+    if op == "DescribeGameSessionQueues":
+        return {"Names": [fx.queue()]}
+    if op == "UpdateGameSessionQueue":
+        return {"Name": fx.queue(), "TimeoutInSeconds": 120}
+    if op == "DescribeMatchmaking":
+        return {"TicketIds": [fx.once("ticket", lambda: fx.ticket()[0])]}
+    if op == "DescribeMatchmakingConfigurations":
+        return {"Names": [fx.config()]}
+    if op == "UpdateMatchmakingConfiguration":
+        return {"Name": fx.config(), "Description": "updated"}
+    if op == "DescribeMatchmakingRuleSets":
+        return {"Names": [fx.rule_set()]}
+    if op == "DescribePlayerSessions":
+        return {"GameSessionId": fx.shared_session()}
+    if op in {"DescribeScript", "UpdateScript"}:
+        return {"ScriptId": fx.script(), "Version": "2.0"} if op == "UpdateScript" else {"ScriptId": fx.script()}
+    if op == "GetGameSessionLogUrl":
+        arn = fx.session()
+        fx.call("terminate-game-session", {"GameSessionId": arn, "TerminationMode": "FORCE_TERMINATE"})
+        return {"GameSessionId": arn}
+    if op == "GetInstanceAccess":
+        return {"FleetId": fx.fleet(), "InstanceId": fx.instance()}
+    if op == "GetPlayerConnectionDetails":
+        return {"GameSessionId": fx.shared_session(), "PlayerIds": ["cov-player"]}
+    if op == "ListTagsForResource":
+        return {"ResourceARN": fx.fleet_arn()}
+    if op == "TagResource":
+        return {"ResourceARN": fx.fleet_arn(), "Tags": [{"Key": "team", "Value": "coverage"}]}
+    if op == "UntagResource":
+        return {"ResourceARN": fx.fleet_arn(), "TagKeys": ["team"]}
+    if op == "PutScalingPolicy":
+        return {"Name": glft_uid("policy"), "FleetId": fx.fleet(), "MetricName": "PercentAvailableGameSessions",
+                "PolicyType": "TargetBased", "TargetConfiguration": {"TargetValue": 25}}
+    if op == "RegisterCompute":
+        return {"FleetId": fx.anywhere(), "ComputeName": glft_uid("compute"), "IpAddress": "10.0.0.6", "Location": fx.location()}
+    if op == "RegisterGameServer":
+        return {"GameServerGroupName": fx.group(), "GameServerId": glft_uid("gs"), "InstanceId": fx.group_instance()}
+    if op == "SearchGameSessions":
+        return {"FleetId": fx.fleet(), "FilterExpression": "maximumSessions >= 1", "SortExpression": "creationTimeMillis DESC"}
+    if op in {"StartFleetActions", "StopFleetActions"}:
+        return {"FleetId": fx.fleet(), "Actions": ["AUTO_SCALING"]}
+    if op == "StartGameSessionPlacement":
+        return {"PlacementId": glft_uid("placement"), "GameSessionQueueName": fx.queue(), "MaximumPlayerSessionCount": 4,
+                "DesiredPlayerSessions": [{"PlayerId": "placed-player"}]}
+    if op == "StopGameSessionPlacement":
+        # A queue limited to a location no destination serves keeps placements PENDING.
+        stuck = fx.once("stuckqueue", lambda: fx.new_queue({"FilterConfiguration": {"AllowedLocations": ["eu-north-1"]}}))
+        return {"PlacementId": fx.placement(stuck)}
+    if op == "StartMatchBackfill":
+        return {"ConfigurationName": fx.config(), "GameSessionArn": fx.shared_session(), "Players": [{"PlayerId": "cov-player"}]}
+    if op == "StartMatchmaking":
+        return {"ConfigurationName": fx.config(), "Players": [{"PlayerId": glft_uid("player")}]}
+    if op == "StopMatchmaking":
+        return {"TicketId": fx.ticket()[0]}
+    if op == "TerminateGameSession":
+        return {"GameSessionId": fx.session(), "TerminationMode": "FORCE_TERMINATE"}
+    if op == "UpdateFleetAttributes":
+        return {"FleetId": fx.fleet(), "Description": "updated", "NewGameSessionProtectionPolicy": "FullProtection"}
+    if op == "UpdateFleetCapacity":
+        return {"FleetId": fx.fleet(), "DesiredInstances": 1, "MinSize": 0, "MaxSize": 2}
+    if op == "UpdateFleetPortSettings":
+        return {"FleetId": fx.fleet(), "InboundPermissionAuthorizations": perms}
+    if op == "UpdateGameSession":
+        return {"GameSessionId": fx.shared_session(), "Name": "renamed"}
+    if op == "UpdateRuntimeConfiguration":
+        return {"FleetId": fx.fleet(), "RuntimeConfiguration": {"ServerProcesses": [{"LaunchPath": "/local/game/index.js", "ConcurrentExecutions": 20}]}}
+    if op == "ValidateMatchmakingRuleSet":
+        return {"RuleSetBody": GLFT_RULES}
+    if op in {"DescribeVpcPeeringAuthorizations", "ListAliases", "ListBuilds", "ListContainerFleets", "ListContainerGroupDefinitions",
+              "ListFleetDeployments", "ListFleets", "ListGameServerGroups", "ListLocations", "ListScripts"}:
+        return {}
+    return payload
+
+
 def wsi_new_instance(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
     data = run_aws_json(aws_bin, endpoint_url, region, "workspaces-instances", "create-workspace-instance", env, ["--cli-input-json", json.dumps({
         "ManagedInstance": {"ImageId": "ami-0abcdef1234567890", "InstanceType": "t3.medium"},
@@ -44613,6 +45082,8 @@ def hydrate_payload_with_service_state(
         return cloud9_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "interconnect":
         return interconnect_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "gamelift":
+        return glft_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "workspacesinstances":
         return workspacesinstances_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "computeoptimizerautomation":
