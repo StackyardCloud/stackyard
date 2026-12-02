@@ -1,0 +1,42 @@
+package server
+
+// Amazon Q Apps operations, from the AWS CLI 2.42.1 model
+// (botocore/data/qapps/2023-11-27/service-2.json), mirrored at
+// https://github.com/aws/aws-cli/blob/v2/awscli/botocore/data/qapps/2023-11-27/service-2.json
+var qappOperations = []wsdmOp{
+	{Name: "AssociateLibraryItemReview", Method: "POST", URI: "/catalog.associateItemRating", Status: 200},
+	{Name: "AssociateQAppWithUser", Method: "POST", URI: "/apps.install", Status: 200},
+	{Name: "BatchCreateCategory", Method: "POST", URI: "/catalog.createCategories", Status: 200},
+	{Name: "BatchDeleteCategory", Method: "POST", URI: "/catalog.deleteCategories", Status: 200},
+	{Name: "BatchUpdateCategory", Method: "POST", URI: "/catalog.updateCategories", Status: 200},
+	{Name: "CreateLibraryItem", Method: "POST", URI: "/catalog.createItem", Status: 200},
+	{Name: "CreatePresignedUrl", Method: "POST", URI: "/apps.createPresignedUrl", Status: 200},
+	{Name: "CreateQApp", Method: "POST", URI: "/apps.create", Status: 200},
+	{Name: "DeleteLibraryItem", Method: "POST", URI: "/catalog.deleteItem", Status: 200},
+	{Name: "DeleteQApp", Method: "POST", URI: "/apps.delete", Status: 200},
+	{Name: "DescribeQAppPermissions", Method: "GET", URI: "/apps.describeQAppPermissions", Status: 200},
+	{Name: "DisassociateLibraryItemReview", Method: "POST", URI: "/catalog.disassociateItemRating", Status: 200},
+	{Name: "DisassociateQAppFromUser", Method: "POST", URI: "/apps.uninstall", Status: 200},
+	{Name: "ExportQAppSessionData", Method: "POST", URI: "/runtime.exportQAppSessionData", Status: 200},
+	{Name: "GetLibraryItem", Method: "GET", URI: "/catalog.getItem", Status: 200},
+	{Name: "GetQApp", Method: "GET", URI: "/apps.get", Status: 200},
+	{Name: "GetQAppSession", Method: "GET", URI: "/runtime.getQAppSession", Status: 200},
+	{Name: "GetQAppSessionMetadata", Method: "GET", URI: "/runtime.getQAppSessionMetadata", Status: 200},
+	{Name: "ImportDocument", Method: "POST", URI: "/apps.importDocument", Status: 200},
+	{Name: "ListCategories", Method: "GET", URI: "/catalog.listCategories", Status: 200},
+	{Name: "ListLibraryItems", Method: "GET", URI: "/catalog.list", Status: 200},
+	{Name: "ListQAppSessionData", Method: "GET", URI: "/runtime.listQAppSessionData", Status: 200},
+	{Name: "ListQApps", Method: "GET", URI: "/apps.list", Status: 200},
+	{Name: "ListTagsForResource", Method: "GET", URI: "/tags/{resourceARN}", Status: 200},
+	{Name: "PredictQApp", Method: "POST", URI: "/apps.predictQApp", Status: 200},
+	{Name: "StartQAppSession", Method: "POST", URI: "/runtime.startQAppSession", Status: 200},
+	{Name: "StopQAppSession", Method: "POST", URI: "/runtime.deleteMiniAppRun", Status: 200},
+	{Name: "TagResource", Method: "POST", URI: "/tags/{resourceARN}", Status: 200},
+	{Name: "UntagResource", Method: "DELETE", URI: "/tags/{resourceARN}", Status: 200},
+	{Name: "UpdateLibraryItem", Method: "POST", URI: "/catalog.updateItem", Status: 200},
+	{Name: "UpdateLibraryItemMetadata", Method: "POST", URI: "/catalog.updateItemMetadata", Status: 200},
+	{Name: "UpdateQApp", Method: "POST", URI: "/apps.update", Status: 200},
+	{Name: "UpdateQAppPermissions", Method: "POST", URI: "/apps.updateQAppPermissions", Status: 200},
+	{Name: "UpdateQAppSession", Method: "POST", URI: "/runtime.updateQAppSession", Status: 200},
+	{Name: "UpdateQAppSessionMetadata", Method: "POST", URI: "/runtime.updateQAppSessionMetadata", Status: 200},
+}
