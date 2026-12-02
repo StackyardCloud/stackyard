@@ -291,23 +291,31 @@ func lexr1WriteStream(w http.ResponseWriter, accept string, out map[string]any) 
 	}
 	h.Set("x-amz-lex-session-id", lexm1Str(out, "sessionId"))
 	body := lexr1Speech(accept, message)
-	// The reply carries bot text derived from caller input: always a constant,
-	// non-HTML content type set right where the body is written.
+	// The reply carries bot text derived from caller input: each branch sets a
+	// constant, non-HTML content type immediately before writing the body.
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	switch accept {
 	case "text/plain":
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(body)
 	case "audio/mpeg":
 		w.Header().Set("Content-Type", "audio/mpeg")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(body)
 	case "audio/ogg":
 		w.Header().Set("Content-Type", "audio/ogg")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(body)
 	case "audio/pcm":
 		w.Header().Set("Content-Type", "audio/pcm")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(body)
 	default:
 		w.Header().Set("Content-Type", "application/octet-stream")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(body)
 	}
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(body)
 }
 
 // PutSession sets the session's attributes, contexts, recent intents and
