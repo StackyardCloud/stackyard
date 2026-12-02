@@ -1544,6 +1544,14 @@ window.AWS_SERVICE_CATALOG = [
     exampleHref: "../../../../examples/aws/iotevents/docker-compose.yml"
   },
   {
+    id: "greengrass",
+    name: "IoT Greengrass V1",
+    category: "integration",
+    summary: "Run Greengrass V1 groups and core, device, function, logger, resource, subscription and connector definitions with versions; deployments with status transitions and resets; bulk deployments from S3 input files; group CAs and roles; connectivity info, runtime configuration and software update jobs.",
+    docsHref: "../../../index.html#greengrass",
+    exampleHref: "../../../../examples/aws/greengrass/docker-compose.yml"
+  },
+  {
     id: "iot-greengrass",
     name: "IoT Greengrass",
     category: "integration",

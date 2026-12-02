@@ -33,6 +33,13 @@ func (s *Server) handleIoTGreengrassRESTRouter(w http.ResponseWriter, r *http.Re
 		respondIoTGreengrassError(w, http.StatusBadRequest, "ValidationException", "unknown action")
 		return true
 	}
+	// The service role and connectivity info routes are shared with
+	// Greengrass V1 (same paths and wire shapes); one account-level state
+	// serves both APIs.
+	if ggv1SharedOps[action] {
+		s.ggv1Serve(w, r)
+		return true
+	}
 
 	payload, err := parseIoTGreengrassPayload(r)
 	if err != nil {

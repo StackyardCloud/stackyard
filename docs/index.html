@@ -242,6 +242,7 @@
         <a href="#managedservices-cm">Managed Services CM</a>
         <a href="#iot-events">IoT Events</a>
         <a href="#iot-wireless">IoT Wireless</a>
+        <a href="#greengrass">IoT Greengrass V1</a>
         <a href="#iot-greengrass">IoT Greengrass</a>
         <a href="#iot-sitewise">IoT SiteWise</a>
         <a href="#iot-twinmaker">IoT TwinMaker</a>
@@ -16980,6 +16981,129 @@
                 <li><code>iot-wireless</code>: <code>docker compose -f examples/aws/iot-wireless/docker-compose.yml up --build</code></li>
                 <li><code>iot-wireless</code>: <code>docker compose -f examples/aws/iot-wireless/docker-compose.yml up --build</code></li>
                 </ul>
+        </details>
+        </section>
+
+
+        <section id="greengrass" class="service">
+
+        <div class="service-header">
+        <h2>AWS IoT Greengrass V1</h2>
+        <p>SigV4 signed with service <code>greengrass</code>, like IoT Greengrass V2: V1 is routed first and claims only V1 routes V2 never uses (<code>/greengrass/groups</code>, <code>/greengrass/definition</code>, <code>/greengrass/bulk</code>, <code>/greengrass/updates</code>, <code>/greengrass/things/{thing}/runtimeconfig</code>) and <code>/tags/</code> for V1 ARNs (resource part <code>/greengrass/...</code>). The service role and connectivity info routes are shared by both APIs and served from one account-level state. Groups and the seven definition kinds hold immutable versions; group versions must name existing definition versions. Core and device thing and certificate ARNs are checked for IoT ARN format (the IoT store keeps no thing registry); function ARNs must name an existing Lambda version or alias (not <code>$LATEST</code>); role ARNs must exist in IAM. Deployments run Building &rarr; InProgress &rarr; Success; a deployed group can't be deleted until ResetDeployments. Bulk deployments read a JSON-lines input file from Stackyard S3 as the caller and <code>greengrass.amazonaws.com</code> (a refused file answers like a missing one), start a deployment per record, write a detailed report next to the input, and run Initializing &rarr; Running &rarr; Completed (or Stopping &rarr; Stopped). Group CAs return only the CA certificate PEM; their keys are never kept. Software update jobs are recorded as IoT jobs. Bounds: 5,000 groups and definitions, 100 versions each, 500 entries per version, 16 MiB of stored settings, 100 bulk deployments of 1,000 records.</p>
+        </div>
+        <div class="service-meta">
+        <span class="meta-pill">SigV4: greengrass</span>
+        <span class="meta-pill">API: REST JSON</span>
+        </div><details class="details">
+        <summary>Supported Actions</summary>
+        <p class="note">Action source: AWS IoT Greengrass V1 API action catalog.</p>
+        <table class="table">
+        <thead>
+        <tr>
+        <th>Action Name</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr><td><code>AssociateRoleToGroup</code></td></tr>
+        <tr><td><code>AssociateServiceRoleToAccount</code></td></tr>
+        <tr><td><code>CreateConnectorDefinition</code></td></tr>
+        <tr><td><code>CreateConnectorDefinitionVersion</code></td></tr>
+        <tr><td><code>CreateCoreDefinition</code></td></tr>
+        <tr><td><code>CreateCoreDefinitionVersion</code></td></tr>
+        <tr><td><code>CreateDeployment</code></td></tr>
+        <tr><td><code>CreateDeviceDefinition</code></td></tr>
+        <tr><td><code>CreateDeviceDefinitionVersion</code></td></tr>
+        <tr><td><code>CreateFunctionDefinition</code></td></tr>
+        <tr><td><code>CreateFunctionDefinitionVersion</code></td></tr>
+        <tr><td><code>CreateGroup</code></td></tr>
+        <tr><td><code>CreateGroupCertificateAuthority</code></td></tr>
+        <tr><td><code>CreateGroupVersion</code></td></tr>
+        <tr><td><code>CreateLoggerDefinition</code></td></tr>
+        <tr><td><code>CreateLoggerDefinitionVersion</code></td></tr>
+        <tr><td><code>CreateResourceDefinition</code></td></tr>
+        <tr><td><code>CreateResourceDefinitionVersion</code></td></tr>
+        <tr><td><code>CreateSoftwareUpdateJob</code></td></tr>
+        <tr><td><code>CreateSubscriptionDefinition</code></td></tr>
+        <tr><td><code>CreateSubscriptionDefinitionVersion</code></td></tr>
+        <tr><td><code>DeleteConnectorDefinition</code></td></tr>
+        <tr><td><code>DeleteCoreDefinition</code></td></tr>
+        <tr><td><code>DeleteDeviceDefinition</code></td></tr>
+        <tr><td><code>DeleteFunctionDefinition</code></td></tr>
+        <tr><td><code>DeleteGroup</code></td></tr>
+        <tr><td><code>DeleteLoggerDefinition</code></td></tr>
+        <tr><td><code>DeleteResourceDefinition</code></td></tr>
+        <tr><td><code>DeleteSubscriptionDefinition</code></td></tr>
+        <tr><td><code>DisassociateRoleFromGroup</code></td></tr>
+        <tr><td><code>DisassociateServiceRoleFromAccount</code></td></tr>
+        <tr><td><code>GetAssociatedRole</code></td></tr>
+        <tr><td><code>GetBulkDeploymentStatus</code></td></tr>
+        <tr><td><code>GetConnectivityInfo</code></td></tr>
+        <tr><td><code>GetConnectorDefinition</code></td></tr>
+        <tr><td><code>GetConnectorDefinitionVersion</code></td></tr>
+        <tr><td><code>GetCoreDefinition</code></td></tr>
+        <tr><td><code>GetCoreDefinitionVersion</code></td></tr>
+        <tr><td><code>GetDeploymentStatus</code></td></tr>
+        <tr><td><code>GetDeviceDefinition</code></td></tr>
+        <tr><td><code>GetDeviceDefinitionVersion</code></td></tr>
+        <tr><td><code>GetFunctionDefinition</code></td></tr>
+        <tr><td><code>GetFunctionDefinitionVersion</code></td></tr>
+        <tr><td><code>GetGroup</code></td></tr>
+        <tr><td><code>GetGroupCertificateAuthority</code></td></tr>
+        <tr><td><code>GetGroupCertificateConfiguration</code></td></tr>
+        <tr><td><code>GetGroupVersion</code></td></tr>
+        <tr><td><code>GetLoggerDefinition</code></td></tr>
+        <tr><td><code>GetLoggerDefinitionVersion</code></td></tr>
+        <tr><td><code>GetResourceDefinition</code></td></tr>
+        <tr><td><code>GetResourceDefinitionVersion</code></td></tr>
+        <tr><td><code>GetServiceRoleForAccount</code></td></tr>
+        <tr><td><code>GetSubscriptionDefinition</code></td></tr>
+        <tr><td><code>GetSubscriptionDefinitionVersion</code></td></tr>
+        <tr><td><code>GetThingRuntimeConfiguration</code></td></tr>
+        <tr><td><code>ListBulkDeploymentDetailedReports</code></td></tr>
+        <tr><td><code>ListBulkDeployments</code></td></tr>
+        <tr><td><code>ListConnectorDefinitionVersions</code></td></tr>
+        <tr><td><code>ListConnectorDefinitions</code></td></tr>
+        <tr><td><code>ListCoreDefinitionVersions</code></td></tr>
+        <tr><td><code>ListCoreDefinitions</code></td></tr>
+        <tr><td><code>ListDeployments</code></td></tr>
+        <tr><td><code>ListDeviceDefinitionVersions</code></td></tr>
+        <tr><td><code>ListDeviceDefinitions</code></td></tr>
+        <tr><td><code>ListFunctionDefinitionVersions</code></td></tr>
+        <tr><td><code>ListFunctionDefinitions</code></td></tr>
+        <tr><td><code>ListGroupCertificateAuthorities</code></td></tr>
+        <tr><td><code>ListGroupVersions</code></td></tr>
+        <tr><td><code>ListGroups</code></td></tr>
+        <tr><td><code>ListLoggerDefinitionVersions</code></td></tr>
+        <tr><td><code>ListLoggerDefinitions</code></td></tr>
+        <tr><td><code>ListResourceDefinitionVersions</code></td></tr>
+        <tr><td><code>ListResourceDefinitions</code></td></tr>
+        <tr><td><code>ListSubscriptionDefinitionVersions</code></td></tr>
+        <tr><td><code>ListSubscriptionDefinitions</code></td></tr>
+        <tr><td><code>ListTagsForResource</code></td></tr>
+        <tr><td><code>ResetDeployments</code></td></tr>
+        <tr><td><code>StartBulkDeployment</code></td></tr>
+        <tr><td><code>StopBulkDeployment</code></td></tr>
+        <tr><td><code>TagResource</code></td></tr>
+        <tr><td><code>UntagResource</code></td></tr>
+        <tr><td><code>UpdateConnectivityInfo</code></td></tr>
+        <tr><td><code>UpdateConnectorDefinition</code></td></tr>
+        <tr><td><code>UpdateCoreDefinition</code></td></tr>
+        <tr><td><code>UpdateDeviceDefinition</code></td></tr>
+        <tr><td><code>UpdateFunctionDefinition</code></td></tr>
+        <tr><td><code>UpdateGroup</code></td></tr>
+        <tr><td><code>UpdateGroupCertificateConfiguration</code></td></tr>
+        <tr><td><code>UpdateLoggerDefinition</code></td></tr>
+        <tr><td><code>UpdateResourceDefinition</code></td></tr>
+        <tr><td><code>UpdateSubscriptionDefinition</code></td></tr>
+        <tr><td><code>UpdateThingRuntimeConfiguration</code></td></tr>
+        </tbody>
+        </table>
+        </details>
+        <details class="details">
+        <summary>Examples</summary>
+        <ul>
+        <li><code>greengrass</code>: <code>docker compose -f examples/aws/greengrass/docker-compose.yml up --build</code></li>
+        </ul>
         </details>
         </section>
 

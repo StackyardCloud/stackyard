@@ -567,6 +567,7 @@ SERVICE_CONFIG: dict[str, dict[str, str | Path | None]] = {
     "iotevents": {"cli": "iotevents", "ops_file": REPO_ROOT / "internal/server/iotevents_ops.go"},
     "iotwireless": {"cli": "iotwireless", "ops_file": REPO_ROOT / "internal/server/iotwireless_ops.go"},
     "iotgreengrass": {"cli": "greengrassv2", "ops_file": REPO_ROOT / "internal/server/iotgreengrass_ops.go"},
+    "greengrass": {"cli": "greengrass", "ops_file": REPO_ROOT / "internal/server/greengrass_ops.go"},
     "iotsitewise": {"cli": "iotsitewise", "ops_file": REPO_ROOT / "internal/server/iotsitewise_ops.go"},
     "iottwinmaker": {"cli": "iottwinmaker", "ops_file": REPO_ROOT / "internal/server/iottwinmaker_ops.go"},
     "cloudhsm": {"cli": "cloudhsmv2", "ops_file": REPO_ROOT / "internal/server/cloudhsm_ops.go"},
@@ -2355,6 +2356,9 @@ SERVICE_ALIASES = {
     "greengrass-v2": "iotgreengrass",
     "awsiotgreengrass": "iotgreengrass",
     "awsgreengrassv2": "iotgreengrass",
+    "greengrass": "greengrass",
+    "greengrassv1": "greengrass",
+    "awsgreengrass": "greengrass",
     "iotsitewise": "iotsitewise",
     "iot-sitewise": "iotsitewise",
     "awsiotsitewise": "iotsitewise",
@@ -3794,6 +3798,7 @@ RUNTIME_STATE: dict[str, dict[str, object]] = {
     "iotevents": {},
     "iotwireless": {},
     "iotgreengrass": {},
+    "greengrass": {},
     "iotsitewise": {},
     "iottwinmaker": {},
     "cloudhsm": {},
@@ -45236,6 +45241,184 @@ def connecthealth_hydrate_payload(
     return payload
 
 
+GGV1_THING_NAME = "sygg-core"
+GGV1_THING = f"arn:aws:iot:us-east-1:123456789012:thing/{GGV1_THING_NAME}"
+GGV1_CERT = "arn:aws:iot:us-east-1:123456789012:cert/0123456789abcdef"
+GGV1_CONNECTOR = "arn:aws:greengrass:us-east-1::/connectors/TwilioNotifications/versions/4"
+GGV1_KINDS = ("Core", "Device", "Function", "Logger", "Resource", "Subscription", "Connector")
+
+
+def ggv1_cli(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], op: str, args: dict) -> dict:
+    return ccmp_cli(aws_bin, endpoint_url, region, env, "greengrass", op, args)
+
+
+def ggv1_role(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> str:
+    """An IAM role of this run's own, for Greengrass role ARNs."""
+    name = cnx_unique("sygg-role-")
+    run_aws_json(aws_bin, endpoint_url, region, "iam", "create-role", env, [
+        "--role-name", name, "--assume-role-policy-document",
+        '{"Statement":[{"Effect":"Allow","Principal":{"Service":"greengrass.amazonaws.com"},"Action":"sts:AssumeRole"}]}'])
+    return f"arn:aws:iam::123456789012:role/{name}"
+
+
+def ggv1_function(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], role: str) -> str:
+    """A Lambda function with a published version (Greengrass never runs $LATEST)."""
+    name = cnx_unique("sygg-fn-")
+    created = run_aws_json(aws_bin, endpoint_url, region, "lambda", "create-function", env, ["--cli-input-json", json.dumps({
+        "FunctionName": name, "Runtime": "python3.12", "Role": role, "Handler": "index.handler",
+        "Code": {"ZipFile": LAMBDA_DEFAULT_ZIP_BASE64}, "Publish": True})])
+    version = str((created or {}).get("Version") or "")
+    if not version.isdigit():
+        published = run_aws_json(aws_bin, endpoint_url, region, "lambda", "publish-version", env, ["--function-name", name])
+        version = str((published or {}).get("Version") or "1")
+    return f"arn:aws:lambda:{region}:123456789012:function:{name}:{version}"
+
+
+def ggv1_entries(kind: str, fn_arn: str) -> dict:
+    """One version's contents for a definition kind."""
+    member = {"ThingArn": GGV1_THING, "CertificateArn": GGV1_CERT, "SyncShadow": True}
+    return {
+        "Core": {"Cores": [{"Id": "core", **member}]},
+        "Device": {"Devices": [{"Id": "device", **member, "ThingArn": GGV1_THING.replace("core", "device")}]},
+        "Function": {"Functions": [{"Id": "fn", "FunctionArn": fn_arn, "FunctionConfiguration": {
+            "MemorySize": 16384, "Timeout": 10, "Pinned": False, "EncodingType": "json",
+            "Environment": {"Variables": {"STAGE": "coverage"}}}}],
+            "DefaultConfig": {"Execution": {"IsolationMode": "GreengrassContainer"}}},
+        "Logger": {"Loggers": [{"Id": "log", "Component": "GreengrassSystem", "Level": "INFO", "Type": "AWSCloudWatch"}]},
+        "Resource": {"Resources": [{"Id": "tmp", "Name": "tmp", "ResourceDataContainer": {
+            "LocalVolumeResourceData": {"SourcePath": "/tmp", "DestinationPath": "/tmp"}}}]},
+        "Subscription": {"Subscriptions": [{"Id": "sub", "Source": "cloud", "Subject": "sy/coverage", "Target": fn_arn}]},
+        "Connector": {"Connectors": [{"Id": "twilio", "ConnectorArn": GGV1_CONNECTOR, "Parameters": {"DefaultFromPhoneNumber": "+15550100"}}]},
+    }[kind]
+
+
+def ggv1_definition(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], kind: str, fn_arn: str) -> dict:
+    return ggv1_cli(aws_bin, endpoint_url, region, env, f"create-{kind.lower()}-definition", {
+        "Name": cnx_unique(f"sy-{kind.lower()}-"), "InitialVersion": ggv1_entries(kind, fn_arn)})
+
+
+def ggv1_group(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], refs: dict, deploy: bool = False, role: str = "") -> tuple[str, str]:
+    group = ggv1_cli(aws_bin, endpoint_url, region, env, "create-group", {"Name": cnx_unique("sy-group-"), "InitialVersion": refs})
+    gid, gver = str(group.get("Id") or ""), str(group.get("LatestVersion") or "")
+    if deploy:
+        ggv1_cli(aws_bin, endpoint_url, region, env, "create-deployment",
+                 {"GroupId": gid, "DeploymentType": "NewDeployment", "GroupVersionId": gver})
+    if role:
+        ggv1_cli(aws_bin, endpoint_url, region, env, "associate-role-to-group", {"GroupId": gid, "RoleArn": role})
+    return gid, gver
+
+
+def ggv1_bulk(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str], state: dict) -> str:
+    return str(ggv1_cli(aws_bin, endpoint_url, region, env, "start-bulk-deployment", {
+        "ExecutionRoleArn": state["role"], "InputFileUri": state["input"]}).get("BulkDeploymentId") or "")
+
+
+def ggv1_setup(aws_bin: str, endpoint_url: str, region: str, env: dict[str, str]) -> dict:
+    """A role, a published Lambda version, one definition of each kind, a
+    deployed group with a role and a CA, and a bulk deployment input file."""
+    role = ggv1_role(aws_bin, endpoint_url, region, env)
+    fn_arn = ggv1_function(aws_bin, endpoint_url, region, env, role)
+    state: dict = {"role": role, "fn": fn_arn, "defs": {}, "refs": {}}
+    for kind in GGV1_KINDS:
+        created = ggv1_definition(aws_bin, endpoint_url, region, env, kind, fn_arn)
+        state["defs"][kind] = (str(created.get("Id") or ""), str(created.get("LatestVersion") or ""))
+        state["refs"][f"{kind}DefinitionVersionArn"] = str(created.get("LatestVersionArn") or "")
+    gid, gver = ggv1_group(aws_bin, endpoint_url, region, env, state["refs"], deploy=True, role=role)
+    group = ggv1_cli(aws_bin, endpoint_url, region, env, "get-group", {"GroupId": gid})
+    deployments = ggv1_cli(aws_bin, endpoint_url, region, env, "list-deployments", {"GroupId": gid}).get("Deployments") or [{}]
+    ca = str(ggv1_cli(aws_bin, endpoint_url, region, env, "create-group-certificate-authority", {"GroupId": gid}).get("GroupCertificateAuthorityArn") or "")
+    state.update({"group": gid, "group_version": gver, "group_arn": str(group.get("Arn") or ""),
+                  "deployment": str(deployments[0].get("DeploymentId") or ""), "ca": ca.rsplit("/", 1)[-1]})
+    bucket = cnx_unique("sygg-bulk-")
+    run_aws_json(aws_bin, endpoint_url, region, "s3api", "create-bucket", env, ["--bucket", bucket])
+    with tempfile.TemporaryDirectory(prefix="stackyard-greengrass-") as tmp:
+        body = Path(tmp) / "input.jsonl"
+        body.write_text(json.dumps({"GroupId": gid, "GroupVersionId": gver, "DeploymentType": "NewDeployment"}) + "\n", encoding="utf-8")
+        run_aws_json(aws_bin, endpoint_url, region, "s3api", "put-object", env,
+                     ["--bucket", bucket, "--key", "input.jsonl", "--body", str(body)])
+    state["input"] = f"s3://{bucket}/input.jsonl"
+    state["bulk"] = ggv1_bulk(aws_bin, endpoint_url, region, env, state)
+    return state
+
+
+def greengrass_hydrate_payload(
+    aws_bin: str, endpoint: Endpoint, payload: dict, endpoint_url: str, region: str, env: dict[str, str]
+) -> dict:
+    """Greengrass V1 on fixtures of this run's own; deletes, resets, role
+    disassociation and stops get resources of their own."""
+    op = endpoint.operation
+    state = RUNTIME_STATE.setdefault("greengrass", {})
+    if not state.get("group"):
+        state.update(ggv1_setup(aws_bin, endpoint_url, region, env))
+    gid = state["group"]
+    for kind in ("Group", *GGV1_KINDS):
+        stem = kind if kind == "Group" else f"{kind}Definition"
+        if stem not in op:
+            continue
+        verb = op.replace(stem, "", 1)
+        contents = state["refs"] if kind == "Group" else ggv1_entries(kind, state["fn"])
+        rid, ver = (gid, state["group_version"]) if kind == "Group" else state["defs"][kind]
+        key = f"{stem}Id"
+        if verb == "Create":
+            return {"Name": cnx_unique("sy-new-"), "InitialVersion": contents, "tags": {"env": "coverage"}}
+        if verb == "CreateVersion":
+            return {key: rid, **contents}
+        if verb == "Delete":
+            if kind == "Group":
+                return {key: ggv1_group(aws_bin, endpoint_url, region, env, state["refs"])[0]}
+            return {key: str(ggv1_definition(aws_bin, endpoint_url, region, env, kind, state["fn"]).get("Id") or "")}
+        if verb == "GetVersion":
+            return {key: rid, f"{stem}VersionId": ver}
+        if verb == "Update":
+            return {key: rid, "Name": cnx_unique("sy-renamed-")}
+        if verb in ("Get", "ListVersions"):
+            return {key: rid}
+        if verb == "Lists":
+            return {"MaxResults": "10"}
+    group_ops = {
+        "CreateGroupCertificateAuthority": {}, "ListGroupCertificateAuthorities": {}, "GetAssociatedRole": {},
+        "GetGroupCertificateConfiguration": {}, "ListDeployments": {},
+        "GetGroupCertificateAuthority": {"CertificateAuthorityId": state["ca"]},
+        "UpdateGroupCertificateConfiguration": {"CertificateExpiryInMilliseconds": "2592000000"},
+        "AssociateRoleToGroup": {"RoleArn": state["role"]},
+        "CreateDeployment": {"DeploymentType": "NewDeployment", "GroupVersionId": state["group_version"]},
+        "GetDeploymentStatus": {"DeploymentId": state["deployment"]},
+    }
+    if op in group_ops:
+        return {"GroupId": gid, **group_ops[op]}
+    if op == "ResetDeployments":
+        return {"GroupId": ggv1_group(aws_bin, endpoint_url, region, env, state["refs"], deploy=True)[0], "Force": False}
+    if op == "DisassociateRoleFromGroup":
+        return {"GroupId": ggv1_group(aws_bin, endpoint_url, region, env, state["refs"], role=state["role"])[0]}
+    if op == "AssociateServiceRoleToAccount":
+        return {"RoleArn": state["role"]}
+    if op in ("GetServiceRoleForAccount", "DisassociateServiceRoleFromAccount", "ListBulkDeployments"):
+        return {}
+    if op in ("GetConnectivityInfo", "GetThingRuntimeConfiguration"):
+        return {"ThingName": GGV1_THING_NAME}
+    if op == "UpdateConnectivityInfo":
+        return {"ThingName": GGV1_THING_NAME, "ConnectivityInfo": [
+            {"Id": "lan", "HostAddress": "192.0.2.10", "PortNumber": 8883, "Metadata": "coverage"}]}
+    if op == "UpdateThingRuntimeConfiguration":
+        return {"ThingName": GGV1_THING_NAME, "TelemetryConfiguration": {"Telemetry": "On"}}
+    if op == "CreateSoftwareUpdateJob":
+        return {"S3UrlSignerRole": state["role"], "SoftwareToUpdate": "core", "UpdateTargets": [GGV1_THING],
+                "UpdateTargetsArchitecture": "x86_64", "UpdateTargetsOperatingSystem": "ubuntu", "UpdateAgentLogLevel": "INFO"}
+    if op == "StartBulkDeployment":
+        return {"ExecutionRoleArn": state["role"], "InputFileUri": state["input"], "tags": {"env": "coverage"}}
+    if op in ("GetBulkDeploymentStatus", "ListBulkDeploymentDetailedReports"):
+        return {"BulkDeploymentId": state["bulk"]}
+    if op == "StopBulkDeployment":
+        return {"BulkDeploymentId": ggv1_bulk(aws_bin, endpoint_url, region, env, state)}
+    if op == "TagResource":
+        return {"ResourceArn": state["group_arn"], "tags": {"team": "coverage"}}
+    if op == "UntagResource":
+        return {"ResourceArn": state["group_arn"], "TagKeys": ["team"]}
+    if op == "ListTagsForResource":
+        return {"ResourceArn": state["group_arn"]}
+    return payload
+
+
 def hydrate_payload_with_service_state(
     aws_bin: str,
     endpoint: Endpoint,
@@ -45247,6 +45430,11 @@ def hydrate_payload_with_service_state(
     if not isinstance(payload, dict):
         return payload
 
+    if endpoint.service == "greengrass":
+        return greengrass_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
+    if endpoint.service == "iotgreengrass" and endpoint.operation == "AssociateServiceRoleToAccount":
+        # Shared with Greengrass V1: the role must exist in IAM.
+        return {"RoleArn": ggv1_role(aws_bin, endpoint_url, region, env)}
     if endpoint.service == "bedrockdataautomation":
         return bedrockdataautomation_hydrate_payload(aws_bin, endpoint, payload, endpoint_url, region, env)
     if endpoint.service == "bedrockdataautomationruntime":
